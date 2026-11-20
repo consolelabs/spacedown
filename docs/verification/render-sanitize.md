@@ -19,20 +19,21 @@ Static: what the core emitted for each payload (`node` over `SD.render`). Live: 
 | `<noscript><p title="</noscript><img onerror>">` | marked raw HTML | kept | no (R11, scripting on makes noscript raw text) |
 | `javascript:` / `data:text/html` in Markdown links, images, autolinks, reference links, raw `<a href>`, entity-encoded schemes | marked link and image renderer, raw HTML | kept | needs a click; not exercised live |
 | `<base>`, `<form action>`, `<style>`, `<link>`, `<template>`, MathML `href`, SVG `animate`, `style="url(...)"` | marked raw HTML | kept | not exercised live |
-| Frontmatter values, frontmatter fallback fence, callout title, wikilinks, fenced code (highlight.js), KaTeX `\href` / `\url` / `\htmlData` / `\includegraphics` | core escapes them; KaTeX `trust` is off | escaped | no |
+| A fence line inside a frontmatter block that falls back to a yaml fence, closing it early | second `marked.parse` in `splitFrontmatter`, joined after the body pass | kept | not exercised live |
+| Frontmatter values, a plain frontmatter fallback fence, callout title, wikilinks, fenced code (highlight.js), KaTeX `\href` / `\url` / `\htmlData` / `\includegraphics` | core escapes them; KaTeX `trust` is off | escaped | no |
 | CLI footnote text (`[^1]: <img onerror>`) | `marked.parseInline` in `sd-cli-render.js`, outside `SD.render` | kept | CLI page only |
 
 ![Finder panel before: R1 R2 R9 R5 R7 R3 R12 R14 R15 R4 R13 ran](render-sanitize/finder-panel-before.png)
 
 ## What the sanitizer keeps
 
-Placement: right after `marked.parse`, before highlight.js, the KaTeX swap-back, callouts, table classes and plug-in transforms, so trusted markup never needs to pass the allowlist. Rules:
+Placement: on both `marked.parse` outputs (the body, and the yaml-fence fallback for odd frontmatter),  before highlight.js, the KaTeX swap-back, callouts, table classes and plug-in transforms, so trusted markup never needs to pass the allowlist. Rules:
 
 - Elements: text structure only (`p`, headings, lists, tables, `a`, `img`, `code`, `pre`, `blockquote`, `details`, `summary`, `kbd`, `sub`, `sup`, `mark`, `abbr`, `div`, `span`, `section` and similar). `input` only as `type=checkbox` (task lists).
 - Attributes: `class`, `id`, `title`, `lang`, `dir`, `role`, `aria-*`, plus per-element ones (`href`, `src`, `alt`, `width`, `height`, `align`, `colspan`, `rowspan`, `start`, `open`, `checked`, `disabled`). No `on*`, no `style`, no `srcdoc`, no `name` except on `a`.
 - URLs: checked after entity decoding and after dropping ASCII whitespace and controls. `href`: no scheme, `http`, `https`, `mailto`, `tel`. `src`: no scheme, `http`, `https`, `data:image/(png|jpeg|gif|webp|avif|bmp|svg+xml)`.
 - Dropped with their content: `script`, `style`, `iframe`, `noscript`, `textarea`, `title`, `xmp`, `noembed`, `noframes`, `plaintext`. Dropped, content kept: every other element not on the list (`svg`, `math`, `object`, `form`, `template`, ...). Comments, `<!...>` and `<?...>` are dropped.
-- Output is rebuilt: each kept tag from its name and allowed attributes, values double-quoted and escaped; text keeps no raw `<` or `>`. A math placeholder inside an attribute is removed, so KaTeX markup can only land in text.
+- Output is rebuilt: each kept tag from its name and allowed attributes, values double-quoted and escaped; text keeps no raw `<` or `>`. An attribute whose decoded value holds a core placeholder (`SD...ENDSD`) is dropped, so KaTeX markup is never swapped into an attribute. A named entity the sanitizer does not decode stays an entity in text attributes and is escaped in `href` and `src`.
 
 Apple offers no switch to turn scripts off in a data-based reply: `QLPreviewReply` in the macOS 27.2 SDK header has `data`, `contentType`, `stringEncoding`, `attachments` and `title`, nothing about JavaScript. The supported route is a view-based preview with its own `WKWebView` and `WKWebpagePreferences.allowsContentJavaScript = false`, an architecture change left to a maintainer.
 
@@ -41,13 +42,14 @@ No third-party code: DOMPurify needs a DOM, and the core runs in JavaScriptCore 
 ## Green run
 
 ```
-Command: node integrations/safari/quick-look/test-sanitize.js
+Command: node integrations/safari/quick-look/test-sanitize.js --cli bin/spacedown <tmpdir>
 Exit: 0
-Output: sanitize: payload matrix   (one ok per payload row: 54 rows)
+Output: sanitize: payload matrix   (one ok per payload row: 58 rows)
         sanitize: detector control
           ok: detector flags raw marked output
         sanitize: specific shapes  (3 ok)
-        sanitize: legitimate markup kept  (12 ok)
+        sanitize: legitimate markup kept  (13 ok)
+        sanitize: payload matrix through the CLI page  (58 ok, every row through bin/spacedown)
         sanitize: PASS
 Verdict: PASS
 ```
@@ -56,7 +58,7 @@ Verdict: PASS
 Command: /bin/bash tests/smoke.sh
 Exit: 0
 Output: [39f] render-time sanitizer
-          ok: sanitize payload matrix passes
+          ok: sanitize payload matrix passes (core and CLI page)
           ok: osascript core strips script, handler and javascript: URL
           ok: CLI page carries no document script, body and footnotes
         smoke: all 195 passed
@@ -85,10 +87,10 @@ Verdict: PASS (the MCP render goes through the CLI and the core)
 ```
 Command: SIGN_ID="Developer ID Application: ..." NO_INSTALL=1 bash integrations/build-safari.sh --with-safari
 Exit: 0
-Output: .../Build/Products/Release/Spacedown.app   SpacedownQL.appex CDHash=902f39eed2b02c4ca48b30f2919640f394688a7b
+Output: .../Build/Products/Release/Spacedown.app   SpacedownQL.appex CDHash=3edafa32b16b0fb5ef90e1c062f783e290e496a1
 Command: (VM) pluginkit -mAvvv -i dfoundation.spacedown.quicklook, right before and right after the capture
 Output: Path = /Applications/Spacedown.app/Contents/PlugIns/SpacedownQL.appex   (both times)
-        CDHash=902f39eed2b02c4ca48b30f2919640f394688a7b
+        CDHash=3edafa32b16b0fb5ef90e1c062f783e290e496a1
 Command: (VM) open -R sd-probe.md, then space in Finder
 Output: STATUS (rows that ran):   (nothing appended)
 Verdict: PASS, no probe row ran in the Finder spacebar panel
@@ -96,7 +98,7 @@ Verdict: PASS, no probe row ran in the Finder spacebar panel
 
 ![Finder panel after: the status line stays empty](render-sanitize/finder-panel-after.png)
 
-The same build in the `qlmanage -p` panel (registered path and CDHash checked the same way): the status line stays empty, and the autofocus input, the iframes and the object are gone.
+An earlier build of this branch (CDHash `902f39ee...`, before the frontmatter-fallback and placeholder fixes below) in the `qlmanage -p` panel, path and CDHash checked the same way: the status line stays empty, and the autofocus input, the iframes and the object are gone.
 
 ![qlmanage panel after](render-sanitize/qlmanage-panel-after.png)
 
@@ -123,6 +125,24 @@ Output: FAIL: CLI page kept a document script (grep SDPWN= .../hostile.html)
 Restore: the SD.sanitize call put back
 Exit: 0 (smoke: all 8 passed)
 Verdict: RED, as expected
+```
+
+```
+Command: node integrations/safari/quick-look/test-sanitize.js --cli bin/spacedown <tmpdir>, in an export of main (git archive origin/main) with only this test file copied in
+Exit: 1
+Output: 47 core-mode checks FAIL; 42 of 58 rows FAIL through the CLI page (raw <script> block, inline <script>, <script> inside a callout body, ...)
+Verdict: RED, as expected: the CLI-page detector catches the unfixed page
+```
+
+```
+Command: node integrations/safari/quick-look/test-sanitize.js, with ql-render.js from this branch's first commit (e789d93)
+Exit: 1
+Output: FAIL: fence closed inside a frontmatter fallback
+        FAIL: entity-encoded placeholder in an attribute
+        FAIL: nested placeholder in an attribute
+        FAIL: an entity the sanitizer does not decode stays an entity in a text attribute
+        sanitize: FAIL (4)
+Verdict: RED, as expected: the rows added in review catch the first cut
 ```
 
 The live control is the before screenshot above: the same probe on the unfixed build listed the rows that ran.

@@ -35,8 +35,9 @@ function liveScript(html) {
     let a;
     while ((a = attrRe.exec(t[2])) !== null) {
       const an = a[1].toLowerCase();
-      const v = decode(a[2] ?? a[3] ?? a[4] ?? "").replace(/[\u0000- \u007f]/g, "").toLowerCase();
+      const v = decode(a[2] ?? a[3] ?? a[4] ?? "").replace(/[\x00-\x20\x7f]/g, "").toLowerCase();
       if (/^on/.test(an)) problems.push("handler " + an + " in " + raw);
+      if ((a[2] ?? a[3] ?? a[4] ?? "").includes("<")) problems.push("markup inside attribute " + an + " in " + raw);
       if (an === "srcdoc" || an === "style" && /url\(|expression/.test(v)) problems.push(an + " in " + raw);
       if (URL_ATTRS[an] && /^(javascript|vbscript|data):/.test(v) && !(name === "img" && an === "src" && /^data:image\//.test(v))) {
         problems.push("url " + an + " in " + raw);
@@ -110,7 +111,11 @@ const ROWS = [
   ["KaTeX \\href and \\url", "$\\href{javascript:X()}{x}$ $$\\url{javascript:X()}$$\n"],
   ["KaTeX \\htmlData and \\includegraphics", "$\\htmlData{onclick=X()}{x}$ $\\includegraphics{javascript:X()}$\n"],
   ["highlighted html fence", "```html\n<script>X()</script>\n<img src=x onerror=X()>\n```\n"],
-  ["wikilink", "[[<script>X()</script>]] [[a|<img src=x onerror=X()>]]\n"],
+  ["wikilink", "[[<script>X()</script>]] [[a|<img src=x onerror=X()>]] [[javascript:X()]]\n"],
+  ["footnote text (the CLI renders footnotes outside SD.render)", "Note[^1].\n\n[^1]: <img src=x onerror=X()> <a href=\"javascript:X()\">b</a>\n"],
+  ["fence closed inside a frontmatter fallback", "---\n```\n<script>X()</script>\n<img src=x onerror=X()>\n---\n# h\n"],
+  ["entity-encoded placeholder in an attribute", '<a title="SDMATHPLACEHOLDER&#48;ENDSD" href="https://e.example/">t</a>\n\n$y$ $X(1)$\n'],
+  ["nested placeholder in an attribute", '<a title="SDMATHPLACEHOLDER0SDX0ENDSDENDSD" href="https://e.example/">t</a>\n\n$y$\n'],
 ];
 
 console.log("sanitize: payload matrix");
@@ -131,7 +136,7 @@ const ph = body('<a title="$x$" href="https://e.example/">t</a>\n\n$y$\n');
 check("a placeholder in an attribute never becomes KaTeX markup there", !/title="[^"]*</.test(ph) && /href="https:\/\/e\.example\/"/.test(ph));
 check("SD.sanitize is exposed and idempotent", typeof ctx.SD.sanitize === "function" &&
   ctx.SD.sanitize(ctx.SD.sanitize('<p class="a">x &amp; <b>y</b></p>')) === '<p class="a">x &amp; <b>y</b></p>');
-check("SD.sanitize drops a script with its content", ctx.SD.sanitize("a<script>X()</script>b") === "ab");
+check("SD.sanitize drops a script with its content", typeof ctx.SD.sanitize === "function" && ctx.SD.sanitize("a<script>X()</script>b") === "ab");
 
 // What documents legitimately use survives, in the shapes the later passes match.
 console.log("sanitize: legitimate markup kept");
@@ -161,6 +166,33 @@ check("data table wrapper classes", ok.includes('<div class="sd-scroll"><table c
 check("code fence is highlighted and escaped", /<code class="hljs language-js">/.test(ok) && ok.includes("&lt;"));
 check("display math still typesets (KaTeX after the sanitizer)", /class="katex-display"/.test(ok) && /<math/.test(ok));
 check("no live script in the legitimate page", liveScript(ok).length === 0, liveScript(ok).join("; "));
+check("an entity the sanitizer does not decode stays an entity in a text attribute",
+  body('<abbr title="caf&eacute; &amp; bar">x</abbr>\n').includes('title="caf&eacute; &amp; bar"'));
+
+// --cli <bin/spacedown> <tmpdir>: the same matrix through the CLI page (no CSP, opened in a
+// browser; the MCP render goes through it too). The page carries its own scripts and
+// chrome (whose JS has its own "X(" text), so each payload calls SDPWN() there instead, and the check is that
+// name inside any tag or any <script>.
+const cliAt = process.argv.indexOf("--cli");
+if (cliAt > 0) {
+  const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
+  const bin = process.argv[cliAt + 1], tmp = process.argv[cliAt + 2];
+  console.log("sanitize: payload matrix through the CLI page");
+  ROWS.forEach(([name, src], i) => {
+    const md = path.join(tmp, "san-" + i + ".md"), out = path.join(tmp, "san-" + i + ".html");
+    fs.writeFileSync(md, src.replace(/X\(/g, "SDPWN("));
+    execFileSync(bin, [md, "--out", out, "--no-open"], { stdio: "ignore" });
+    const page = fs.readFileSync(out, "utf8"), problems = [];
+    for (const s of page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+      if (s[1].includes("SDPWN(")) problems.push("payload in a <script>: " + s[1].slice(0, 80));
+    }
+    const rest = page.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    for (const t of rest.matchAll(/<[A-Za-z][^>]*>/g)) {
+      if (t[0].includes("SDPWN(")) problems.push("payload inside a tag: " + t[0]);
+    }
+    check("cli: " + name, problems.length === 0, problems.join("; "));
+  });
+}
 
 if (fail) { console.error("sanitize: FAIL (" + fail + ")"); process.exit(1); }
 console.log("sanitize: PASS");

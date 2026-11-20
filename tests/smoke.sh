@@ -818,12 +818,14 @@ fi
 
 # 39f. Document HTML is sanitized at render time: the Quick Look panel runs page scripts
 #      whatever the page CSP says, so no script, handler or javascript: URL may reach any
-#      page. The payload matrix is test-sanitize.js; here the same core under osascript,
-#      and the CLI page end to end, footnote text included (it skips SD.render).
+#      page. The payload matrix is test-sanitize.js, run through the core and through the
+#      CLI page (which the MCP render uses); here also the core under osascript, and one
+#      CLI page end to end, footnote text included (it skips SD.render).
 echo "[39f] render-time sanitizer"
 if command -v node >/dev/null 2>&1; then
-  if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-sanitize.js" >/dev/null 2>&1; then
-    ok "sanitize payload matrix passes"
+  mkdir -p "${TMP}/san"
+  if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-sanitize.js" --cli "$SPACEDOWN" "${TMP}/san" >/dev/null 2>&1; then
+    ok "sanitize payload matrix passes (core and CLI page)"
   else
     no "sanitize suite failed (run integrations/safari/quick-look/test-sanitize.js for the detail)"
   fi

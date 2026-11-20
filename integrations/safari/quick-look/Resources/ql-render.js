@@ -122,7 +122,9 @@
     var table = null;
     try { table = fmTable(block); } catch (e) { table = null; }
     if (table !== null) return { html: table, rest: rest };
-    return { html: global.marked.parse(["```yaml"].concat(block, "```").join("\n")), rest: rest };
+    // A fence line inside the block can close the yaml fence early, so the rest is
+    // document HTML like any other.
+    return { html: sanitize(global.marked.parse(["```yaml"].concat(block, "```").join("\n"))), rest: rest };
   }
 
   // Code is literal. Before the callout and math passes, swap every fenced line (also
@@ -532,15 +534,19 @@
     });
   }
 
-  function sanAttrEsc(s) {
-    return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // keepNamed: leave a named entity sanDecode did not know (&eacute;) for the browser to
+  // decode, so text attributes read right. URL attributes escape every & instead, so the
+  // browser reads exactly the value sanUrl checked.
+  function sanAttrEsc(s, keepNamed) {
+    return s.replace(keepNamed ? /&(?![A-Za-z][A-Za-z0-9]*;)/g : /&/g, "&amp;")
+      .replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   // A URL is kept when it has no scheme (relative, #fragment) or an allowed one. The value
   // is checked as the browser reads it: entities decoded (above), then ASCII whitespace and
   // control characters dropped, which the URL parser ignores inside a scheme.
   function sanUrl(v, img) {
-    var bare = v.replace(/[\u0000- \u007f]/g, "").toLowerCase();
+    var bare = v.replace(/[\x00-\x20\x7f]/g, "").toLowerCase();
     var m = /^([a-z][a-z0-9+.\-]*):/.exec(bare);
     if (!m) return /^[^:]*:/.test(bare) && !/^[^:]*[\/?#]/.test(bare) ? false : true;
     if (m[1] === "http" || m[1] === "https") return true;
@@ -593,11 +599,13 @@
       if (seen[name]) continue; // the browser keeps the first of two same-name attributes
       seen[name] = 1;
       if (!SAN_GLOBAL[name] && !allowed[name] && !/^aria-[a-z]+$/.test(name)) continue;
-      // A math placeholder inside an attribute would be swapped for KaTeX markup later.
-      var v = sanDecode((attrs[j][1] || "").replace(/SD[A-Z]+\d+ENDSD/g, ""));
+      var v = sanDecode(attrs[j][1] || "");
+      // The core's placeholders (SD...ENDSD) are swapped for KaTeX markup after this pass;
+      // inside an attribute that markup would break out of the quotes. Drop the attribute.
+      if (v.indexOf("ENDSD") >= 0) continue;
       if (name === "href" && !sanUrl(v, false)) continue;
       if (name === "src" && !sanUrl(v, true)) continue;
-      out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v) + '"';
+      out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, name !== "href" && name !== "src") + '"';
     }
     return out + ">";
   }
@@ -611,9 +619,9 @@
       i = lt;
       if (i >= n) break;
       var rest = s.slice(i, i + 4);
-      if (rest === "<!--") {
-        // <!--> and <!---> close at once; otherwise the comment runs to --> or --!>.
-        if (/^<!---?>/.test(s.slice(i, i + 6))) { i = s.indexOf(">", i) + 1; continue; }
+      if (rest === "<\x21--") { // \x21 is "!": the CLI inlines this file into a <script>, where a literal comment opener is risky
+        // "<!-" + "->" and "<!-" + "-->" close at once; otherwise the comment runs to the first "--" + ">" or "--!" + ">".
+        if (/^<\x21---?>/.test(s.slice(i, i + 6))) { i = s.indexOf(">", i) + 1; continue; }
         m = /--!?>/g;
         m.lastIndex = i + 4;
         var c = m.exec(s);
