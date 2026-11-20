@@ -96,6 +96,10 @@ Verdict: PASS, no probe row ran in the Finder spacebar panel
 
 ![Finder panel after: the status line stays empty](render-sanitize/finder-panel-after.png)
 
+The same build in the `qlmanage -p` panel (registered path and CDHash checked the same way): the status line stays empty, and the autofocus input, the iframes and the object are gone.
+
+![qlmanage panel after](render-sanitize/qlmanage-panel-after.png)
+
 ## Negative control
 
 ```
@@ -170,6 +174,5 @@ Inline <script>document.getElementById('st').append(' R2')</script> script.
 
 ## Not verified
 
-- The `qlmanage -p` panel after the fix: the shared test VM had other sessions' windows over it during the run; the Finder panel, the case users hit, was captured cleanly.
 - Click-only vectors (`javascript:` links) were not clicked live; the matrix test asserts no such URL survives.
 - Other docs that still say the panel runs no scripts (`docs/decisions/0001-agpl-and-paid-feature-gate.md`, a dated record, and the `xray.js` header comment) were left as written.
