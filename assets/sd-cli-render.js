@@ -171,7 +171,8 @@ function run(argv) {
       html = '<section id="footnotes" class="footnotes footnote-section" role="doc-endnotes">\n<hr>\n<ol>\n';
       order.forEach(function (id, k) {
         var n = k + 1;
-        html += '<li id="fn' + n + '"><p>' + marked.parseInline(defs[id]) + ' <a href="#fnref' + n +
+        // A note's text is document HTML that skips SD.render, so it gets the same sanitizer.
+        html += '<li id="fn' + n + '"><p>' + SD.sanitize(marked.parseInline(defs[id])) + ' <a href="#fnref' + n +
           '" class="footnote-back" role="doc-backlink">\u21a9\uFE0E</a></p></li>\n';
       });
       html += "</ol>\n</section>";

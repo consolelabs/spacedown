@@ -816,6 +816,42 @@ else
   no "boxdraw suite failed (run integrations/safari/quick-look/test-boxdraw.js for the detail)"
 fi
 
+# 39f. Document HTML is sanitized at render time: the Quick Look panel runs page scripts
+#      whatever the page CSP says, so no script, handler or javascript: URL may reach any
+#      page. The payload matrix is test-sanitize.js; here the same core under osascript,
+#      and the CLI page end to end, footnote text included (it skips SD.render).
+echo "[39f] render-time sanitizer"
+if command -v node >/dev/null 2>&1; then
+  if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-sanitize.js" >/dev/null 2>&1; then
+    ok "sanitize payload matrix passes"
+  else
+    no "sanitize suite failed (run integrations/safari/quick-look/test-sanitize.js for the detail)"
+  fi
+else
+  ok "node absent, sanitize suite skipped"
+fi
+cat > "${TMP}/san-osa.js" <<'JXA'
+ObjC.import("Foundation");
+function run(argv) {
+  function read(f) { return $.NSString.stringWithContentsOfFileEncodingError(argv[0] + "/" + f, $.NSUTF8StringEncoding, null).js; }
+  read("load-order.txt").split("\n").forEach(function (f) {
+    f = f.trim();
+    if (f && f.charAt(0) !== "#") (0, eval)(read(f));
+  });
+  var b = SD.render("<script>X()</script>\n\n<img src=x onerror=X()> [a](javascript:X())\n", {}).body;
+  return [/<script|onerror|javascript:/i.test(b), /<img src="x">/.test(b)].join(" ");
+}
+JXA
+san_osa=$(osascript -l JavaScript "${TMP}/san-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
+if [[ "$san_osa" == "false true" ]]; then ok "osascript core strips script, handler and javascript: URL"; else no "osascript sanitize: $san_osa"; fi
+printf '# Hostile\n\n<script>window.SDPWN=1</script>\n\n<img src=x onerror="window.SDPWN=2"> [a](javascript:window.SDPWN=3)\n\nNote[^1].\n\n[^1]: <img src=y onerror="window.SDPWN=4"> <a href="javascript:window.SDPWN=5">b</a>\n' > "${TMP}/hostile.md"
+if "$SPACEDOWN" "${TMP}/hostile.md" --out "${TMP}/hostile.html" --no-open >/dev/null 2>&1 \
+   && ! grep -q 'SDPWN=' "${TMP}/hostile.html" && grep -q '<img src="y">' "${TMP}/hostile.html"; then
+  ok "CLI page carries no document script, body and footnotes"
+else
+  no "CLI page kept a document script (grep SDPWN= ${TMP}/hostile.html)"
+fi
+
 fi  # quicklook
 
 if want render; then

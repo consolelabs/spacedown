@@ -130,8 +130,8 @@ private let imageMaxSingle = 8 * 1024 * 1024
 /// Rewrite local `<img src>` to `data:` URIs, resolving relative paths against the
 /// document's own directory. Quick Look hands the panel raw HTML with no base URL, so a
 /// relative src otherwise resolves against nothing and draws a broken placeholder. A
-/// remote src is left alone and stays blocked by the page CSP, so a hostile document
-/// still cannot beacon out on preview.
+/// remote src is left alone; the panel gave no network access in testing, and the page
+/// CSP blocks it in engines that enforce CSP.
 func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
     guard html.contains("<img"),
           let re = try? NSRegularExpression(pattern: "<img\\b[^>]*?\\bsrc=\"([^\"]*)\"") else { return html }
@@ -176,10 +176,11 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil,
     <!doctype html>
     <html lang="en" \(page.attrs)><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!-- marked passes raw HTML through, so a hostile document can put <script> or a
-         remote <img> into the panel. Styles are inline and local images arrive as
-         data: URIs (inlineLocalImages), so nothing needs the network: spacebar on an
-         untrusted file cannot beacon out or run anything. Fonts (KaTeX, iA Writer) are
+    <!-- The Quick Look panel runs inline scripts and does not enforce this CSP (checked
+         live on macOS 27.2), so the render core strips scripts, event handlers and
+         script URLs from the document itself (SD.sanitize); this CSP is a second layer
+         for any engine that does enforce it. Styles are inline and local images arrive
+         as data: URIs (inlineLocalImages), so nothing needs the network. Fonts (KaTeX, iA Writer) are
          base64 data: URIs in those same stylesheets; font-src data: lets them load and
          still reaches nothing off the machine. -->
     <meta http-equiv="Content-Security-Policy"

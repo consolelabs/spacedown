@@ -414,7 +414,7 @@
   // Auto table layout sizes a column by its longest WORD when a prose column is
   // competing for the width, so a short "Date" column collapses and "1960s to 1970s"
   // wraps over three lines. Mark short columns so the CSS can keep them on one line.
-  // Done here, at render time, because the panel runs no scripts (its CSP denies them).
+  // Done here, at render time, because no feature may rely on page scripts in the panel.
   var TIGHT_MAX = 16;   // longest cell, in characters, that still counts as short
   var TIGHT_BUDGET = 40; // total tight characters per table, so a wide table still wraps
   var NARROW_MAX = 34;  // a label column: too long to hold on one line, too short to earn a prose share
@@ -485,6 +485,171 @@
     });
   }
 
+  // ---- Render-time sanitizer ----
+  // marked passes raw HTML through, and the Quick Look panel runs page scripts whatever
+  // the page CSP says (checked live on macOS 27.2). So document HTML is cleaned here, in
+  // the core, before any page sees it: the panel, the CLI page and the MCP render alike.
+  // DOM-free (JavaScriptCore and osascript have no DOM), so it is a small tokenizer plus
+  // an allowlist, and it re-serializes rather than patches: every kept tag is rebuilt
+  // from its name and allowed attributes, each value quoted and escaped, and text keeps
+  // no raw < or >. Comments, <!...>, <?...>, unknown tags and every raw-text element
+  // (script, style, iframe, noscript, textarea, title, xmp, noembed, noframes) never
+  // reach the output, so the browser's parse of the output is the parse checked here.
+  // Trusted markup (KaTeX, highlight.js, frontmatter, callouts, plug-ins) is added after
+  // this pass and does not go through it.
+  var SAN_GLOBAL = { "class": 1, id: 1, title: 1, lang: 1, dir: 1, role: 1 };
+  var SAN_TAGS = {
+    a: { href: 1, name: 1, rel: 1 }, abbr: {}, article: {}, aside: {}, b: {}, bdi: {}, bdo: {},
+    blockquote: {}, br: {}, caption: {}, center: {}, cite: {}, code: {}, col: { span: 1, width: 1 },
+    colgroup: { span: 1, width: 1 }, dd: {}, del: {}, details: { open: 1 }, dfn: {},
+    div: { align: 1 }, dl: {}, dt: {}, em: {}, figcaption: {}, figure: {}, footer: {},
+    h1: { align: 1 }, h2: { align: 1 }, h3: { align: 1 }, h4: { align: 1 }, h5: { align: 1 },
+    h6: { align: 1 }, header: {}, hr: {}, i: {},
+    img: { src: 1, alt: 1, width: 1, height: 1, align: 1 },
+    input: { type: 1, checked: 1, disabled: 1 }, ins: {}, kbd: {}, li: { value: 1 }, main: {},
+    mark: {}, nav: {}, ol: { start: 1, reversed: 1, type: 1 }, p: { align: 1 }, pre: {}, q: {},
+    rp: {}, rt: {}, ruby: {}, s: {}, samp: {}, section: {}, small: {}, span: {}, strike: {},
+    strong: {}, sub: {}, summary: {}, sup: {}, table: { align: 1 }, tbody: {},
+    td: { colspan: 1, rowspan: 1, align: 1 }, tfoot: {},
+    th: { colspan: 1, rowspan: 1, align: 1, scope: 1 }, thead: {}, tr: {}, tt: {}, u: {},
+    ul: {}, "var": {}, wbr: {}
+  };
+  var SAN_VOID = { br: 1, col: 1, hr: 1, img: 1, input: 1, wbr: 1 };
+  // Dropped with everything up to their end tag: the browser does not parse markup inside.
+  var SAN_RAWTEXT = { script: 1, style: 1, iframe: 1, noscript: 1, textarea: 1, title: 1,
+    xmp: 1, noembed: 1, noframes: 1 };
+  var SAN_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+    colon: ":", Tab: "\t", NewLine: "\n", sol: "/", lpar: "(", rpar: ")", period: ".",
+    comma: ",", num: "#", semi: ";", excl: "!" };
+
+  function sanDecode(s) {
+    return s.replace(/&(#[xX][0-9a-fA-F]+|#\d+|[A-Za-z]+);?/g, function (whole, ent) {
+      if (ent.charAt(0) === "#") {
+        var n = /^#[xX]/.test(ent) ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
+        return n > 0 && n < 0x110000 && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : "�";
+      }
+      return Object.prototype.hasOwnProperty.call(SAN_ENTITIES, ent) ? SAN_ENTITIES[ent] : whole;
+    });
+  }
+
+  function sanAttrEsc(s) {
+    return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // A URL is kept when it has no scheme (relative, #fragment) or an allowed one. The value
+  // is checked as the browser reads it: entities decoded (above), then ASCII whitespace and
+  // control characters dropped, which the URL parser ignores inside a scheme.
+  function sanUrl(v, img) {
+    var bare = v.replace(/[\u0000- \u007f]/g, "").toLowerCase();
+    var m = /^([a-z][a-z0-9+.\-]*):/.exec(bare);
+    if (!m) return /^[^:]*:/.test(bare) && !/^[^:]*[\/?#]/.test(bare) ? false : true;
+    if (m[1] === "http" || m[1] === "https") return true;
+    if (!img) return m[1] === "mailto" || m[1] === "tel";
+    return /^data:image\/(png|jpe?g|gif|webp|avif|bmp|svg\+xml)[;,]/.test(bare);
+  }
+
+  // Parse the attributes of one start tag from s[i] on, as the HTML tokenizer does.
+  // Returns { attrs: [[name, rawValue]], end } with end just past the ">", or null at EOF.
+  function sanAttrs(s, i) {
+    var attrs = [], n = s.length;
+    while (i < n) {
+      var c = s.charAt(i);
+      if (c === ">") return { attrs: attrs, end: i + 1 };
+      if (/[\s\/]/.test(c)) { i++; continue; }
+      var k = i + 1;
+      while (k < n && !/[\s\/>=]/.test(s.charAt(k))) k++;
+      var name = s.slice(i, k).toLowerCase(), value = null;
+      i = k;
+      while (i < n && /\s/.test(s.charAt(i))) i++;
+      if (s.charAt(i) === "=") {
+        i++;
+        while (i < n && /\s/.test(s.charAt(i))) i++;
+        var q = s.charAt(i);
+        if (q === '"' || q === "'") {
+          var close = s.indexOf(q, i + 1);
+          if (close < 0) return null;
+          value = s.slice(i + 1, close);
+          i = close + 1;
+        } else {
+          k = i;
+          while (k < n && !/[\s>]/.test(s.charAt(k))) k++;
+          value = s.slice(i, k);
+          i = k;
+        }
+      }
+      attrs.push([name, value]);
+    }
+    return null;
+  }
+
+  function sanTag(tag, attrs) {
+    var allowed = SAN_TAGS[tag], out = "<" + tag, seen = {};
+    if (tag === "input") {
+      var type = attrs.filter(function (a) { return a[0] === "type"; })[0];
+      if (!type || sanDecode(type[1] || "").trim().toLowerCase() !== "checkbox") return "";
+    }
+    for (var j = 0; j < attrs.length; j++) {
+      var name = attrs[j][0];
+      if (seen[name]) continue; // the browser keeps the first of two same-name attributes
+      seen[name] = 1;
+      if (!SAN_GLOBAL[name] && !allowed[name] && !/^aria-[a-z]+$/.test(name)) continue;
+      // A math placeholder inside an attribute would be swapped for KaTeX markup later.
+      var v = sanDecode((attrs[j][1] || "").replace(/SD[A-Z]+\d+ENDSD/g, ""));
+      if (name === "href" && !sanUrl(v, false)) continue;
+      if (name === "src" && !sanUrl(v, true)) continue;
+      out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v) + '"';
+    }
+    return out + ">";
+  }
+
+  function sanitize(html) {
+    var s = String(html == null ? "" : html), out = "", i = 0, n = s.length, m;
+    while (i < n) {
+      var lt = s.indexOf("<", i);
+      if (lt < 0) lt = n;
+      if (lt > i) out += s.slice(i, lt).replace(/>/g, "&gt;");
+      i = lt;
+      if (i >= n) break;
+      var rest = s.slice(i, i + 4);
+      if (rest === "<!--") {
+        // <!--> and <!---> close at once; otherwise the comment runs to --> or --!>.
+        if (/^<!---?>/.test(s.slice(i, i + 6))) { i = s.indexOf(">", i) + 1; continue; }
+        m = /--!?>/g;
+        m.lastIndex = i + 4;
+        var c = m.exec(s);
+        i = c ? c.index + c[0].length : n;
+        continue;
+      }
+      if (/^<[!?]/.test(rest) || /^<\/[^A-Za-z]/.test(rest)) {
+        var gt = s.indexOf(">", i);
+        i = gt < 0 ? n : gt + 1;
+        continue;
+      }
+      m = /^<(\/?)([A-Za-z][^\s\/>]*)/.exec(s.slice(i, i + 64));
+      if (!m) { out += "&lt;"; i++; continue; }
+      var tag = m[2].toLowerCase();
+      var parsed = sanAttrs(s, i + m[0].length);
+      if (!parsed) break; // EOF inside a tag: the browser drops it, and so does this
+      i = parsed.end;
+      if (m[1]) {
+        if (SAN_TAGS[tag] && !SAN_VOID[tag]) out += "</" + tag + ">";
+        continue;
+      }
+      if (tag === "plaintext") break;
+      if (SAN_RAWTEXT[tag]) {
+        var endRe = new RegExp("</" + tag + "[\\s/>]", "ig");
+        endRe.lastIndex = i;
+        var e = endRe.exec(s);
+        if (!e) break;
+        var after = sanAttrs(s, e.index + tag.length + 2);
+        i = after ? after.end : n;
+        continue;
+      }
+      if (SAN_TAGS[tag]) out += sanTag(tag, parsed.attrs);
+    }
+    return out;
+  }
+
   // cfg: optional settings object (see SD.config below); plugins get it validated.
   function mdToHtml(src, cfg) {
     var fm = splitFrontmatter(String(src == null ? "" : src));
@@ -494,7 +659,9 @@
     // breaks:true = Obsidian's default (single newline -> <br>), so multi-line
     // blockquotes/callouts keep their authored line structure instead of joining
     // into one paragraph. Matches the pandoc path's +hard_line_breaks.
-    var html = global.marked.parse(unshieldCode(m.src, code.saved), { breaks: true });
+    // Sanitize marked's output, the only stage that carries document HTML, before the
+    // trusted passes below add KaTeX, highlight.js and callout markup.
+    var html = sanitize(global.marked.parse(unshieldCode(m.src, code.saved), { breaks: true }));
     // Highlight BEFORE math is substituted back. The other order let hljs unescape and
     // re-escape whole KaTeX spans that sat inside a fence, filling the code block with
     // tag soup: `$x$` in a js fence became about 1.5KB of escaped markup.
@@ -693,6 +860,7 @@
     plugin: function (id) { return plugins.filter(function (p) { return p.id === id; })[0] || null; },
     errors: errors,
     render: render,
+    sanitize: sanitize,
     boot: boot,
     reset: reset
   };

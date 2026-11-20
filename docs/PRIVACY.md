@@ -2,7 +2,7 @@
 
 Spacedown collects no data.
 
-- The Quick Look extension renders the file you preview on your Mac, in process. It makes no network requests; its content security policy blocks remote content.
+- The Quick Look extension renders the file you preview on your Mac, in process. It makes no network requests, and it removes scripts, event handlers and script links from the document before showing it.
 - The app has no accounts, analytics, crash reporting, advertising or tracking.
 - Nothing you preview leaves your Mac.
 - A later version will count the days the app is used, on the Mac only, to decide when to show a license reminder; the count will never leave the Mac.
