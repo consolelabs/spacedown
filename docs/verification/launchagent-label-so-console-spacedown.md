@@ -53,6 +53,7 @@ Output:
 ```text
 NEG_CONTROL old sed preserves MachServices[dfoundation.spacedown.render]=False (got {'so.console.spacedown': True})
 ```
+Verdict: RED, as expected
 
 ## Rollback
 
