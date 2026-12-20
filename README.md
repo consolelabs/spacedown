@@ -26,7 +26,7 @@ Lecture notes with LaTeX math, meeting notes with tables and tasks, a runbook fu
 
 Spacedown only shows files, it never changes them. The page runs no scripts and loads nothing from the web, whatever the file asks for. [Nothing you preview leaves your Mac](docs/PRIVACY.md).
 
-Mermaid diagrams still show as code. [That is being asked for](https://github.com/consolelabs/spacedown/issues/107).
+A `mermaid` block shows as a diagram, drawn on your Mac by [Pele](https://github.com/obsidianmd/pele). One that cannot be drawn stays readable as code.
 
 ## In a long document
 

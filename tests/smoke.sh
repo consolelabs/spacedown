@@ -886,6 +886,16 @@ esac
 fi  # quicklook
 
 if want render; then
+echo "[mermaid] CLI embeds diagrams without shipping Pele to the browser"
+if "$SPACEDOWN" "${SCRIPT_DIR}/tests/fixture/mermaid.md" --no-open --out "${TMP}/mermaid.html" >/dev/null 2>&1 \
+   && [[ "$(grep -c '^<div class="sd-mermaid"><img .*src="data:image/svg+xml,' "${TMP}/mermaid.html")" -eq 2 ]] \
+   && grep -q 'A --&gt;' "${TMP}/mermaid.html" \
+   && ! grep -q 'github.com/obsidianmd/pele' "${TMP}/mermaid.html"; then
+  ok "two embedded SVGs, escaped fallback and no browser engine"
+else
+  no "Mermaid rendering or fallback failed"
+fi
+
 # 40. The synthetic fixture renders every feature it exercises: frontmatter table,
 #     inline + display math, a wide table in its scroll wrapper, highlighted code, a
 #     callout, an image, and a wikilink.

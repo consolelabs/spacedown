@@ -56,6 +56,16 @@ function run(argv) {
   var pageScripts = [];
   var RENDER_ONLY = { "marked.min.js": 1, "katex.min.js": 1, "highlight.min.js": 1, "mdx.js": 1 };
   order.forEach(function (f) {
+    if (f === "pele.global.js") {
+      if (opt.mathAs === "tex") return; // Keep DOCX fences as code.
+      // Strict-mode var bindings do not survive indirect eval. Keep this optional
+      // engine out of the page scripts and restore protected text before encoding.
+      try {
+        var renderDiagram = (0, eval)(must(RES + "/" + f) + "\npele.render");
+        globalThis.pele = { render: function (source) { return renderDiagram(unguard(source)); } };
+      } catch (_) { /* Older hosts can still show the original code. */ }
+      return;
+    }
     var text = must(RES + "/" + f);
     (0, eval)(text);
     // The page itself needs only the registry and the plug-ins (SD.boot), not the engines and

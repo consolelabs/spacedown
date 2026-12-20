@@ -116,3 +116,24 @@ A source added to the manifest must be credited in `THIRD_PARTY_NOTICES.md` (by 
 `owner/repo` name, or `Unihan <version>`) and carry evidence, or `node scripts/skim-parity.mjs` and the
 smoke parity check fail. After changing the lists, regenerate the Skim goldens against upstream skimgram
 with the same lists: `node scripts/skim-parity.mjs --upstream <skimgram clone at 4ebb78a> --write-golden`.
+
+## Pele
+
+The Quick Look extension and CLI share the unmodified global build of Pele 1.13.0.
+From the repo root, verify the npm archive before extracting the bundle and license.
+
+```sh
+(
+  set -eu
+  dir=$(mktemp -d)
+  archive="$dir/pele-1.13.0.tgz"
+  npm pack --ignore-scripts --pack-destination "$dir" pele@1.13.0
+  test "$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = 'Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw=='
+  tar -xOf "$archive" package/dist/pele.global.js > integrations/safari/quick-look/Resources/pele.global.js
+  tar -xOf "$archive" package/LICENSE > assets/pele-LICENSE
+  node integrations/safari/quick-look/test-render.js
+)
+```
+
+Check the CLI with `bin/spacedown --no-open tests/fixture/mermaid.md`. Its indirect
+eval needs the final expression to return the strict-mode bundle's render function.
