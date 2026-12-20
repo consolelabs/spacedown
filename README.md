@@ -211,8 +211,8 @@ To notarize, sign with a Developer ID (`SIGN_ID`) and set `NOTARIZE=<notarytool 
 | Installed item | Path | When |
 |---|---|---|
 | `Spacedown.app` | `~/Applications/` | always |
-| Render helper (XPC) | `~/.local/libexec/spacedown-render` | `--with-safari` |
-| LaunchAgent `dfoundation.spacedown.render` | `~/Library/LaunchAgents/` | `--with-safari` |
+| Render helper (XPC) | `~/.local/libexec/spacedown-render` (launched via `~/.local/libexec/jobs/so.console.spacedown`) | `--with-safari` |
+| LaunchAgent `so.console.spacedown` | `~/Library/LaunchAgents/` (Mach service `dfoundation.spacedown.render`) | `--with-safari` |
 | `spacedown-open` link | `~/.local/bin/spacedown-open` | `--with-safari` |
 
 The Quick Look panel shows the iA look. Its sandboxed webview cannot load fonts installed on the Mac, so the build runs `scripts/build-ql-skin`. That step prepends `@font-face` rules carrying the four vendored iA Writer fonts as base64 data URIs to the skin source (`integrations/safari/quick-look/Resources/ql-reading.css`) and ships the result inside the app. The committed skin stays readable. `SKIN_CSS=<file>` replaces the skin with your own, used as given and not font-embedded. `scripts/build-ql-skin [out.css]` builds the embedded skin by itself.

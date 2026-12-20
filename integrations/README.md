@@ -65,7 +65,7 @@ build disabled the sandbox so the handler could spawn `spacedown-open`, which is
 kept the extension from ever loading (absent from `Settings > Extensions`, unregistered
 in `pluginkit`). The fix: keep the appex sandboxed (+ adhoc + hardened runtime) and move
 the spawn into the unsandboxed helper, reached via a per-user LaunchAgent whose label and
-Mach service are both `dfoundation.spacedown.render`. launchd starts it on demand and it
+LaunchAgent label is `so.console.spacedown` (started via `~/.local/libexec/jobs/so.console.spacedown`), while the Mach service stays `dfoundation.spacedown.render` to match the compiled extension and helper. launchd starts it on demand and it
 idle-exits after 30 seconds. `quick-look/test-render.js` checks that the plist, the helper,
 the extension client and the mach-lookup entitlement all name the same service.
 

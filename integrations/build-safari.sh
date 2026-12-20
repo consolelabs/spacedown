@@ -5,7 +5,8 @@
 #     ├─ SpacedownDrop Extension.appex   Safari Web Extension (drag-drop)  [sandboxed]
 #     └─ SpacedownQL.appex         Quick Look spacebar preview        [sandboxed]
 #   ~/.local/libexec/spacedown-render                           unsandboxed XPC render helper
-#   ~/Library/LaunchAgents/dfoundation.spacedown.render.plist  launch-on-demand
+#   ~/.local/libexec/jobs/so.console.spacedown                  symlink to spacedown-render (Login Items name)
+#   ~/Library/LaunchAgents/so.console.spacedown.plist           launch-on-demand (MachServices: dfoundation.spacedown.render)
 #
 # Signed adhoc (`-`) by default + hardened runtime + per-target entitlements, so no
 # Apple Developer team is needed; SIGN_ID and NOTARIZE below make a Developer ID build.
@@ -51,7 +52,8 @@
 #   CONFIG=Debug        a test build that never touches an installed release: every id carries
 #                       .dev (app dfoundation.spacedown.dev, extensions dfoundation.spacedown.dev.*,
 #                       App Group W777S7V8TN.dfoundation.spacedown.dev, helper service and
-#                       LaunchAgent dfoundation.spacedown.render.dev), it installs as
+#                       helper Mach service dfoundation.spacedown.render.dev,
+#                       LaunchAgent so.console.spacedown.dev), it installs as
 #                       "Spacedown Dev.app" and its helper as spacedown-render-dev. Default Release:
 #                       the ids as published.
 #
@@ -102,7 +104,8 @@ PLIST_SRC="${HERE}/safari/helper/dfoundation.spacedown.render.plist"
 APP_NAME="Spacedown.app"
 APP_DEST="${APP_DEST:-${HOME}/Applications}"
 HELPER_DEST="${HOME}/.local/libexec/spacedown-render"
-AGENT_LABEL="dfoundation.spacedown.render"
+AGENT_LABEL="so.console.spacedown"
+MACH_SERVICE="dfoundation.spacedown.render"
 QL_ID="dfoundation.spacedown.quicklook"
 GROUP_ID="W777S7V8TN.dfoundation.spacedown"
 # The installed name; the build product keeps PRODUCT_NAME's Spacedown.app in both configurations.
@@ -111,6 +114,7 @@ if [[ "$CONFIG" == "Debug" ]]; then
   # Must match the Debug ids in the Xcode project, project.yml and the #if DEBUG constants.
   HELPER_DEST="${HELPER_DEST}-dev"
   AGENT_LABEL="${AGENT_LABEL}.dev"
+  MACH_SERVICE="${MACH_SERVICE}.dev"
   QL_ID="dfoundation.spacedown.dev.quicklook"
   GROUP_ID="${GROUP_ID}.dev"
   INSTALL_NAME="Spacedown Dev.app"
@@ -229,7 +233,7 @@ if [[ "$CONFIG" == "Debug" ]]; then
     dst="$PROJ/build/dev.$(basename "$src")"
     [[ "$src" == "$dst" ]] || cp -f "$src" "$dst"
     /usr/libexec/PlistBuddy -c "Set :com.apple.security.application-groups:0 $GROUP_ID" "$dst" 2>/dev/null || true
-    /usr/libexec/PlistBuddy -c "Set :com.apple.security.temporary-exception.mach-lookup.global-name:0 $AGENT_LABEL" "$dst" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Set :com.apple.security.temporary-exception.mach-lookup.global-name:0 $MACH_SERVICE" "$dst" 2>/dev/null || true
     printf -v "$f" '%s' "$dst"
   done
 fi
@@ -264,13 +268,18 @@ echo "build-safari: installed -> ${APP_DEST}/${INSTALL_NAME}"
 
 # 7. Install the helper binary + LaunchAgent (launch-on-demand Mach service).
 if [[ $SAFARI -eq 1 ]]; then
-  mkdir -p "$(dirname "$HELPER_DEST")"
+  mkdir -p "$(dirname "$HELPER_DEST")" "${HOME}/.local/libexec/jobs"
   cp -f "$PROJ/build/spacedown-render" "$HELPER_DEST"
   chmod +x "$HELPER_DEST"
-  sed -e "s|__HELPER_BIN__|$HELPER_DEST|g" -e "s|>dfoundation\.spacedown\.render<|>$AGENT_LABEL<|g" "$PLIST_SRC" > "$PLIST_DEST"
+  JOB_LINK="${HOME}/.local/libexec/jobs/${AGENT_LABEL}"
+  ln -sfn "$HELPER_DEST" "${JOB_LINK}.new" && mv -f "${JOB_LINK}.new" "$JOB_LINK"
+  sed -e "s|__HELPER_BIN__|$JOB_LINK|g" \
+      -e "s|<string>dfoundation\.spacedown\.render</string>|<string>$AGENT_LABEL</string>|g" \
+      -e "s|<key>dfoundation\.spacedown\.render</key>|<key>$MACH_SERVICE</key>|g" \
+      "$PLIST_SRC" > "$PLIST_DEST"
   launchctl bootout "gui/$UID_NUM/${AGENT_LABEL}" 2>/dev/null || true
   launchctl bootstrap "gui/$UID_NUM" "$PLIST_DEST"
-  echo "build-safari: installed helper + bootstrapped LaunchAgent (on-demand)"
+  echo "build-safari: installed helper + bootstrapped LaunchAgent ${AGENT_LABEL} (on-demand)"
 fi
 
 # 8. Register the installed copy (the build-products copy left LaunchServices above).
