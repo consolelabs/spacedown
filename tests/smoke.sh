@@ -1788,7 +1788,7 @@ MD
     # A local server stands in for the network: "localhost" is a hostname, so the resolver block hides it too.
     shot_srv_port="${TMP}/shot-srv.port"
     python3 -I - "$shot_srv_port" >/dev/null 2>&1 <<'PY' &
-import http.server, struct, sys, zlib
+import http.server, socketserver, struct, sys, zlib
 def chunk(t, d):
     return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
 rows = b"".join(b"\x00" + b"\xff\x00\x00" * 200 for _ in range(100))
@@ -1797,25 +1797,70 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200); self.send_header("Content-Type", "image/png"); self.send_header("Content-Length", str(len(png))); self.end_headers(); self.wfile.write(png)
     def log_message(self, *a): pass
-srv = http.server.HTTPServer(("127.0.0.1", 0), H)
-open(sys.argv[1], "w").write(str(srv.server_port))
+# Not http.server.HTTPServer: its server_bind looks the host name up, which can take many seconds.
+srv = socketserver.TCPServer(("127.0.0.1", 0), H)
+open(sys.argv[1], "w").write(str(srv.server_address[1]))
 srv.serve_forever()
 PY
     shot_srv_pid=$!
-    for _ in $(seq 1 20); do [[ -s "$shot_srv_port" ]] && break; sleep 0.25; done
-    printf '# Remote\n\n![remote](http://localhost:%s/red.png)\n' "$(cat "$shot_srv_port" 2>/dev/null)" > "${TMP}/shot-remote.md"
-    set +e
-    "$SPACEDOWN" "${TMP}/shot-remote.md" --out "${TMP}/shot-remote.html" --shot "${TMP}/shot-remote-on.png" >/dev/null 2>&1; shot_on=$?
-    shot_off_out=$("$SPACEDOWN" "${TMP}/shot-remote.md" --out "${TMP}/shot-remote.html" --shot "${TMP}/shot-remote-off.png" --offline 2>&1); shot_offrc=$?
-    set -e
-    kill "$shot_srv_pid" 2>/dev/null || true; wait "$shot_srv_pid" 2>/dev/null || true
-    if [[ $shot_on -eq 0 && $shot_offrc -eq 0 && -s "${TMP}/shot-remote-on.png" && -s "${TMP}/shot-remote-off.png" \
-          && "$shot_off_out" == *"${TMP}/shot-remote-off.png" ]] \
-       && ! cmp -s "${TMP}/shot-remote-on.png" "${TMP}/shot-remote-off.png"; then
-      ok "--shot --offline writes a PNG that differs from the online one (the remote image is gone)"
+    # Up to 60s for a cold python3; the loop ends as soon as the port is written or the server dies.
+    for _ in $(seq 1 240); do
+      [[ -s "$shot_srv_port" ]] && break
+      kill -0 "$shot_srv_pid" 2>/dev/null || break
+      sleep 0.25
+    done
+    if [[ ! -s "$shot_srv_port" ]]; then
+      no "--shot --offline: the local image server never started (no port file)"
     else
-      no "--shot --offline: online rc=$shot_on offline rc=$shot_offrc, PNGs identical or missing"
+      printf '# Remote\n\n![remote](http://localhost:%s/red.png)\n' "$(cat "$shot_srv_port")" > "${TMP}/shot-remote.md"
+      set +e
+      "$SPACEDOWN" "${TMP}/shot-remote.md" --out "${TMP}/shot-remote.html" --shot "${TMP}/shot-remote-on.png" >/dev/null 2>&1; shot_on=$?
+      shot_off_out=$("$SPACEDOWN" "${TMP}/shot-remote.md" --out "${TMP}/shot-remote.html" --shot "${TMP}/shot-remote-off.png" --offline 2>&1); shot_offrc=$?
+      set -e
+      # Count the pure red pixels of each screenshot: the served image is 200 x 100 of them.
+      cat > "${TMP}/shot-red.py" <<'PY'
+import struct, sys, zlib
+d = open(sys.argv[1], "rb").read()
+pos, idat = 8, b""
+while pos < len(d):
+    n, t = struct.unpack(">I4s", d[pos:pos + 8])
+    body = d[pos + 8:pos + 8 + n]
+    pos += 12 + n
+    if t == b"IHDR":
+        w, h, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", body)
+    elif t == b"IDAT":
+        idat += body
+assert depth == 8 and color in (2, 6) and not interlace, "unexpected PNG layout"
+bpp = 3 if color == 2 else 4
+raw, stride = zlib.decompress(idat), w * bpp
+prev, red = bytearray(stride), 0
+for y in range(h):
+    f = raw[y * (stride + 1)]
+    row = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+    for i in range(stride):
+        a = row[i - bpp] if i >= bpp else 0
+        b, c = prev[i], prev[i - bpp] if i >= bpp else 0
+        if f == 1: row[i] = (row[i] + a) & 255
+        elif f == 2: row[i] = (row[i] + b) & 255
+        elif f == 3: row[i] = (row[i] + (a + b) // 2) & 255
+        elif f == 4:
+            pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+            row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+    red += sum(1 for x in range(0, stride, bpp) if row[x] > 200 and row[x + 1] < 60 and row[x + 2] < 60)
+    prev = row
+print(red)
+PY
+      shot_red_on=$(python3 -I "${TMP}/shot-red.py" "${TMP}/shot-remote-on.png" 2>/dev/null) || shot_red_on=unreadable
+      shot_red_off=$(python3 -I "${TMP}/shot-red.py" "${TMP}/shot-remote-off.png" 2>/dev/null) || shot_red_off=unreadable
+      if [[ $shot_on -eq 0 && $shot_offrc -eq 0 && "$shot_off_out" == *"${TMP}/shot-remote-off.png" \
+            && "$shot_red_on" =~ ^[0-9]+$ && "$shot_red_off" =~ ^[0-9]+$ ]] \
+         && [[ $shot_red_on -ge 10000 && $shot_red_off -lt 1000 ]]; then
+        ok "--shot --offline: the remote image is in the online PNG and gone from the offline one"
+      else
+        no "--shot --offline: online rc=$shot_on red=$shot_red_on, offline rc=$shot_offrc red=$shot_red_off"
+      fi
     fi
+    kill "$shot_srv_pid" 2>/dev/null || true; wait "$shot_srv_pid" 2>/dev/null || true
     set +e
     shot_math_out=$("$SPACEDOWN" "${TMP}/math-offline-src.md" --out "${TMP}/shot-math.html" --shot "${TMP}/shot-math.png" --offline 2>&1); shot_math=$?
     set -e
