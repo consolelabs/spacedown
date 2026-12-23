@@ -25,7 +25,7 @@ Run each command from the repo root.
 |---|---|---|
 | Every check below | `bash scripts/check.sh` (`--quick` skips the smoke suite while you iterate) | before every push; exit 0 is the bar |
 | Smoke suite | `bash tests/smoke.sh` (`--list` names the sections, `--only cli,docx` runs some) | every change; CI runs it |
-| Unit tests outside smoke | `bash tests/katex-one-test.sh`, `bash tests/size-budget-test.sh`, `node tests/hljs-bundle-test.js`, `bash tests/safari-agent-test.sh` | KaTeX, size budget, highlight.js or Safari helper install changes; CI runs all but the last |
+| Unit tests outside smoke | `bash tests/katex-one-test.sh`, `bash tests/size-budget-test.sh`, `node tests/hljs-bundle-test.js`, `bash tests/safari-agent-test.sh` | KaTeX, size budget, highlight.js or Safari helper install changes; CI runs them |
 | One render test | `node integrations/safari/quick-look/test-render.js` (also `test-contract.js`, `test-boxdraw.js`, `test-xray.js`, `test-present.js`) | while you iterate on the render core |
 | App build | `NO_INSTALL=1 integrations/build-safari.sh` (`--with-safari` adds the Safari extension and helper) | Swift, Xcode project or Quick Look resource changes; CI runs it |
 | Install and look | `integrations/build-safari.sh`, then press space on a `.md` file in Finder | any change to what the Quick Look panel shows; never in CI, and never on a daily-use Mac: use a macOS VM or a clean macOS user ([`ui-change`](.claude/skills/ui-change/SKILL.md)) |

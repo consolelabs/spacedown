@@ -106,6 +106,7 @@ jobs:
           /bin/bash tests/katex-one-test.sh
           /bin/bash tests/size-budget-test.sh
           /bin/bash tests/release-notes-test.sh
+          /bin/bash tests/safari-agent-test.sh
           node tests/hljs-bundle-test.js
 
   build:
