@@ -18,6 +18,8 @@ Spacedown is a macOS Quick Look extension. It renders in-process with bundled co
 
 ## Download
 
+The website is [spacedown.console.so](https://spacedown.console.so).
+
 Get the notarized `Spacedown-<version>.dmg` (or the `.zip`) from [Releases](https://github.com/consolelabs/spacedown/releases/latest). Open it, drag Spacedown to Applications, open it once, then select a `.md` file in Finder and press space. With Homebrew: `brew install --cask consolelabs/tap/spacedown`. The CLI is not linked by the cask yet; see below to set it up.
 
 ## Screenshots
