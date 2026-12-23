@@ -165,11 +165,18 @@ jobs:
           sudo xcode-select -s "$newest/Contents/Developer"
           xcodebuild -version
 
+      # Not Homebrew: it has no Intel bottles any more and compiles from source here.
       - name: Install build and test tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: brew install xcodegen pandoc entr
+        run: |
+          bash scripts/ci-intel-tools.sh "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+      - name: Tool versions
+        run: |
+          command -v xcodegen pandoc entr
+          xcodegen --version
+          pandoc --version | head -1
+          entr 2>&1 | head -1 || true
 
       - name: Machine
         run: |

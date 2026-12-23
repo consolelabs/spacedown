@@ -34,6 +34,7 @@
 /scripts/bundle-cli @tieubao
 /scripts/check-owners.sh @tieubao
 /scripts/check.sh @tieubao
+/scripts/ci-intel-tools.sh @tieubao
 /scripts/hljs-build @tieubao
 /scripts/ia-fontface-css @tieubao
 /scripts/layout-check @tieubao
