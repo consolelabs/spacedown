@@ -5,7 +5,8 @@
 #     ├─ SpacedownDrop Extension.appex   Safari Web Extension (drag-drop)  [sandboxed]
 #     └─ SpacedownQL.appex         Quick Look spacebar preview        [sandboxed]
 #   ~/.local/libexec/spacedown-render                           unsandboxed XPC render helper
-#   ~/.local/libexec/jobs/so.console.spacedown                  symlink to spacedown-render (Login Items name)
+#   ~/.local/libexec/jobs/so.console.spacedown                  symlink to spacedown-render (Login Items name),
+#                                                               or your own starter file, which is kept
 #   ~/Library/LaunchAgents/so.console.spacedown.plist           launch-on-demand (MachServices: dfoundation.spacedown.render)
 #
 # Signed adhoc (`-`) by default + hardened runtime + per-target entitlements, so no
@@ -106,6 +107,7 @@ APP_DEST="${APP_DEST:-${HOME}/Applications}"
 HELPER_DEST="${HOME}/.local/libexec/spacedown-render"
 AGENT_LABEL="so.console.spacedown"
 MACH_SERVICE="dfoundation.spacedown.render"
+APP_ID="dfoundation.spacedown"
 QL_ID="dfoundation.spacedown.quicklook"
 GROUP_ID="W777S7V8TN.dfoundation.spacedown"
 # The installed name; the build product keeps PRODUCT_NAME's Spacedown.app in both configurations.
@@ -115,11 +117,16 @@ if [[ "$CONFIG" == "Debug" ]]; then
   HELPER_DEST="${HELPER_DEST}-dev"
   AGENT_LABEL="${AGENT_LABEL}.dev"
   MACH_SERVICE="${MACH_SERVICE}.dev"
+  APP_ID="${APP_ID}.dev"
   QL_ID="dfoundation.spacedown.dev.quicklook"
   GROUP_ID="${GROUP_ID}.dev"
   INSTALL_NAME="Spacedown Dev.app"
 fi
 PLIST_DEST="${HOME}/Library/LaunchAgents/${AGENT_LABEL}.plist"
+# Earlier installs used the Mach service name as the LaunchAgent label.
+OLD_LABEL="$MACH_SERVICE"
+OLD_PLIST="${HOME}/Library/LaunchAgents/${OLD_LABEL}.plist"
+REPLACED_DIR="${HOME}/.local/state/spacedown/replaced-agents"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 UID_NUM="$(id -u)"
 source "${HERE}/notary-auth.sh"
@@ -272,13 +279,56 @@ if [[ $SAFARI -eq 1 ]]; then
   cp -f "$PROJ/build/spacedown-render" "$HELPER_DEST"
   chmod +x "$HELPER_DEST"
   JOB_LINK="${HOME}/.local/libexec/jobs/${AGENT_LABEL}"
-  ln -sfn "$HELPER_DEST" "${JOB_LINK}.new" && mv -f "${JOB_LINK}.new" "$JOB_LINK"
+  # A regular file here is a starter someone put in place (a signed one, say): keep it
+  # and pass it the helper as its first argument. Otherwise link straight to the helper.
+  STARTER=0
+  if [[ -f "$JOB_LINK" && ! -L "$JOB_LINK" ]]; then
+    STARTER=1
+    echo "build-safari: keeping the existing starter ${JOB_LINK}"
+  else
+    ln -sfn "$HELPER_DEST" "${JOB_LINK}.new" && mv -f "${JOB_LINK}.new" "$JOB_LINK"
+  fi
+  mkdir -p "$(dirname "$PLIST_DEST")"
   sed -e "s|__HELPER_BIN__|$JOB_LINK|g" \
+      -e "s|__APP_ID__|$APP_ID|g" \
       -e "s|<string>dfoundation\.spacedown\.render</string>|<string>$AGENT_LABEL</string>|g" \
       -e "s|<key>dfoundation\.spacedown\.render</key>|<key>$MACH_SERVICE</key>|g" \
       "$PLIST_SRC" > "$PLIST_DEST"
+  [[ $STARTER -eq 0 ]] || plutil -insert ProgramArguments.1 -string "$HELPER_DEST" "$PLIST_DEST"
+  # The old agent claims the same Mach service, so it goes before the new one loads. Only
+  # our own: the old Label, running the Spacedown helper.
+  OLD_BACKUP=""
+  if [[ -f "$OLD_PLIST" ]]; then
+    old_label="$(plutil -extract Label raw -o - "$OLD_PLIST" 2>/dev/null)" || old_label=""
+    old_program="$(plutil -extract Program raw -o - "$OLD_PLIST" 2>/dev/null)" ||
+      old_program="$(plutil -extract ProgramArguments.0 raw -o - "$OLD_PLIST" 2>/dev/null)" ||
+      old_program=""
+    if [[ "$old_label" == "$OLD_LABEL" && "$old_program" == "$HELPER_DEST" ]]; then
+      mkdir -p "$REPLACED_DIR"
+      OLD_BACKUP="${REPLACED_DIR}/${OLD_LABEL}.plist"
+      [[ ! -e "$OLD_BACKUP" ]] || OLD_BACKUP="${REPLACED_DIR}/${OLD_LABEL}.$(date +%s).plist"
+      launchctl bootout "gui/$UID_NUM/${OLD_LABEL}" 2>/dev/null || true
+      mv "$OLD_PLIST" "$OLD_BACKUP"
+      echo "build-safari: unloaded the old LaunchAgent ${OLD_LABEL}; its plist is now ${OLD_BACKUP}"
+    else
+      echo "build-safari: left ${OLD_PLIST} alone: it is not the Spacedown helper agent" >&2
+    fi
+  fi
   launchctl bootout "gui/$UID_NUM/${AGENT_LABEL}" 2>/dev/null || true
-  launchctl bootstrap "gui/$UID_NUM" "$PLIST_DEST"
+  if ! launchctl bootstrap "gui/$UID_NUM" "$PLIST_DEST"; then
+    echo "build-safari: could not load the LaunchAgent ${AGENT_LABEL}" >&2
+    if [[ -n "$OLD_BACKUP" ]]; then
+      # Set the new plist aside too, or both would load at the next login.
+      mv -f "$PLIST_DEST" "${REPLACED_DIR}/failed-${AGENT_LABEL}.plist"
+      cp "$OLD_BACKUP" "$OLD_PLIST"
+      if launchctl bootstrap "gui/$UID_NUM" "$OLD_PLIST"; then
+        echo "build-safari: restored the old LaunchAgent ${OLD_LABEL}" >&2
+      else
+        echo "build-safari: restored ${OLD_PLIST} but could not load it; it loads at the next login" >&2
+      fi
+    fi
+    exit 1
+  fi
   echo "build-safari: installed helper + bootstrapped LaunchAgent ${AGENT_LABEL} (on-demand)"
 fi
 

@@ -60,3 +60,66 @@ Verdict: RED, as expected
 Revert this PR with `git revert` to restore `AGENT_LABEL="dfoundation.spacedown.render"` and direct `ProgramArguments[0]` in `integrations/build-safari.sh`. No signed app binary, entitlement, or release artifact changes here.
 
 Verdict: PASS
+
+## Upgrade, login item and starter handling
+
+A later commit on the same PR: the installer replaces the old `dfoundation.spacedown.render` agent (and restores it if the new one fails to load), adds `AssociatedBundleIdentifiers`, and keeps a regular file at the job path as a starter. The test runs the real `build-safari.sh --with-safari` on a temporary HOME with fake build tools and a fake `launchctl`. No real launchd call and no app build.
+
+Command: `/bin/bash -n integrations/build-safari.sh`
+Exit: 0
+Output:
+```text
+(no output)
+```
+
+Command: `/bin/bash tests/safari-agent-test.sh`
+Exit: 0
+Output:
+```text
+safari-agent-test: 45 passed, 0 failed
+```
+
+Command: `bash scripts/check.sh`
+Exit: 0
+Output:
+```text
+ok    smoke suite (/bin/bash tests/smoke.sh) (smoke: all 192 passed)
+ok    safari-agent-test.sh (safari-agent-test: 45 passed, 0 failed)
+ok    owner check (owners: 47 scripts and workflows, all owned)
+ok    actionlint
+check: 0 failed
+```
+
+Command: `shellcheck -S warning integrations/build-safari.sh tests/safari-agent-test.sh`
+Exit: 0
+Output:
+```text
+(no output)
+```
+
+### Negative control
+
+The same test against `integrations/` from commit `ad8dda5` (before this change).
+
+Command: `SRC_ROOT=<ad8dda5 tree> /bin/bash tests/safari-agent-test.sh`
+Exit: 1
+Output (Release lines; Debug fails the same way):
+```text
+FAIL  Release fresh: app id
+FAIL  Release upgrade: exit 0
+FAIL  Release upgrade: only the new agent is loaded
+FAIL  Release upgrade: old plist left LaunchAgents
+FAIL  Release upgrade: a copy is kept
+FAIL  Release upgrade: the output names the copy
+FAIL  Release load failure: new plist is not left to load at login
+FAIL  starter: still a regular file
+FAIL  starter: unchanged
+FAIL  starter: helper is the first argument
+FAIL  starter: starts the helper
+safari-agent-test: 27 passed, 18 failed
+```
+Verdict: RED, as expected
+
+Not checked: a real launchd upgrade on a Mac, and the Login Items grouping on screen.
+
+Verdict: PASS

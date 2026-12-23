@@ -6,9 +6,10 @@
   __HELPER_BIN__ is replaced with the absolute installed path by build-safari.sh.
   ProgramArguments[0] is the real executable (no .sh wrapper), so Background
   Task Management attributes the agent to the helper itself.
-  The Label and the Mach service share one name. The service name is baked
-  into the extension and helper binaries and the extension's mach-lookup
-  entitlement, so all four must change together.
+  build-safari.sh replaces the Label with so.console.spacedown. The Mach
+  service name is baked into the extension and helper binaries and the
+  extension's mach-lookup entitlement, so those must change together.
+  __APP_ID__ groups the helper under Spacedown in Login Items.
 -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -18,6 +19,10 @@
     <key>ProgramArguments</key>
     <array>
         <string>__HELPER_BIN__</string>
+    </array>
+    <key>AssociatedBundleIdentifiers</key>
+    <array>
+        <string>__APP_ID__</string>
     </array>
     <key>MachServices</key>
     <dict>
