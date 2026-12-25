@@ -1,6 +1,6 @@
 # Docs index
 
-The root [README.md](../README.md) is the user guide: install, use, the CLI, the MCP server. A coding agent needs only [AGENTS.md](../AGENTS.md) at the repo root; it reads the pages here on demand. This page lists every doc by who reads it.
+The root [README.md](../README.md) is the product page: what the app shows and how to install it. The command line tool and the MCP server have their guide in [cli.md](cli.md). A coding agent needs only [AGENTS.md](../AGENTS.md) at the repo root; it reads the pages here on demand. This page lists every doc by who reads it.
 
 ## Layout
 
@@ -20,7 +20,8 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 
 | Doc | What it covers |
 |---|---|
-| [../README.md](../README.md) | Download, features, the CLI, the MCP server, `spacedown docx`, building the app from source |
+| [../README.md](../README.md) | Download, what the preview shows, the first steps with the command line tool |
+| [cli.md](cli.md) | The `spacedown` command: install, every flag, themes, exit codes, the MCP server, `spacedown docx` |
 | [PRIVACY.md](PRIVACY.md) | The privacy policy: Spacedown collects no data, and what each part loads |
 | [../NOTICE](../NOTICE) | The license: AGPL-3.0-only after v1.1.0, which versions stay MIT, and the license of contributions |
 | [../TRADEMARKS.md](../TRADEMARKS.md) | The Spacedown name and icon: what you can do with them, and when a build needs a different name |
@@ -36,6 +37,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | The Contributor Covenant 2.1 and how to report a conduct problem |
 | [../AGENTS.md](../AGENTS.md) | The rules every change follows: size the work, branch and PR, proof of done, when to stop and ask |
 | [dev/development.md](dev/development.md) | How the parts fit, build commands, project layout, vendored code |
+| [dev/build-app.md](dev/build-app.md) | Building the app from source: options, notarizing, what gets installed, the Safari drop extension |
 | [dev/testing.md](dev/testing.md) | Test tiers, what CI runs and what stays local, skips, bash 3.2, known failures |
 | [decisions/0001-agpl-and-paid-feature-gate.md](decisions/0001-agpl-and-paid-feature-gate.md) | ADR 0001: AGPL, the one paid-feature gate, the offline Ed25519 license file, the license ask |
 | [contract-r1.md](contract-r1.md) | The release 1 contract: the render core's hooks and settings, which files are frozen, which part owns which section |

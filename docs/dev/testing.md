@@ -81,7 +81,7 @@ These need a GUI session, an installed app, signing identities or a specific bro
 | Check | Command | Needs |
 |---|---|---|
 | The real Quick Look panel | `integrations/build-safari.sh`, then `qlmanage -r; qlmanage -r cache; qlmanage -p <file.md>` | an installed app, a desktop session, in a macOS VM or a clean macOS user: the script installs and registers the app on the account that runs it |
-| The Safari drop extension | `integrations/build-safari.sh --with-safari`, then the steps in the README | Safari, "Allow unsigned extensions" |
+| The Safari drop extension | `integrations/build-safari.sh --with-safari`, then the steps in [build-app.md](build-app.md#the-safari-drop-extension) | Safari, "Allow unsigned extensions" |
 | Layout at 390, 768, 1470 and 1728 px: overflow, edges, side gaps; exits 1 when a width scrolls sideways | `scripts/layout-check <file.md>` | Helium (`BROWSER` overrides) |
 | README and store screenshots | `scripts/readme-shots.sh`, `scripts/store-shots.sh`, `scripts/window-shots.sh` | Brave Browser |
 | A signed, notarized build | `scripts/release.sh` | maintainer only ([release.md](release.md)) |

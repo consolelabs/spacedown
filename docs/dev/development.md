@@ -31,6 +31,8 @@ How the parts fit, how to build each one, and where the code lives. Setup from a
 
 ## Build
 
+Every option of the app build, what it installs and the Safari steps: [build-app.md](build-app.md).
+
 | What | Command | Output |
 |---|---|---|
 | The app, Quick Look only, not installed | `NO_INSTALL=1 integrations/build-safari.sh` | prints the path of the built `Spacedown.app` |
