@@ -66,3 +66,15 @@ Five more breaks, each restored after the run:
 | `bodyOnly` is always false | `test-host.sh` | 1 | page: only the body is bodyOnly |
 | the date of the link | `test-host.sh` | 1 | page: through a link, the last change is that of the document |
 | no limit to `now` | `test-contract.js` | 1 | a last change after now reads as now |
+
+## The wide-table warning of --shot
+
+The smoke check for the warning took its picture 1300 px wide, where the table will fit once tables may use the whole window. It now uses 420 px. Command each time: `bash tests/smoke.sh --only shot`.
+
+| Tree | Exit | The check |
+|---|---|---|
+| this branch | 0 | ok, all 9 passed |
+| this branch joined with the wide tables (#121) and the new measure of `--shot` | 0 | ok, all 9 passed |
+| this branch, warning taken out of `bin/spacedown` | 1 | FAIL: --shot wide cell |
+
+The first run on this branch, with the three trees at the same time on a busy Mac, had one other failure: the browser wrote no picture for the KaTeX check. Run alone, all 9 passed.
