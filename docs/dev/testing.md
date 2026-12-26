@@ -19,9 +19,11 @@ It runs the smoke suite under `/bin/bash`, the three unit tests, `/bin/bash -n` 
 | KaTeX | `bash tests/katex-one-test.sh [<built Spacedown.app>]` | One pinned KaTeX for script, stylesheet and fonts; the panel page and the CLI page both typeset the math fixture with every font loaded | yes (without an app) |
 | Size budget | `bash tests/size-budget-test.sh` | `scripts/size-budget` passes a small app and fails an oversized one | yes |
 | Release notes | `bash tests/release-notes-test.sh` | `scripts/release-notes.sh` prints one CHANGELOG section and fails on a missing or empty one; the CHANGELOG has notes for the version in `project.yml` | yes |
+| Safari LaunchAgent | `bash tests/safari-agent-test.sh` | `build-safari.sh --with-safari` on a temporary HOME with a fake `launchctl`: fresh install, upgrade from the old label, restore on a load failure, a foreign plist and a custom starter left in place (macOS) | yes |
 | highlight.js | `node tests/hljs-bundle-test.js` | The custom highlight.js build knows every language the preview promises and stays small | yes |
 | Render core | `node integrations/safari/quick-look/test-render.js` (and `test-contract.js`, `test-boxdraw.js`, `test-xray.js`, `test-present.js`) | One part of the render core, fast; the smoke suite runs all of them | through smoke |
 | App build | `NO_INSTALL=1 integrations/build-safari.sh --with-safari` | The app, both extensions and the render helper compile and sign ad hoc | yes |
+| Intel slice | `NO_INSTALL=1 integrations/build-safari.sh --with-safari`, then `bash tests/intel-slice-test.sh <built Spacedown.app>` | Every Mach-O in the app has arm64 and x86_64, and the bundled CLI renders under `arch -x86_64`; CI runs it, with the smoke suite, on a hosted Intel runner (`REQUIRE_INTEL=1` fails on any other host) | yes, the `Intel Mac (x86_64 slice)` job, not required: its build step took 6 to 12 minutes and hung once in four runs, so `CI summary` does not wait for it |
 | Workflow lint | `actionlint` | `.github/workflows/` | yes |
 | Owners | `bash scripts/check-owners.sh` | Every script and workflow has its own line in `.github/CODEOWNERS` | yes |
 | PR shape | `bash scripts/pr-shape-test.sh`; one PR by hand: `PR_TITLE=... PR_BODY=... BASE_SHA=... HEAD_SHA=... bash scripts/pr-shape.sh` | The PR title, the proof file or `no-proof:` line, the issue link | yes, on every PR |

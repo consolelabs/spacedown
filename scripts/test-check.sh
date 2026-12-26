@@ -20,11 +20,11 @@ rc=0
 bash scripts/check.sh --nope >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok "a bad option exits 2"; else bad "a bad option exited $rc, expected 2"; fi
 
-for cmd in "tests/smoke.sh" "tests/katex-one-test.sh" "tests/size-budget-test.sh" "tests/hljs-bundle-test.js" "actionlint" "scripts/test-agent-guard.sh" "scripts/test-agent-kit-hook.sh"; do
+for cmd in "tests/smoke.sh" "tests/katex-one-test.sh" "tests/size-budget-test.sh" "tests/safari-agent-test.sh" "tests/hljs-bundle-test.js" "actionlint" "scripts/test-agent-guard.sh" "scripts/test-agent-kit-hook.sh"; do
     if grep -Fq -- "$cmd" scripts/check.sh; then ok "check.sh runs $cmd"; else bad "check.sh does not run $cmd"; fi
 done
 
-for cmd in "tests/smoke.sh" "tests/katex-one-test.sh" "tests/size-budget-test.sh" "tests/hljs-bundle-test.js" "actionlint"; do
+for cmd in "tests/smoke.sh" "tests/katex-one-test.sh" "tests/size-budget-test.sh" "tests/safari-agent-test.sh" "tests/hljs-bundle-test.js" "actionlint"; do
     if grep -Fq -- "$cmd" AGENTS.md; then ok "AGENTS.md lists $cmd"; else bad "AGENTS.md does not list $cmd"; fi
 done
 
