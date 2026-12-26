@@ -61,7 +61,8 @@ Command: node integrations/safari/quick-look/test-reading.js
 Exit: 0 (green before the mutation)
 Mutation: in wrapCode(), do not open the colours again on the next line
 Exit: 1 (under the mutation)
-Output: NEGATIVE
+Output: FAIL: colours that run over a line end are closed and opened again
+      reading: 1 FAILED
 Restore: git checkout HEAD -- integrations/safari/quick-look/Resources/reading.js
 Exit: 0 (reading: PASS)
 Verdict: RED, as expected
