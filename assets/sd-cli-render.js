@@ -232,11 +232,12 @@ function run(argv) {
       while (seen[id]) { n++; id = base + "-" + n; }
       seen[id] = 1;
       // A tag the heading opens and does not close would take in the page behind the outline.
-      var words = inner.replace(/<\/?a\b[^>]*>/g, ""), open = 0;
-      words.replace(/<(\/?)(?!br\b|img\b|wbr\b|input\b|hr\b|col\b)[a-z][^>]*>/g, function (tag, end) {
-        if (tag.slice(-2) !== "/>") open += end ? -1 : 1;
+      var words = inner.replace(/<\/?a\b[^>]*>/g, ""), open = [], whole = true;
+      words.replace(/<(\/?)(?!br\b|img\b|wbr\b|input\b|hr\b|col\b)([a-z][a-z0-9]*)[^>]*>/g, function (tag, end, name) {
+        if (end) whole = open.pop() === name && whole;
+        else if (tag.slice(-2) !== "/>") open.push(name);
       });
-      toc.push({ level: +level, id: id, html: open ? esc(plain(inner)) : words });
+      toc.push({ level: +level, id: id, html: whole && !open.length ? words : esc(plain(inner)) });
       return "<h" + level + ' id="' + id + '">' + inner + "</h" + level + ">";
     });
     return { html: html, toc: toc };

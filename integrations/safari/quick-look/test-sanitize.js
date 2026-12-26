@@ -296,7 +296,7 @@ if (cliAt > 0) {
   check("Copy source reads the script of the page, not a heading with its name", /<h1 id="sd-src">/.test(srcPage) &&
     srcPage.includes('querySelector("script#sd-src")') && !srcPage.includes('getElementById("sd-src")'));
 
-  fs.writeFileSync(path.join(tmp, "toc.md"), "# One <em>two</em>\n\n## <table><tr><td>a < b\n\n## <ul><li>three\n\n## <code>four\n\n" + "word ".repeat(80) + "\n");
+  fs.writeFileSync(path.join(tmp, "toc.md"), "# One <em>two</em>\n\n## <table><tr><td>a < b\n\n## <ul><li>three\n\n## <code>four\n\n## </code>five<code>\n\n" + "word ".repeat(80) + "\n");
   execFileSync(bin, [path.join(tmp, "toc.md"), "--out", path.join(tmp, "toc.html"), "--no-open"], { stdio: "ignore" });
   const nav = /<nav id="TOC"[\s\S]*?<\/nav>/.exec(fs.readFileSync(path.join(tmp, "toc.html"), "utf8"))[0];
   check("a tag left open in a heading stays out of the outline", /One <em>two<\/em></.test(nav) && nav.includes(">a &lt; b<") && !/<t[adr]|<code/.test(nav) &&
