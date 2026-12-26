@@ -794,7 +794,7 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,xray,present,place true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"
@@ -2049,8 +2049,8 @@ else
   boot_pid=$!
   for _ in $(seq 1 60); do grep -q '</html>' "${TMP}/boot-probe.dom" 2>/dev/null && break; sleep 0.5; done
   kill "$boot_pid" 2>/dev/null || true; wait "$boot_pid" 2>/dev/null || true
-  if grep -q 'data-sd-boot="boxdraw,outline,changes,reading,opening,xray,present|0|undefined"' "${TMP}/boot-probe.dom"; then
-    ok "SD.plugins() = boxdraw,outline,changes,reading,opening,xray,present, SD.errors empty, no marked in the page"
+  if grep -q 'data-sd-boot="boxdraw,outline,changes,reading,opening,xray,present,place|0|undefined"' "${TMP}/boot-probe.dom"; then
+    ok "SD.plugins() = boxdraw,outline,changes,reading,opening,xray,present,place, SD.errors empty, no marked in the page"
   else
     no "page-time boot: $(grep -o 'data-sd-boot="[^"]*"' "${TMP}/boot-probe.dom" | head -1)"
   fi

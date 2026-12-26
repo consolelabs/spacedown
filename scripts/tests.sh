@@ -19,7 +19,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
 SELF="$PWD/scripts/tests.sh"
-RENDER_CORE="test-render test-contract test-sanitize test-boxdraw test-xray test-present test-reading-off test-outline test-changes test-reading test-opening test-speed test-marks test-mdx test-diagrams"
+RENDER_CORE="test-render test-contract test-sanitize test-boxdraw test-xray test-present test-reading-off test-outline test-changes test-reading test-opening test-speed test-marks test-mdx test-diagrams test-place"
 
 # The slow ones first, so that the last part to finish is a short one.
 full_parts() {
@@ -31,7 +31,7 @@ full_parts() {
     done
     unit_parts
 }
-unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs; }
+unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs place-lines; }
 static_parts() { printf '%s\n' repo-guard syntax ci-summary mac-check release-all kit-hook check-list actionlint; }
 
 run_smoke() { # run_smoke <section>: the section must reach its last line, not only exit 0
@@ -88,6 +88,7 @@ part() {
     size-budget) /bin/bash tests/size-budget-test.sh ;;
     release-notes) /bin/bash tests/release-notes-test.sh ;;
     hljs) node tests/hljs-bundle-test.js ;;
+    place-lines) node tests/place-lines-test.js ;;
     render-core)
         for t in $RENDER_CORE; do node "integrations/safari/quick-look/$t.js" || { echo "$t failed"; rc=1; }; done
         return "$rc"

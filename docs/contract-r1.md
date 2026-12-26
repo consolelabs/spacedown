@@ -29,9 +29,10 @@ Consequences:
 ```
 marked.min.js  katex.min.js  highlight.min.js  ql-render.js  mdx.js
 diagrams.js  boxdraw.js  outline.js  changes.js  reading.js  opening.js  xray.js  present.js
+place.js
 ```
 
-The order of the plug-ins in the list is also their run order (`order`): mdx 5, diagrams 6, boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
+The order of the plug-ins in the list is also their run order (`order`): mdx 5, diagrams 6, boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200, place 300. Outline and changes see the words of the document before reading, X-ray and Present add to them.
 
 A new plug-in file goes into this list through a contract PR. An osascript host loads each file with `(0, eval)(text)`, in order; smoke check 39c shows how.
 
@@ -131,6 +132,7 @@ Helpers:
 | `SD.headings(html)` | `{ html, headings: [{ level, id, text }] }` | puts an id on each heading. `sd-h-` plus its words, `-2`, `-3` when taken; an id of the document stays. Only this call adds ids, so with `outlineInPreview` off no heading has one |
 | `SD.fingerprint(text)` | short string | the same text gives the same one. It hides nothing |
 | `SD.escape(text)` | HTML | for every name, address and text you print |
+| `SD.placeText(html, plain, name)` | plain text | "Copy with place": file, lines and quote for the markup of a selection. Without a mark and a name: `plain` as a quote |
 
 The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. A memory over 1 MB is not kept, and the earlier one goes with it. Nothing is read or kept for the sample of the app check, `spacedown-check-<id>.md` in the temporary folder of the app (`SpacedownSettings.isCheckSample`); a document with that name elsewhere keeps its memory. With `markChanges` off the provider deletes the folder at the next preview.
 

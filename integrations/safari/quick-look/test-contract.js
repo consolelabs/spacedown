@@ -14,7 +14,7 @@ function check(name, cond) {
   if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name); fail++; }
 }
 
-const PLUGINS = ["mdx", "diagrams","boxdraw", "outline", "changes", "reading", "opening", "xray", "present"];
+const PLUGINS = ["mdx", "diagrams", "boxdraw", "outline", "changes", "reading", "opening", "xray", "present", "place"];
 const ctx = loadCore();
 const SD = ctx.SD;
 check("SD exposes the contract API",

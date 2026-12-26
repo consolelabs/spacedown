@@ -50,7 +50,8 @@ for (const [label, settings] of SETTINGS) {
     const got = split(now.body);
     total += got.marks.length;
     if (got.html !== old.body || now.chrome !== old.chrome || now.top !== old.top || now.height !== old.height || now.memory !== old.memory || now.attrs !== old.attrs) differ.push(path.relative(ROOT, f));
-    if (now.css.replace(/\n?a\[data-l\][^\n]*$/, "") !== old.css) differ.push(path.relative(ROOT, f) + " (css)");
+    // The look of the marks, and in the browser that of the button (place.js).
+    if (now.css.replace(/\n?a\[data-l\][^\n]*$/, "").replace(/\n?\.sd-place\{[^\n]*$/, "") !== old.css) differ.push(path.relative(ROOT, f) + " (css)");
     if (got.nested || got.open) nests.push(path.relative(ROOT, f));
   }
   ok(`${docs.length} documents, ${label}: without the marks the page of before`, docs.length > 50 && !differ.length, differ.join(", "));
