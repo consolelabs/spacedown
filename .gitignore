@@ -36,17 +36,6 @@ __pycache__/
 .claude/worktrees/
 .claude/settings.local.json
 
-
-# The lessons and the two playbooks of this repo stay in git (AGENTS.md, "Lessons").
-!.claude/
-.claude/*
-!.claude/memory/
-!.claude/settings.json
-!.claude/skills/
-.claude/skills/*
-!.claude/skills/ship-pr/
-!.claude/skills/ui-change/
-
 # BEGIN repokit local agent files
 .agents/
 .claude/

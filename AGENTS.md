@@ -100,7 +100,7 @@ A door is hard to undo once it ships. A change that touches one needs a maintain
 
 [.claude/memory/MEMORY.md](.claude/memory/MEMORY.md) lists what past work already paid for, one line each. Claude Code prints it at session start through the hook in `.claude/settings.json`. Other agents: run `bash scripts/agent-lessons.sh` or read the file. Read the note before you do the work it covers.
 
-Add a lesson when your PR paid for one. One note per lesson, in the same PR: a file `.claude/memory/<slug>.md` with `name` and `description` in the frontmatter, then the fact, the why and how to apply it, under 1,200 characters, with no personal names and no dates. Add one line to `MEMORY.md`. Keep `MEMORY.md` under 10,000 characters: Claude Code shows only a 2,000 character preview of longer hook output. `scripts/test-check.sh` checks the index and `scripts/check.sh` runs it.
+Add a lesson when your PR paid for one. One note per lesson, in the same PR: a file `.claude/memory/<slug>.md` with `name` and `description` in the frontmatter, then the fact, the why and how to apply it, under 1,200 characters, with no personal names and no dates. Add one line to `MEMORY.md`, and add the note with `git add -f`: agent folders are ignored so that the copies `repokit sync` writes stay out of git. Keep `MEMORY.md` under 10,000 characters: Claude Code shows only a 2,000 character preview of longer hook output. `scripts/test-check.sh` checks the index and `scripts/check.sh` runs it.
 
 ## Playbooks and hooks
 
