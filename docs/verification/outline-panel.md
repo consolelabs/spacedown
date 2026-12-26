@@ -7,7 +7,7 @@ The preview gets a button "Outline", left of X-ray. A click opens a list of the 
 ```
 Command: node integrations/safari/quick-look/test-outline.js
 Exit: 0
-Output: 20 lines "ok", outline: PASS
+Output: 21 lines "ok", outline: PASS
 Verdict: PASS
 ```
 
@@ -37,7 +37,17 @@ browser: PASS
 Verdict: PASS
 ```
 
-CHECKS_HERE
+```
+Command: node integrations/safari/quick-look/test-contract.js
+Exit: 0
+Output: contract: PASS
+Command: node integrations/safari/quick-look/test-render.js
+Exit: 0
+Command: bash scripts/check.sh
+Exit: 0
+Output: smoke: all 192 passed; check: 0 failed
+Verdict: PASS
+```
 
 ## Pictures
 
@@ -60,7 +70,21 @@ A long list scrolls in its own box:
 
 ## Negative control
 
-NEGATIVE_HERE
+```
+Command: node integrations/safari/quick-look/test-outline.js
+Exit: 0 (green before the mutation)
+Mutation: delete the line "if (list.length < FEWEST) return html;" in outline.js
+Exit: 1 (under the mutation)
+Output:
+  FAIL: two headings: no button, no list, no ids
+  FAIL: a heading with no words does not count
+  FAIL: headings inside code are not headings
+  FAIL: one render leaves nothing for the next
+outline: 4 FAILED
+Restore: git checkout HEAD -- integrations
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
 
 ## Still to be seen in the live panel
 
