@@ -48,7 +48,7 @@
   // go in one step at the end (plain): code and formulas are mostly tags, and the script
   // engine of the preview may run without its compiler, where each step here counts.
   // TAG looks at the first letter only, a longer pattern takes three times as long.
-  var TAG = /<(?:!--|span class="katex">|(\/?)([abhilopt][a-z0-9]*|script|style)(?=[\s\/>]))/gi;
+  var TAG = /<(?:!--|span class="katex">|(\/?)([abhiloptu][a-z0-9]*|script|style)(?=[\s\/>]))/gi;
   var KNOWN = {};
   [PASSAGE, BOX, SKIP, { input: 1, img: 1, td: 1, th: 1 }].forEach(function (names) {
     Object.keys(names).forEach(function (name) { KNOWN[name] = 1; });
@@ -323,7 +323,7 @@
     return [COLOURS, JUMP, indents, WORD,
       "[data-sd-new]:not(tr),tr[data-sd-new]>:first-child{position:relative}",
       AT + "{" + BAR + ";top:.22rem;bottom:.22rem;left:calc(-18px - var(--sd-new-in,0px))}",
-      wide + "{margin-left:-18px;padding-left:18px;width:calc(100% + 18px);box-sizing:border-box;" +
+      wide + "{margin-left:-18px;padding-left:18px;width:calc(100% + 18px);max-width:none;box-sizing:border-box;" +
         "border-image:linear-gradient(90deg,transparent 18px,var(--ql-rule) 18px) 1}",
       // On a slide the text has another size and place.
       "#sd-present:checked~.sd-slide [data-sd-new]::before,#sd-present:checked~.sd-slide tr[data-sd-new]>:first-child::before{display:none}",
@@ -416,10 +416,13 @@
     }
     if (!facts.documentId) return;
     var key = STORE + facts.documentId, names = Object.keys(PASSAGE).join(","), html = "", elements = [];
-    var skipped = Object.keys(SKIP).filter(function (tag) { return tag !== "a"; }).join(",");
+    var skipped = Object.keys(SKIP).filter(function (tag) { return tag !== "a"; }).join(",") + ",.sd-aside";
     // The text of the document: the slides of present.js, and the notes under it.
     doc.querySelectorAll("body > .sd-slide, body > #footnotes").forEach(function (root) {
-      html += root.outerHTML;
+      // Words Spacedown adds, such as the box for a missing picture, are not the document's.
+      var copy = root.cloneNode(true);
+      copy.querySelectorAll(".sd-aside").forEach(function (el) { el.remove(); });
+      html += copy.outerHTML;
       root.querySelectorAll(names).forEach(function (el) {
         if (!el.closest(skipped)) elements.push({ el: el, root: root });
       });

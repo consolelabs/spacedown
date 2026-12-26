@@ -104,6 +104,11 @@ console.log("passages (G1, G2, G8)");
   check("tags left open, a comment, a script: no error, nothing lost", same(after(
     "<p>one\n<p>two <!-- <p>x --> <script>'<li>'</script>\n\nlast\n\nend", "<p>one\n<p>three <!-- <p>y --> <script>'<li>z'</script>\n\nlast\n\nend").length, 1) &&
     after("<ul><li>a<li>b</ul>\n\nx\n\n<!-- open", "<ul><li>a<li>c</ul>\n\nx\n\n<!-- open").length === 1);
+  check("each tag that carries a passage is seen, in small and capital letters", ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr", "pre", "P", "LI"].every((t) => {
+    const r = reader(), run = (w) => "x\n\ny\n\n<" + t + ">" + w + "</" + t + ">\n"; r.open(run("a"), 0); return r.open(run("b"), 1).changes.count === 1; }));
+  check("depth: lists and quotes around a passage are counted", (() => {
+    const r = reader(), run = (w) => "x\n\ny\n\nz\n\n- a\n  1. b\n     - " + w + "\n\n> > " + w + "\n>\n> - " + w + "\n"; r.open(run("a1"), 0);
+    return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["3-0", "0-2", "1-1"]); })());
   check("an empty document, and one with no passage", same(after("", ""), []) && same(after("<div>a</div>", "<div>b</div>"), []));
 }
 
@@ -342,14 +347,15 @@ async function panelTest() {
     "| Day | From | To | Leaves | What we do there on that day of the trip |\n|---|---|---|---|---|\n| Friday | Olmeda | Tormes | 09:15 | Beach until lunch, then the long walk to the next station |\n";
   const src = TRIP + deep, r = reader();
   r.open(src, 0);
-  const now = EDIT + deep.replace("inner", "inner two").replace("third", "fourth").replace("two\n", "three\n").replace("in a quote", "in the quote").replace("code\n", "code 2\n").replace("09:15", "09:20");
+  const now = EDIT + deep.replace("inner", "inner two").replace("third", "fourth").replace("> > two", "> > three").replace("in a quote", "in the quote").replace("code\n", "code 2\n").replace("09:15", "09:20");
   const out = r.open(now, 1), plain = SD.render(now, { markChanges: false }, {});
   // The same document without marks, under the marked one, to compare the heights.
   fs.writeFileSync(path.join(dir, "panel.html"), panelPage(out) + `<script>addEventListener("load", function () {
     var root = document.documentElement, log = {}, body = document.body, marked = body.innerHTML;
     ["ia", "tm", "paper", "read", "mono"].forEach(function (theme) {
       root.setAttribute("data-sd-theme", theme);
-      var one = { bars: [], tall: root.scrollHeight };
+      var edges = function () { return JSON.stringify([root.scrollHeight].concat([].map.call(document.querySelectorAll("table,pre,p,li"), function (el) { return Math.round(el.getBoundingClientRect().right); }))); };
+      var one = { bars: [], tall: edges() };
       var column = document.querySelector(".sd-slide").getBoundingClientRect().left;
       document.querySelectorAll("[data-sd-new]").forEach(function (el) {
         var host = el.tagName === "TR" ? el.children[0] : el, r = host.getBoundingClientRect(), s = getComputedStyle(host, "::before");
@@ -358,7 +364,7 @@ async function panelTest() {
           return false; })() });
       });
       body.innerHTML = PLAIN;
-      one.plain = root.scrollHeight;
+      one.plain = edges();
       body.innerHTML = marked;
       log[theme] = one;
     });
@@ -371,7 +377,7 @@ async function panelTest() {
   for (const [theme, one] of Object.entries(log)) {
     check(theme + ": every bar is 3 wide, 18 out from the text column at any depth, as high as its passage, not cut off",
       one.bars.length === 8 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6 && b.w === "3px" && b.h > 8 && b.h < b.of && !b.cut && b.word === '"New"'), JSON.stringify(one.bars));
-    check(theme + ": the marks move nothing", one.tall === one.plain, one.tall + " and " + one.plain);
+    check(theme + ": the marks move nothing, no edge and no height", one.tall === one.plain, one.tall + " and " + one.plain);
   }
 }
 
