@@ -63,7 +63,25 @@ Every script, git hook and workflow has one owner, who keeps it working, reviews
 
 ## Workflows
 
+<<<<<<< docs/team/OWNERS.md (repo)
 | Path | What it does | Owner |
 |---|---|---|
 | `.github/workflows/ci.yml` | Tests, app build and workflow lint; the required `CI summary` | @tieubao |
 | `.github/workflows/repokit.yml` | The required `pr-checks`: PR shape, owners, secret and private data scans, with the scripts of `main` | @tieubao |
+||||||| docs/team/OWNERS.md (base copy)
+| Path | What it does | Owner | Sponsor |
+|---|---|---|---|
+| `.github/workflows/repokit.yml` | Runs pr-shape, the doc freshness gate, the owners check and the secret scan on every PR, on self-hosted runners | @TODO | |
+| `.github/workflows/repokit-docs.yml` | Reconciles roadmap rows with issue state and, when the doc precheck wakes, runs the doc-sync skill and opens the one chore/doc-sync PR, on self-hosted runners | @TODO | |
+| `.github/workflows/test.yml` | Build and test every PR with the test cache on; test the default branch from scratch | @TODO | |
+| `.github/workflows/regression.yml` | The scheduled regression run: the full uncached build and tests on the default branch every 3 hours when it moved and nightly, one issue per failing commit range | @TODO | |
+=======
+| Path | What it does | Owner | Sponsor |
+|---|---|---|---|
+| `.github/workflows/repokit.yml` | Runs pr-shape, the doc freshness gate, the owners check and the secret scan on every PR, and writes the release receipt on a release PR, on self-hosted runners | @TODO | |
+| `.github/workflows/release-card.yml` | Updates the release receipt on a release PR when a workflow of it has ended | @TODO | |
+| `.github/workflows/package-size.yml` | Says on a PR how the size of its package changed, when a workflow calls it | @TODO | |
+| `.github/workflows/repokit-docs.yml` | Reconciles roadmap rows with issue state and, when the doc precheck wakes, runs the doc-sync skill and opens the one chore/doc-sync PR, on self-hosted runners | @TODO | |
+| `.github/workflows/test.yml` | Build and test every PR with the test cache on; test the default branch from scratch | @TODO | |
+| `.github/workflows/regression.yml` | The scheduled regression run: the full uncached build and tests on the default branch every 3 hours when it moved and nightly, one issue per failing commit range | @TODO | |
+>>>>>>> docs/team/OWNERS.md (new bundle)

@@ -1,0 +1,161 @@
+# Repokit harness: finishes the release receipt on a release pull request.
+# The job release-receipt of repokit.yml writes the card, and most often other
+# jobs still run then. Each time a workflow of that pull request ends, this one
+# writes the card again. It tells and never blocks.
+#
+# GitHub starts workflow_run for every workflow that ends, but the if: is false
+# for all that is no release pull request, and a skipped job starts no machine:
+# it is one grey line in the Actions tab. The title in the event is written by a
+# stranger. It only decides whether to start, and repokit then asks GitHub for
+# the pull request and decides again.
+#
+# The job may write comments, so it runs the default branch only. The history has
+# the commits of the pull request, for the changelog, and no file of it is checked
+# out. A PR from a fork gets no card. card = false under [release.receipt] in
+# kit.toml turns it off. Each action is pinned to a commit sha, and the pins move
+# together with those of repokit.yml.
+name: repokit-release-card
+
+on:
+  workflow_run:
+    # Every workflow but this one, or its own end would start it again.
+    workflows: ["**", "!repokit-release-card"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  update-comment:
+    if: >-
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.pull_requests[0] != null &&
+      github.event.workflow_run.pull_requests[0].head.sha == github.event.workflow_run.head_sha &&
+      (startsWith(github.event.workflow_run.display_title, 'release: ') ||
+      startsWith(github.event.workflow_run.display_title, 'release(') ||
+      startsWith(github.event.workflow_run.display_title, 'chore(release): ') ||
+      startsWith(github.event.workflow_run.display_title, 'chore: release'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Workflows that end together give one update: a newer one stops the older.
+    # A run that the if: skips has a group of its own, so it stops nothing. The
+    # end of a run for an old commit is one of those.
+    concurrency:
+      group: >-
+        release-card-${{
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.pull_requests[0] != null &&
+          github.event.workflow_run.pull_requests[0].head.sha == github.event.workflow_run.head_sha &&
+          (startsWith(github.event.workflow_run.display_title, 'release: ') ||
+          startsWith(github.event.workflow_run.display_title, 'release(') ||
+          startsWith(github.event.workflow_run.display_title, 'chore(release): ') ||
+          startsWith(github.event.workflow_run.display_title, 'chore: release'))
+          && github.event.workflow_run.pull_requests[0].number || github.run_id }}
+      cancel-in-progress: true
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out scripts at the workflow commit
+        continue-on-error: true
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          path: base
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned repokit
+        continue-on-error: true
+        env:
+          REPOKIT_VERSION: "0.19.0"
+          REPOKIT_SHA256_LINUX_AMD64: "sha256:e0f53a041b2bdd4609bcdd06fc3a62f6a16d5fe27e85847984ecaa40e36861c8"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_LINUX_ARM64: "sha256:ce2c18e256aac5751b5aac0a02cf53910449b2249ec95ed4644fe1ddfe5c1181"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_AMD64: "sha256:9f3d436905904aba398b22731c5fc74260763776c44ff13128de2a8e8bcd0d12"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_ARM64: "sha256:dc9f7213837708c13081605c8aec89e2af51bf0f6c8e57f677e27c9a04a1ce56"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+        run: |
+          set -euo pipefail
+          if [ ! -f base/kit.toml ]; then
+            echo "no base/kit.toml: skipping repokit install"
+            exit 0
+          fi
+          # Skip only when the repokit on PATH is the pinned version; any
+          # other version is ignored and the pinned release is installed.
+          if command -v repokit >/dev/null 2>&1; then
+            if have="$(repokit --version 2>/dev/null)"; then
+              want="${REPOKIT_VERSION#v}"
+              if [ "$have" = "repokit ${want}" ] || [ "$have" = "repokit v${want}" ]; then
+                exit 0
+              fi
+            fi
+          fi
+          os="$(uname -s)"
+          arch="$(uname -m)"
+          case "${os}:${arch}" in
+            Linux:x86_64 | Linux:amd64)
+              asset="repokit_${REPOKIT_VERSION}_linux_amd64.tar.gz"
+              sha="${REPOKIT_SHA256_LINUX_AMD64#sha256:}"
+              ;;
+            Linux:aarch64 | Linux:arm64)
+              asset="repokit_${REPOKIT_VERSION}_linux_arm64.tar.gz"
+              sha="${REPOKIT_SHA256_LINUX_ARM64#sha256:}"
+              ;;
+            Darwin:x86_64 | Darwin:amd64)
+              asset="repokit_${REPOKIT_VERSION}_darwin_amd64.tar.gz"
+              sha="${REPOKIT_SHA256_DARWIN_AMD64#sha256:}"
+              ;;
+            Darwin:arm64 | Darwin:aarch64)
+              asset="repokit_${REPOKIT_VERSION}_darwin_arm64.tar.gz"
+              sha="${REPOKIT_SHA256_DARWIN_ARM64#sha256:}"
+              ;;
+            *)
+              echo "repokit: no pinned binary for ${os}/${arch}; pre-install repokit on this runner" >&2
+              exit 1
+              ;;
+          esac
+          archive="$RUNNER_TEMP/$asset"
+          trap 'rm -f "$archive"' EXIT
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/consolelabs/releases/releases/download/repokit-v${REPOKIT_VERSION}/${asset}"
+          if command -v sha256sum >/dev/null 2>&1; then
+            printf '%s  %s\n' "$sha" "$archive" | sha256sum -c -
+          else
+            printf '%s  %s\n' "$sha" "$archive" | shasum -a 256 -c -
+          fi
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bin" repokit
+          rm -f "$archive"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install pinned gh
+        continue-on-error: true
+        env:
+          GH_VERSION: "2.107.0"
+          GH_SHA256_LINUX_AMD64: "sha256:3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          GH_SHA256_LINUX_ARM64: "sha256:2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+        run: |
+          set -euo pipefail
+          if command -v gh >/dev/null 2>&1; then exit 0; fi
+          case "$(uname -s):$(uname -m)" in
+            Linux:x86_64 | Linux:amd64) dir="gh_${GH_VERSION}_linux_amd64"; sha="${GH_SHA256_LINUX_AMD64#sha256:}" ;;
+            Linux:aarch64 | Linux:arm64) dir="gh_${GH_VERSION}_linux_arm64"; sha="${GH_SHA256_LINUX_ARM64#sha256:}" ;;
+            *) echo "gh: no pinned binary for this machine; pre-install gh on this runner" >&2; exit 1 ;;
+          esac
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$dir.tar.gz" \
+            "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$dir.tar.gz"
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/$dir.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$dir.tar.gz" -C "$RUNNER_TEMP/bin" --strip-components=2 "$dir/bin/gh"
+          rm -f "$RUNNER_TEMP/$dir.tar.gz"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Update the release receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          cd base || exit 0
+          rc=0
+          repokit pr release-card --update || rc=$?
+          # Exit 1 is a key in the package. Anything else is no reason to stop.
+          if [ "$rc" = 1 ]; then exit 1; fi
+          if [ "$rc" != 0 ]; then echo "release-card: no update (exit $rc)"; fi

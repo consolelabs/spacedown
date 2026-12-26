@@ -44,7 +44,9 @@
 
 | Path | What it does | Owner | Sponsor |
 |---|---|---|---|
-| `.github/workflows/repokit.yml` | Runs pr-shape, the doc freshness gate, the owners check and the secret scan on every PR, on self-hosted runners | @TODO | |
+| `.github/workflows/repokit.yml` | Runs pr-shape, the doc freshness gate, the owners check and the secret scan on every PR, and writes the release receipt on a release PR, on self-hosted runners | @TODO | |
+| `.github/workflows/release-card.yml` | Updates the release receipt on a release PR when a workflow of it has ended | @TODO | |
+| `.github/workflows/package-size.yml` | Says on a PR how the size of its package changed, when a workflow calls it | @TODO | |
 | `.github/workflows/repokit-docs.yml` | Reconciles roadmap rows with issue state and, when the doc precheck wakes, runs the doc-sync skill and opens the one chore/doc-sync PR, on self-hosted runners | @TODO | |
 | `.github/workflows/test.yml` | Build and test every PR with the test cache on; test the default branch from scratch | @TODO | |
 | `.github/workflows/regression.yml` | The scheduled regression run: the full uncached build and tests on the default branch every 3 hours when it moved and nightly, one issue per failing commit range | @TODO | |

@@ -48,6 +48,10 @@
 #                          GEMINI.md or .claude/memory/MEMORY.md: warns when the
 #                          bytes the agent loads on every session grow by more
 #                          than 15%. Sizes come from git objects; it never fails
+#  12. proof-media VER-04  the pictures and videos that the net change leaves in
+#                          the proof folders stay under max_mb of [docs.proof] in
+#                          kit.toml at BASE_SHA. mode = "block" fails the PR, but
+#                          not a draft (PR_DRAFT=true); the default only warns
 # Behavior path: any changed file that is not documentation. A doc is *.md,
 # *.txt, *.markdown, or a file under docs/ with a document or image extension.
 # The diff is BASE_SHA...HEAD_SHA. Without shellcheck on PATH that check is
@@ -66,7 +70,7 @@ if [ "${REPOKIT_FORCE_BASH:-0}" != "1" ] && rk="$(command -v repokit 2>/dev/null
     rk_dir="$(cd "$(dirname "$rk")" 2>/dev/null && pwd -P)" &&
     top="$(cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" 2>/dev/null && pwd -P)" &&
     case "$rk_dir/" in "$top"/*) false ;; *) true ;; esac &&
-    "$rk" pr-shape --help </dev/null 2>/dev/null | grep -qx 'pr-shape contract: 9'; then
+    "$rk" pr-shape --help </dev/null 2>/dev/null | grep -qx 'pr-shape contract: 10'; then
     exec "$rk" pr-shape "$@"
 fi
 
@@ -112,7 +116,7 @@ fail() { # fail <reason> <fix>
     fails=$((fails + 1))
 }
 if [ "${REPOKIT_FORCE_BASH:-0}" != "1" ]; then
-    note "pr-shape: no trusted repokit with pr-shape contract 9 on PATH; using Bash fallback" >&2
+    note "pr-shape: no trusted repokit with pr-shape contract 10 on PATH; using Bash fallback" >&2
 fi
 
 # nondoc_paths: stdin paths minus the documentation.
@@ -281,7 +285,7 @@ toml_read() {
             if (!open && !done) unsupported = 1
         }
         BEGIN {
-            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers agent_author sole_owner test_commands secret_scan_exclude sync_exclude board_id_prefix agent_files changelog_dir waiver readiness suites ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.full_run_on_main ci.deploy_from_main ci.xcode ci.xcode.logic_target readiness.contributor_cold_start readiness.agent_context waiver.id waiver.reason waiver.expires suites.name suites.paths suites.command gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
+            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers agent_author sole_owner test_commands secret_scan_exclude sync_exclude board_id_prefix agent_files changelog_dir waiver readiness suites ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.full_run_on_main ci.deploy_from_main ci.xcode ci.xcode.logic_target readiness.contributor_cold_start readiness.agent_context waiver.id waiver.rule waiver.reason waiver.expires suites.name suites.paths suites.command gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
             for (i = 1; i <= n; i++) known[names[i]] = 1
             tables["ci"] = 1; tables["ci.xcode"] = 1; tables["readiness"] = 1; tables["waiver"] = 1; tables["suites"] = 1; tables["gates"] = 1
         }
@@ -886,7 +890,7 @@ if [ -z "$evidence_urls" ]; then
     ok "evidence: the body links no evidence branch"
 else
     fail "evidence (VER-04): the body links a file on an evidence branch (pr-evidence, evidence/..., or a pr-<n>/ folder); nothing goes to a side branch" \
-        "commit the image under docs/verification/<slug>/ in this PR and link it by the head sha: https://github.com/<owner>/<repo>/blob/$HEAD_SHA/docs/verification/<slug>/<file>.png?raw=true . Links:"
+        "commit the image under docs/verification/<slug>/ in this PR, push, link it by commit with repokit proof links docs/verification/<slug>, then remove it in a later commit. Links:"
     printf '%s\n' "$evidence_urls" | sed -n 1,10p | sed 's/^/      /' | safe_log
 fi
 
@@ -1234,6 +1238,88 @@ EOF
             agent_sign=""
             if [ "$agent_pct" -gt 0 ]; then agent_sign="+"; fi
             ok "agent-text: $agent_base B -> $agent_head B (${agent_sign}${agent_pct}%)"
+        fi
+    fi
+fi
+
+# 12. proof media (VER-04): pictures and videos leave the tree before the merge.
+# Only the net change counts. internal/prshape/proofmedia.go is the Go twin.
+proof_media_read() { # [docs.proof] of kit.toml on stdin as key<TAB>value rows; exit 1 when unreadable
+    awk '
+        function no(v) { return v ~ /^\.?\// || v ~ /^[ \t]|[ \t]$/ || v ~ /[][]/ || index(v, "..") }
+        { sub(/\r$/, "") }
+        /^[ \t]*(#|$)/ { next }
+        /^[ \t]*\[/ {
+            h = $0; sub(/#.*/, "", h); quoted = h ~ /["\047]/
+            gsub(/[ \t"\047]/, "", h); on = (h == "[docs.proof]")
+            if (on && (quoted || tables++)) bad = 1
+            next
+        }
+        !on { if ((h == "" && /^[ \t]*docs[ \t]*\.[ \t]*proof[ \t.=]/) || (h == "[docs]" && /^[ \t]*proof[ \t.=]/)) bad = 1; next }
+        {
+            key = $0; sub(/[ \t]*=.*/, "", key); sub(/^[ \t]+/, "", key)
+            v = $0; sub(/^[^=]*=[ \t]*/, "", v)
+            if (seen[key]++) bad = 1
+            if (key == "mode" && v ~ /^"(warn|block)"[ \t]*(#.*)?$/) print key "\t" (v ~ /^"b/ ? "block" : "warn")
+            else if (key == "max_mb" && v ~ /^(0|[1-9][0-9]?[0-9]?[0-9]?)[ \t]*(#.*)?$/) print key "\t" (v + 0)
+            else if (key == "capture_place" && v ~ /^"[^"\\]*[^"\\ \t][^"\\]*"[ \t]*(#.*)?$/) next
+            else if ((key == "folders" || key == "allow") && v ~ /^\[[ \t]*("[^"\\]+"([ \t]*,[ \t]*"[^"\\]+")*[ \t]*,?)?[ \t]*\][ \t]*(#.*)?$/) {
+                for (n = 0; match(v, /^[[ \t,]*"[^"]+"/); n++) {
+                    one = substr(v, 1, RLENGTH - 1); sub(/^[^"]*"/, "", one); v = substr(v, RLENGTH + 1)
+                    if (no(one) || (key == "folders" && one !~ /\/$/)) bad = 1
+                    print key "\t" one
+                }
+                if (key == "folders" && n == 0) bad = 1
+            } else bad = 1
+        }
+        END { exit bad }'
+}
+pm_match() { # pm_match <path> <patterns>: one pattern per line, as docs_match_pat reads it
+    local pat
+    while IFS= read -r pat; do
+        if [ -n "$pat" ] && docs_match_pat "$1" "$pat"; then return 0; fi
+    done <<<"$2"
+    return 1
+}
+pm_scan() { # pm_scan <git args>: sets pm_files, pm_count and pm_size (MB, rounded up) and pm_bytes
+    local meta p1 p2 p old new st seen=" "
+    pm_files="" pm_count=0 pm_bytes=0
+    while IFS=$'\t' read -r meta p1 p2; do
+        read -r _ _ old new st <<<"$meta"
+        p="${p2:-$p1}" p="${p#\"}" p="${p%\"}"
+        case "$seen" in *" $new "*) continue ;; esac
+        if [ -z "$p" ] || [ "$st" = D ] || [ "$old" = "$new" ] || ! pm_match "$p" "$pm_folders" || pm_match "$p" "$pm_allow"; then continue; fi
+        seen="$seen$new " pm_files="$pm_files      $p"$'\n' pm_count=$((pm_count + 1))
+        pm_bytes=$((pm_bytes + $(git cat-file -s "$new" 2>/dev/null || echo 0)))
+    done < <(git -c core.quotePath=false "$@" 2>/dev/null | grep -Ei '\.(png|jpe?g|webp|gif|mp4|mov|webm)"?$')
+    pm_size=$(((pm_bytes * 10 + 1048575) / 1048576))
+    pm_size="$((pm_size / 10)).$((pm_size % 10))"
+}
+pm_merge="This repo merges with merge commits, so a removed file still stays in history: squash this pull request, or commit the files on a draft pull request of their own, link that commit, close it without a merge and rebase them out of this one"
+if ! pm_rows="$({ git show "$BASE_SHA:kit.toml" 2>/dev/null || true; } | proof_media_read)"; then
+    fail "proof-media (VER-04): [docs.proof] in kit.toml at the base commit is not readable" "$(toml_fix '[docs.proof]')"
+else
+    pm_value() { awk -F '\t' -v k="$1" '$1 == k { print $2 }' <<<"$pm_rows"; }
+    pm_mode="$(pm_value mode)" pm_max="$(pm_value max_mb)" pm_folders="$(pm_value folders)" pm_allow="$(pm_value allow)"
+    pm_max="${pm_max:-1}" pm_folders="${pm_folders:-docs/verification/}"
+    pm_merges=0
+    if grep -q '^Merge pull request #' <<<"$(git log --first-parent -20 --format=%s "$BASE_SHA" 2>/dev/null)"; then pm_merges=1; fi
+    pm_scan diff --raw --no-abbrev -M "$BASE_SHA...$HEAD_SHA"
+    if [ "$pm_bytes" -gt $((pm_max * 1048576)) ]; then
+        pm_say=warn
+        if [ "$pm_mode" = block ] && [ "${PR_DRAFT-}" != true ]; then pm_say=fail; fi
+        pm_fix="take the links by commit first (repokit proof links <dir>), then remove the files in a later commit of this pull request, before it is marked ready. Do not rebase or force-push after that. Test pictures that must stay go in allow under [docs.proof] in kit.toml"
+        if [ "$pm_merges" -eq 1 ]; then pm_fix="$pm_fix. $pm_merge"; fi
+        "$pm_say" "proof-media (VER-04): $pm_count picture or video file(s) add $pm_size MB under the proof folders, over the limit of $pm_max MB" "$pm_fix"
+        printf '%s' "$pm_files" | sed -n 1,10p | safe_log
+    else
+        pm_ok=""
+        if [ "$pm_count" -gt 0 ]; then pm_ok="proof-media: $pm_count file(s), $pm_size MB, limit $pm_max MB"; fi
+        if [ "$pm_merges" -eq 1 ]; then pm_scan log --raw --no-abbrev --no-renames --no-merges --format= "$BASE_SHA..$HEAD_SHA"; fi
+        if [ "$pm_merges" -eq 1 ] && [ "$pm_bytes" -gt $((pm_max * 1048576)) ]; then
+            warn "proof-media (VER-04): the commits of this pull request hold $pm_count picture or video file(s), $pm_size MB, and they stay in history" "$pm_merge"
+        elif [ -n "$pm_ok" ]; then
+            ok "$pm_ok"
         fi
     fi
 fi
