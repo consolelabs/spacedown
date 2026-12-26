@@ -70,8 +70,7 @@ changelog_dir = ".changes/"
 
 [[file]]
   path = ".claude/settings.json"
-  status = "local"
-  digest = "sha256:e7c4906fc767616486c903ba655054f06b87c227c0c4014c017e695a0632d845"
+  status = "kept"
 
 [[file]]
   path = ".claude/skills/ci-setup/SKILL.md"
@@ -190,11 +189,15 @@ changelog_dir = ".changes/"
 
 [[file]]
   path = "scripts/agent-guard.sh"
-  status = "kept"
+  status = "written"
 
 [[file]]
   path = "scripts/agent-lessons.sh"
-  status = "kept"
+  status = "written"
+
+[[file]]
+  path = "scripts/check-features-sync.sh"
+  status = "written"
 
 [[file]]
   path = "scripts/check-no-private-data.sh"
@@ -206,7 +209,7 @@ changelog_dir = ".changes/"
 
 [[file]]
   path = "scripts/check-owners.sh"
-  status = "kept"
+  status = "written"
 
 [[file]]
   path = "scripts/check.sh"
@@ -221,12 +224,24 @@ changelog_dir = ".changes/"
   status = "written"
 
 [[file]]
+  path = "scripts/negative-control.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/negctl.sh"
+  status = "written"
+
+[[file]]
   path = "scripts/pr-merge.sh"
   status = "written"
 
 [[file]]
   path = "scripts/pr-shape.sh"
-  status = "kept"
+  status = "written"
+
+[[file]]
+  path = "scripts/proof-index.sh"
+  status = "written"
 
 [[file]]
   path = "scripts/release-notes.sh"

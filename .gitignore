@@ -36,13 +36,6 @@ __pycache__/
 .claude/worktrees/
 .claude/settings.local.json
 
-# BEGIN repokit local agent files
-.agents/
-.claude/
-.codex/
-.cursor/
-.gemini/
-# END repokit local agent files
 
 # The lessons and the two playbooks of this repo stay in git (AGENTS.md, "Lessons").
 !.claude/
@@ -53,3 +46,11 @@ __pycache__/
 .claude/skills/*
 !.claude/skills/ship-pr/
 !.claude/skills/ui-change/
+
+# BEGIN repokit local agent files
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+# END repokit local agent files
