@@ -15,7 +15,7 @@ echo "probe.js" >> "$WORK/load-order.txt"
 cat > "$WORK/probe.js" <<'JS'
 ["outline", "changes", "reading", "opening"].forEach(function (id) { SD.register({ id: id }); });
 SD.register({
-  id: "probe", order: 1, // before a plug-in puts something in the place of a picture
+  id: "probe", order: 300,
   transform: function (html, cfg, page) { page.probe = page.pictures(html); return html; },
   css: function (cfg, page) { return "/*FACTS" + JSON.stringify({ facts: page.facts, pictures: page.probe }) + "FACTS*/"; },
   top: function () { return "<p id=\"probe-top\"></p>"; },
