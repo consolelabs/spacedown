@@ -24,6 +24,7 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 - The header of a table stays in view while you scroll through its rows.
 - Long lines of code go on below, behind a small arrow. Copied text has no arrow and no extra line break.
 - A picture that cannot be shown leaves a box with its name and what you can do, not a broken icon.
+- `spacedown --shot` warns only about a table that has to scroll sideways. A wide table that takes the window and fits is no longer named.
 
 ## [1.2.0] - 2026-11-21
 
