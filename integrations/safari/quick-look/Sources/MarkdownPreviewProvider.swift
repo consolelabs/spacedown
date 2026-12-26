@@ -373,7 +373,8 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil, memory: DocumentMemory?
     var facts: [String: Any] = ["now": Date().timeIntervalSince1970 * 1000]
     var pictures: MarkdownRenderer.PictureStates?
     if let fileURL = fileURL {
-        // The core gets no path, only what follows from it.
+        // The core gets no path, only what follows from it. The name goes into the line marks.
+        facts["name"] = fileURL.lastPathComponent
         // The date of the document itself, when a link leads to it.
         let about = try? FileManager.default.attributesOfItem(atPath: fileURL.resolvingSymlinksInPath().path)
         if let changed = about?[.modificationDate] as? Date { facts["modified"] = changed.timeIntervalSince1970 * 1000 }

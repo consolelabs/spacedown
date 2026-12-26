@@ -83,7 +83,7 @@ SD.register({
 
 ## Facts, places and what a plug-in gives back (release 1.3)
 
-`SD.render(src, settings, facts)` and `SD.boot(document, settings, facts)` take a third argument, what the host knows about the document. Every field may be missing; the core cleans it, and a wrong type reads as not known. No host passes the path or the name of the document.
+`SD.render(src, settings, facts)` and `SD.boot(document, settings, facts)` take a third argument, what the host knows about the document. Every field may be missing; the core cleans it, and a wrong type reads as not known. No host passes the path of the document.
 
 | `page.facts` | Type | Preview | Page (CLI) |
 |---|---|---|---|
@@ -91,6 +91,7 @@ SD.register({
 | `now` | ms since 1970 | time of the render | time of the render; in `init`, the clock of the page |
 | `modified` | ms since 1970 or `null` | last change of the document, not of a link to it; the core never gives a time after `now`, one before 1970 is negative | the same |
 | `documentId` | string | `""` | hash of the resolved path of the source, for a key in the store of the browser |
+| `name` | string | file name, for the line marks | `""` until the page has them |
 | `bodyOnly` | bool | `false` | `true` for `--no-standalone` and `docx`: the body is used without the page and its CSS, so a plug-in adds nothing to it |
 | `offline` | bool | `true` | `true` with `--offline`: a picture on the web cannot show |
 | `memory` | object or `null` | what the `memory` hook returned at an earlier opening | `null`; the page keeps its own in `init` |
@@ -133,6 +134,15 @@ Helpers:
 The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. A memory over 1 MB is not kept, and the earlier one goes with it. Nothing is read or kept for the sample of the app check, `spacedown-check-<id>.md` in the temporary folder of the app (`SpacedownSettings.isCheckSample`); a document with that name elsewhere keeps its memory. With `markChanges` off the provider deletes the folder at the next preview.
 
 Each time the extension has drawn a preview it posts the Darwin notification `SpacedownSettings.previewDrawnNotification`, `<App Group id>.previewDrawn`. It carries no data. A Debug build has its own group id, so its own name.
+
+### Line marks (release 1.4)
+
+With `facts.name` the core puts each line of text in a link without an address, `<a data-l="notes.md:12">words</a>`, for "Copy with place". It is the one mark that a copy from the preview keeps when half a word is selected, so the name is in each of them. The number is the line in the file.
+
+- The core cuts the name down to the last part of a path. No folder is ever in the page.
+- A link of the document gets the attribute itself. There is no mark where the line is not sure, on words beside a picture (the style of a picture asks for its neighbours), in links and blocks written as HTML, in front matter, and in documents over 1,000,000 characters.
+- Every `transform` hook sees the marks. Without them the page is the same as before (`test-marks.js`), so a plug-in that measures text takes the tags out first.
+- `a[data-l]:not([href])` has no look of its own. A rule for links on a page of ours must leave it out.
 
 ## Settings
 

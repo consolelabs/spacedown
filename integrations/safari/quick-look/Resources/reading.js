@@ -186,7 +186,15 @@
     return out + html.slice(from);
   }
 
+  // html without the line mark around all of it (ql-render.js), the usual case in a cell. The number
+  // in a mark is no number of the text.
+  function bare(html) {
+    var at = html.startsWith("<a data-l=") && html.endsWith("</a>") ? html.indexOf(">") + 1 : 0;
+    return at && html.indexOf("</a>", at) === html.length - 4 ? html.slice(at, -4) : html;
+  }
+
   function textOf(html) {
+    html = bare(html);
     if (html.indexOf("<") < 0 && html.indexOf("&") < 0) return html.trim();
     return decode(html.replace(/<math\b[\s\S]*?<\/math>/g, "").replace(/<[^>]*>/g, "")).trim();
   }
@@ -194,6 +202,7 @@
   // The width of the longest piece of a cell that cannot break. Code in a cell never breaks.
   function longestPiece(html, theme) {
     function solid(s) { return s.replace(/[\s-]/g, "x"); }
+    html = bare(html);
     if (html.indexOf("<code") >= 0) html = html.replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, function (w) { return solid(textOf(w)) + "x"; });
     var text = textOf(html);
     if (/\d/.test(text)) text = text.replace(UNBROKEN, solid);
@@ -208,7 +217,8 @@
 
   // Keep numbers, times and dates in one piece: the whole cell, or the words inside a longer one.
   function unbroken(attrs, body) {
-    if (body.length > MAX_CELL || !/\d/.test(body)) return [attrs, body]; // each of them has a digit
+    var inner = bare(body);
+    if (inner.length > MAX_CELL || !/\d/.test(inner)) return [attrs, body]; // each of them has a digit
     var whole = textOf(body);
     if (whole && whole.replace(UNBROKEN, "") === "") return [addClass(attrs, "sd-nb"), body];
     var code = 0;

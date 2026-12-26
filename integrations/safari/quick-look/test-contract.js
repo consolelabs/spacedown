@@ -120,12 +120,12 @@ R.register({
 });
 let asked = 0;
 const facts = {
-  now: 2000, modified: 1000, documentId: "abc", memory: '{"h":5000}',
+  now: 2000, modified: 1000, documentId: "abc", name: "/folder/a b.md", memory: '{"h":5000}',
   pictures: (srcs) => { asked++; return { "a.png": { state: "missing" }, "b.png": { state: "too-large", bytes: 9 }, "c.png": { state: "nonsense" } }; }
 };
 const r = R.render("---\nk: v\n---\n\n# T\n\n![](a.png) ![](b.png) ![](c.png)", { surface: "cli", textSize: 20 }, facts);
 check("the facts reach the hooks as one object", same(got.facts, { surface: "cli", textSize: 20, now: 2000, modified: 1000,
-  documentId: "abc", bodyOnly: false, offline: false, memory: { h: 5000 } }));
+  documentId: "abc", name: "a b.md", bodyOnly: false, offline: false, memory: { h: 5000 } }));
 check("a transform can pass values to css, controls and toolbar", got.css === "seen" && got.controls === "seen" && got.toolbar === "seen");
 check("picture states: asked once, unknown states dropped", asked === 1 &&
   same(got.pictures, { "a.png": { state: "missing", bytes: 0 }, "b.png": { state: "too-large", bytes: 9 } }));
