@@ -665,11 +665,13 @@
     var g = given && typeof given === "object" ? given : {}, memory = null;
     // A broken memory is a first open.
     try { memory = typeof g.memory === "string" ? JSON.parse(g.memory) : g.memory; } catch (e) { memory = null; }
+    var now = finite(g.now) ? g.now : Date.now();
     return {
       surface: cfg.surface,
       textSize: cfg.textSize,
-      now: finite(g.now) ? g.now : Date.now(),
-      modified: finite(g.modified) ? g.modified : null,
+      now: now,
+      // A file can be dated ahead of the clock; nobody changed it in the future.
+      modified: finite(g.modified) ? Math.min(g.modified, now) : null,
       documentId: typeof g.documentId === "string" ? g.documentId : "",
       bodyOnly: g.bodyOnly === true || g.bodyOnly === 1,
       // The preview reaches no network, whoever asks.
@@ -688,13 +690,15 @@
       facts: facts(given, cfg),
       // Why each picture in html can or cannot be shown: { "<src as written>": { state, bytes } }.
       // The host is asked once with all of them, because it has one budget for the document.
-      // Empty when the host cannot tell.
+      // The host gets the addresses with their entities decoded, as a browser reads them; the
+      // keys stay as written. Empty when the host cannot tell.
       pictures: function (html) {
         var srcs = [], out = {}, m, re = /<img\b[^>]*?\bsrc="([^"]*)"/g;
         while ((m = re.exec(html))) srcs.push(m[1]);
-        var told = ask && srcs.length ? ask(srcs) || {} : {};
+        var told = ask && srcs.length ? ask(srcs.map(unescapeHTML)) || {} : {};
         srcs.forEach(function (src) {
-          var t = Object.prototype.hasOwnProperty.call(told, src) ? told[src] : null;
+          var address = unescapeHTML(src);
+          var t = Object.prototype.hasOwnProperty.call(told, address) ? told[address] : null;
           if (t && PICTURE_STATES.indexOf(t.state) >= 0) out[src] = { state: t.state, bytes: finite(t.bytes) ? t.bytes : 0 };
         });
         return out;
@@ -715,6 +719,32 @@
     return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
   }
 
+  // The words of a piece of HTML, in one pass whatever it holds (a pattern that looks for a
+  // missing end tag again and again takes minutes on a hostile document). KaTeX writes a
+  // formula twice; the MathML copy is for screen readers and is left out.
+  function wordsOf(html) {
+    var out = "", at = 0, lt, gt, end = 0;
+    while ((lt = html.indexOf("<", at)) >= 0 && (gt = html.indexOf(">", lt)) >= 0) {
+      out += html.slice(at, lt);
+      at = gt + 1;
+      if (end >= 0 && /^<math[\s>]/.test(html.slice(lt, lt + 6))) {
+        end = html.indexOf("</math>", lt);
+        if (end >= 0) at = end + 7;
+      }
+    }
+    return unescapeHTML(out + html.slice(at)).replace(/\s+/g, " ").trim();
+  }
+
+  // The index of the ">" that ends the tag at i, past any quoted value, or -1.
+  function tagEnd(html, i) {
+    for (; i < html.length; i++) {
+      var c = html.charAt(i);
+      if (c === ">") return i;
+      if ((c === '"' || c === "'") && (i = html.indexOf(c, i + 1)) < 0) return -1;
+    }
+    return -1;
+  }
+
   // The headings of html, and html with an id on each. The core never calls this: only a
   // plug-in that is on does, so with the setting off no heading has an id. An id is "sd-h-"
   // plus the words of the heading, so it cannot meet the id of a control, and it steps aside
@@ -723,15 +753,18 @@
     var used = {}, next = {}, list = [], out = "", from = 0, open = null, m;
     var idRe = /\sid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
     while ((m = idRe.exec(html))) used["#" + unescapeHTML(m[1] || m[2] || m[3] || "")] = 1;
-    // An unclosed comment runs to the end, as in a browser.
-    var re = /<!--(?:[\s\S]*?-->|[\s\S]*)|<(\/?)h([1-6])((?:\s(?:"[^"]*"|'[^']*'|[^'">])*)?)>/gi;
+    var re = /<!--|<(\/?)h([1-6])(?=[\s\/>])/gi;
     while ((m = re.exec(html))) {
-      if (m[2] === undefined) continue;
-      if (!m[1]) { open = { level: +m[2], attrs: m[3], at: m.index, end: re.lastIndex }; continue; }
+      // An unclosed comment or tag runs to the end, as in a browser.
+      var comment = m[2] === undefined;
+      var end = comment ? html.indexOf("-->", m.index + 4) : tagEnd(html, re.lastIndex);
+      if (end < 0) break;
+      var attrs = html.slice(re.lastIndex, end);
+      re.lastIndex = end + (comment ? 3 : 1);
+      if (comment) continue;
+      if (!m[1]) { open = { level: +m[2], attrs: attrs, at: m.index, end: end + 1 }; continue; }
       if (!open || open.level !== +m[2]) continue;
-      // KaTeX writes a formula twice; the MathML copy is for screen readers.
-      var text = cellText(html.slice(open.end, m.index).replace(/<math\b[\s\S]*?<\/math>/g, ""))
-        .replace(/\s+/g, " ");
+      var text = wordsOf(html.slice(open.end, m.index));
       var own = /\sid\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/i.exec(open.attrs), id;
       if (own) id = unescapeHTML(own[1] || own[2] || own[3]);
       else {
