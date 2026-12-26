@@ -65,6 +65,18 @@ Each edit was made on the committed work and taken back with `git checkout HEAD 
 | the branch for `documentOnly` taken out of `reading.js` | reading: 3 FAILED |
 | the question for the right turned round in `MarkdownPreviewProvider.swift` | host: 2 FAILED |
 
+```
+Command: bash tests/app-menu-test.sh
+Exit: 0 (green before the mutation)
+Mutation: PlaceService.swift, the line NSApp.setActivationPolicy(.regular) taken out
+Exit: 1 (under the mutation)
+Output: FAIL: a person opens it during the Service: Dock icon and menu bar first, then the window [2, 2]
+        app menu: FAILED
+Restore: git checkout HEAD -- integrations/safari/SpacedownDrop/SpacedownDrop/PlaceService.swift
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
+
 ## Reproduce
 
 The commands above. For the machine: build with `NO_INSTALL=1 BUNDLE_CLI=0 bash integrations/build-safari.sh`, delete the `home-relative-path` key from a copy of `SpacedownQL.entitlements`, sign the extension with it and then the app, put the app into `/Applications` of a test machine, open it once, and press space on a document with pictures.
