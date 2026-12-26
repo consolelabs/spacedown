@@ -88,9 +88,27 @@ With the compiler of the script engine off, as in the preview, on this Mac.
 - A picture whose address starts with a control character, such as `&#1;//example.com/a.png`, lost its address, so its box was missing. Now the characters go at the start of an address and are `%01` to `%05` inside it, as a browser reads them. `test-marks.js` has the case.
 - `test-host.sh` said that the core never gets the name of the document. It does now, for the marks. The test asks for the name, and that the folder is nowhere.
 
+## What the review found
+
+Texts of 0.1 MB made to be slow, whole page, compiler off. Nothing can stop the script in the preview, so the first held it for a minute.
+
+| Text | Before | Now |
+|---|---|---|
+| `.mdx`: `import 'a'`, spaces, `!` | 62 s | 0.05 s |
+| `.mdx`: `export function` and spaces, `export class` and empty lines | the same kind: 2.7 s at 20 KB | 0.04 s, 0.14 s |
+| `.mdx`: `<a \{` many times, then as many `}` | 7.3 s | 0.63 s |
+| `.mdx`: `import 'a'` and a line with a no-break space, many times | 2.9 s | 0.2 s |
+| `.mdx`: `{/*` many times | 4.6 s | 0.16 s |
+| `.md`: `<A`, spaces, `!` (also in 1.3.1) | 19 s | 0.05 s |
+
+The times before are those of the review, on the same Mac. `test-mdx.js` and `test-speed.js` hold these texts, each with a limit of 2 seconds. For the pages of `.md` files nothing changes: 304,000 random texts gave the same page before and after.
+
+A file ending in `.mdx`, `.mdown` or `.mkd` that is no UTF-8 text, such as an MDict dictionary, now gives an error back instead of an empty page, and a dictionary is not read to its end (`test-host.sh`). That macOS then shows the icon has not been looked at in the live preview.
+
 ## Known
 
-- 3 of 49,000 random `.mdx` texts lost a word. All three have a loose `$` or backtick, two of them in a block of HTML.
+- A component in backticks inside a block of small HTML tags loses its name: ``<p>Use the `<Button>` component.</p>`` shows "Use the `` component". Backticks mean nothing in a block of HTML, so the name is a tag there; `.md` files do the same, also in 1.3.1. The review found it in 3.3% of its random texts with such parts.
+- 3 of 49,000 other random `.mdx` texts lost a word. All three have a loose `$` or backtick, two of them in a block of HTML.
 - The wished height of the window reckons a wide diagram at the width of the column, and leaves out the edge of a component's box, so the window of an `.mdx` file comes out a little short.
 - The grey line under a diagram that is shown as code stands close to the block.
 

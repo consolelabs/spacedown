@@ -471,7 +471,9 @@
   // the spaces before a line break. An address (www, ://, @) needs the rule itself.
   var STOPS = /[\\<!\[`*~_\n@]|:\/\/|www\./g, MAIL = /[a-zA-Z0-9.!#$%&'*+\/=?_`{|}~-]+@/y;
   function plainText(s) {
-    STOPS.lastIndex = 0;
+    // The first character is text whatever it is. The rule itself would try each space after it:
+    // "<A", 0.1 MB of spaces and "!" took 19 seconds.
+    STOPS.lastIndex = /^[\\<!\[*_]/.test(s) ? 1 : 0;
     var m = STOPS.exec(s);
     if (!m) return s ? [s] : undefined;
     if (!m.index || !/[\\<!\[`*~_\n]/.test(m[0])) return undefined;
@@ -480,7 +482,7 @@
       return [s.slice(0, end)];
     }
     MAIL.lastIndex = m.index;
-    return MAIL.test(s) ? undefined : [s.slice(0, m.index)];
+    return s.indexOf("@") >= 0 && MAIL.test(s) ? undefined : [s.slice(0, m.index)];
   }
 
   if (global.marked && global.marked.Lexer && !global.__sdQuickRules) {

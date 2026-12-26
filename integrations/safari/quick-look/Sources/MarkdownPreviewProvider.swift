@@ -433,12 +433,25 @@ func previewHeight(wished: Int, screen: Double?) -> Double {
     return min(Double(wished), max(320, screen - 44))
 }
 
+/// The text of a document, nil when it cannot be read. For the endings this app declares itself it
+/// throws instead, and macOS shows the icon of the file: .mdx is also the ending of MDict
+/// dictionaries, which can be very large, so a zero byte near the start is looked for first.
+func documentText(_ url: URL) throws -> String? {
+    guard ["mdx", "mdown", "mkd"].contains(url.pathExtension.lowercased()) else {
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+    let file = try FileHandle(forReadingFrom: url)
+    defer { try? file.close() }
+    if try file.read(upToCount: 4096)?.contains(0) == true { throw CocoaError(.fileReadCorruptFile) }
+    return try String(contentsOf: url, encoding: .utf8)
+}
+
 // QLPreviewingController conformance is load-bearing: Quick Look's host checks the
 // principal object for it and rejects the extension without it (Apple's data-based
 // sample declares both). QLIsDataBasedPreview must also be true in Info.plist.
 class MarkdownPreviewProvider: QLPreviewProvider, QLPreviewingController {
     func providePreview(for request: QLFilePreviewRequest) async throws -> QLPreviewReply {
-        let md = try? String(contentsOf: request.fileURL, encoding: .utf8)
+        let md = try documentText(request.fileURL)
         // A document that could not be read must not replace what is remembered about it.
         let (data, wished) = buildPreviewHTML(md ?? "", fileURL: request.fileURL,
                                               memory: md == nil ? nil : DocumentMemory())

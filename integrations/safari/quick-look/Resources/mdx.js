@@ -10,11 +10,13 @@
   var FENCE = /^[ \t>]*(`{3,}|~{3,})(.*)$/;
   var LIST = /^([-*+]|\d{1,9}[.)])([ \t]+|$)/;
   var TAG = /<(\/?)([A-Za-z_$][\w$-]*(?:[.:][\w$-]+)*)?(?=[\s\/>])/y;
-  // Only what can be nothing else than code: "import taxes rise" is a sentence.
-  var ESM = new RegExp("(?:import\\s*(?:\\{|\\*\\s*as\\b|type\\s*[{*]|[\"'][^\"'\\n]*[\"'][ \\t]*;?[ \\t]*(?:\\n|$)|(?:type\\s+)?[\\w$]+\\s*(?:,\\s*[{*]|from\\s*[\"']))" +
+  var COMMENT = /\{\s*\/\*/y;
+  // Only what can be nothing else than code: "import taxes rise" is a sentence. No two runs of
+  // spaces may meet in it: 0.1 MB of spaces would be split in every way, for a minute.
+  var ESM = new RegExp("(?:import\\s*(?:\\{|\\*\\s*as\\b|type\\s*[{*]|[\"'][^\"'\\n]*[\"'][ \\t]*(?:;[ \\t]*)?(?:\\n|$)|(?:type\\s+)?[\\w$]+\\s*(?:,\\s*[{*]|from\\s*[\"']))" +
     "|export\\s*(?:\\{|\\*\\s*(?:as|from)\\b" +
     "|\\s(?:const|let|var)\\s+(?:[\\w$]+\\s*[=:,;]|[\\[{])" +
-    "|\\s(?:async\\s+)?(?:function|class)\\b[\\s*]*[\\w$]*\\s*(?:[({<]|extends\\b)" +
+    "|\\s(?:async\\s+)?(?:function|class)\\b[\\s*]*(?:[\\w$]+\\s*)?(?:[({<]|extends\\b)" +
     "|\\s(?:type|interface|enum)\\s+[\\w$]+\\s*(?:[={<]|extends\\b)" +
     "|\\sdefault\\s*(?:[({\\[<\"'`]|(?:async|function|class)\\b|[\\w$.]+[ \\t]*(?:[;(]|=>|\\n|$))))", "y");
 
@@ -65,10 +67,10 @@
         var after = i; while (src.charAt(after) === "`") after++;
         marks.lastIndex = !stack.length && closing[i] || after;
       } else if (m[0] === "{") {
-        var note = /\{\s*\/\*/y, stop = -1;
-        note.lastIndex = i;
-        if (!noEnd && note.test(src)) {
-          stop = src.indexOf("*/", note.lastIndex);
+        var stop = -1;
+        COMMENT.lastIndex = i;
+        if (!noEnd && COMMENT.test(src)) {
+          stop = src.indexOf("*/", COMMENT.lastIndex);
           noEnd = stop < 0;
           var tail = /\s*\}/y;
           tail.lastIndex = stop + 2;
@@ -82,35 +84,48 @@
       }
     }
 
-    // The end of a component's tag: { to, self }, or null. html: of any tag.
-    function tagEnd(from, html) {
-      var stops = /["'{<>]|\/\s*>|\n[ \t]*(?=\n)/g, at = from, s;
-      stops.lastIndex = from;
-      while ((s = stops.exec(src))) {
-        var c = s[0].charAt(0);
-        if (!html && !/^[\w$:.\-=\s]*$/.test(src.slice(at, s.index))) return null;
-        if (c === ">") return { to: s.index + 1, self: false };
-        if (c === "/") return { to: stops.lastIndex, self: true };
-        if (c === "{") at = match[s.index];
-        else if (c === '"' || c === "'") {
-          if (!/=\s*$/.test(src.slice(Math.max(from, s.index - 20), s.index))) return null;
-          at = src.indexOf(c, s.index + 1) + 1;
-          if (at && /\n[ \t]*\n/.test(src.slice(s.index, at))) return null;
-        } else return null;
-        if (!at) return null;
-        stops.lastIndex = at;
+    // The end of a component's tag: { to, self }, or null. html: of any tag. Thousands of tags can
+    // lead through the same places (<a { <a { ... }}), so the places are looked up once and the
+    // answer from each is kept.
+    var stops = null, answers = {}, answersHtml = {};
+    function stopAfter(at) {
+      if (src.charAt(at) === ">") return { index: at, 0: ">" }; // in </> the list has "/>"
+      if (!stops) for (var re = /["'{<>]|\/\s*>|\n[ \t]*(?=\n)/g, s = (stops = [], null); (s = re.exec(src));) stops.push(s);
+      for (var low = 0, high = stops.length; low < high;) {
+        var middle = low + high >> 1;
+        if (stops[middle].index < at) low = middle + 1; else high = middle;
       }
-      return null;
+      return stops[low];
+    }
+    function tagEnd(from, html) {
+      var known = html ? answersHtml : answers, passed = [], at = from, end = null, s;
+      while (at && (s = stopAfter(at))) {
+        var c = s[0].charAt(0), i = s.index;
+        if (!html && !/^[\w$:.\-=\s]*$/.test(src.slice(at, i))) break;
+        if (known[i] !== undefined) { end = known[i]; break; }
+        passed.push(i);
+        if (c === ">") end = { to: i + 1, self: false };
+        if (c === "/") end = { to: i + s[0].length, self: true };
+        at = 0;
+        if (c === "{") at = match[i];
+        else if ((c === '"' || c === "'") && /=\s*$/.test(src.slice(Math.max(from, i - 20), i))) {
+          at = src.indexOf(c, i + 1) + 1;
+          if (at && /\n[ \t]*\n/.test(src.slice(i, at))) at = 0;
+        }
+      }
+      passed.forEach(function (i) { known[i] = end; });
+      return end;
     }
 
     // The end of the import and export lines that start at p. After an empty line only what is
     // indented or closes a bracket still belongs to them.
     function esmEnd(p) {
-      var outside = /\n[ \t\r]*\n(?=[^\s)\]}])/g, stops = /[{(\[)\]"'`\n]|\/\/|\/\*/g, depth = 0, first = -1, s, from = p;
+      // An empty line here is what blank() calls one, or the search would run on to the next.
+      var outside = /\n[^\S\n]*\n(?=[^\s)\]}])/g, signs = /[{(\[)\]"'`\n]|\/\/|\/\*/g, depth = 0, first = -1, s, from = p;
       outside.lastIndex = p;
       var limit = (s = outside.exec(src)) ? s.index : n;
-      stops.lastIndex = p;
-      while ((s = stops.exec(src)) && s.index < limit) {
+      signs.lastIndex = p;
+      while ((s = signs.exec(src)) && s.index < limit) {
         var c = s[0], at = s.index, to = 0;
         if (c === "{") to = match[at] <= limit ? match[at] : 0;
         else if (c === "(" || c === "[") depth++;
@@ -131,7 +146,7 @@
           return at;
         }
         if (to > limit) break;
-        if (to > 0) stops.lastIndex = to;
+        if (to > 0) signs.lastIndex = to;
       }
       return depth && first >= 0 ? first : limit;
     }
@@ -170,7 +185,10 @@
         if (stopAt >= 0) SIGN.lastIndex = stopAt + 2;
         else if (inline.test(src)) SIGN.lastIndex = inline.lastIndex;
       } else if (c === "{") {
+        // A comment that never ends stays as written; its "*" would be work for the parser.
+        COMMENT.lastIndex = i;
         if (match[i]) piece(notes[i] ? "note" : "expr", i, match[i]);
+        else if (COMMENT.test(src)) piece("lit", i, COMMENT.lastIndex);
       } else {
         // A "<" that starts no tag must not become one with what follows, once a component's tag
         // between them is gone.

@@ -1,6 +1,7 @@
 // test-mdx.js: .mdx files (Resources/mdx.js), rule by rule. docs/contract-r1.md, "MDX files".
 // Run: node test-mdx.js  ->  "mdx: PASS".
 "use strict";
+const vm = require("vm");
 const { loadCore } = require("./load-core");
 
 let fail = 0;
@@ -157,6 +158,19 @@ Object.keys(big).forEach((k) => {
   const src = k === "deep" ? "<A>\n".repeat(2000) + "x\n" + "</A>\n".repeat(2000) : big[k].repeat(Math.floor(60000 / big[k].length));
   const t = Date.now(); show(src); const ms = Date.now() - t;
   check("60 KB of " + k + " in " + ms + " ms", ms < 1500);
+});
+// Texts that took seconds or minutes at 0.1 MB. Each in its own core that is stopped after 2
+// seconds, so that a red run ends too.
+const many = (s, bytes = 1e5) => s.repeat(Math.floor(bytes / s.length)), room = " ".repeat(1e5);
+[["import and spaces", "import 'a'" + room + "!"], ["export function and spaces", "export function" + room + "!"], ["export class and empty lines", "export class" + "\n".repeat(1e5) + "!"],
+  ["open braces in tags", many("<a \\{", 5e4) + many("}", 1e4)], ["open braces, then attributes", many("<a {", 5e4) + many("}", 12500) + many(' b="x"', 4e4)],
+  ["no-break spaces between imports", many("import 'a'\n\u00a0\n")], ["comments never closed", many("{/*")], ["comments never closed in an import", "import 'a'\n" + many("/*")],
+  ["slashes in an import", "import 'a'\n" + many("//")]].forEach(([name, src]) => {
+  const own = loadCore(), t = Date.now();
+  own.SRC = src;
+  let done = true;
+  try { vm.runInContext("SD.render(SRC, {}, { now: 1, name: 'a.mdx' })", own, { timeout: 2000 }); } catch (e) { done = false; }
+  check("0.1 MB of " + name + " in " + (Date.now() - t) + " ms", done && !own.SD.errors.length);
 });
 check("no plug-in failed", SD.errors.length === 0, SD.errors.join("\n"));
 

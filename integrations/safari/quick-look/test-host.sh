@@ -122,6 +122,22 @@ let shown = inlineLocalImages(seven.map { "<img src=\"\($0)\">" }.joined(separat
 check("over 24 MB in one document: the states name the pictures that are left out",
       seven.indices.allSatisfy { (state(budget, seven[$0]) == "ok") == shown[$0].contains("data:") } && budget.values.contains { $0["state"] as? String == "too-large" })
 
+// A file that is no text: .mdx is also the ending of MDict dictionaries
+let latin = Data([0x23, 0x20, 0x63, 0x61, 0x66, 0xE9, 0x0A]), dictionary = Data([0, 0, 4, 0x4A]) + "<Dictionary".data(using: .utf16LittleEndian)! + latin
+func read(_ name: String, _ data: Data) -> String {
+    let url = docs.appendingPathComponent(name)
+    try! data.write(to: url)
+    do { return try documentText(url) ?? "none" } catch { return "error" }
+}
+check("a dictionary or another file that is no text gives the error back", ["a.mdx", "b.MDX", "c.mdown", "d.mkd"].allSatisfy { read($0, dictionary) == "error" && read($0, latin) == "error" })
+check("the same bytes as .md: an empty page, as before", read("e.md", dictionary) == "none" && read("f.markdown", latin) == "none")
+check("text is text, whatever the ending", ["g.mdx", "h.mkd", "i.md"].allSatisfy { read($0, Data("# café".utf8)) == "# café" } && read("j.mdx", Data()) == "")
+let huge = docs.appendingPathComponent("huge.mdx"), before = Date()
+try dictionary.write(to: huge)
+truncate(huge.path, 4 << 30)
+check("a dictionary of 4 GB is not read to its end", (try? documentText(huge)) == nil && Date().timeIntervalSince(before) < 1)
+try fm.removeItem(at: huge)
+
 // The whole way through the core
 func open(_ md: String, _ url: URL, _ settings: [String: Any] = [:]) -> (page: String, facts: [String: Any], pictures: [String: Any], height: Int) {
     let out = buildPreviewHTML(md, fileURL: url, memory: memory, settings: settings)
