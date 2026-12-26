@@ -861,18 +861,23 @@ final class ReadingSample {
 
     private static let newPassage = "We sleep in two places and swim every afternoon.\n\n"
 
-    /// Most of the text after the code lies below the edge. It makes the document long enough for the
-    /// line on top, which a very short note does not get.
+    /// The text after the code lies below the edge, pushed there by the empty paragraphs. It makes
+    /// the document long enough for the line on top and the outline, which a very short note does not
+    /// get. The table is too wide for the text column of every theme, so its row has something to change.
     private static let text = """
     # Arrel coast
 
     \(newPassage)| Day | From | To | Leaves | Arrives | What we do there |
     |---|---|---|---|---|---|
-    | Thursday | Port Arrel | Olmeda | 08:40 | 09:27 | Castle walk, then a swim |
+    | Thursday | Port Arrel | Olmeda | 08:40 | 09:27 | Castle walk, then a swim in the harbor |
 
     ```sh
     exiftool -r -d "arrel/%Y-%m-%d" "-Directory<DateTimeOriginal" -ext jpg -ext heic ~/Pictures/Import --quiet
     ```
+
+    &nbsp;
+
+    &nbsp;
 
     ## Olmeda
 

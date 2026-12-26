@@ -10,7 +10,8 @@ if ! command -v swiftc >/dev/null 2>&1; then echo "skip: swiftc not found (insta
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/reading-tab-test.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 cat > "${WORK}/main.swift" <<'SWIFT'
-import Foundation
+import Cocoa
+import WebKit
 
 var passed = 0, failures = 0
 func check(_ ok: Bool, _ what: String) {
@@ -52,6 +53,40 @@ check(page.contains("default-src 'none'"), "the content policy of the sample all
 check((sample.html(settings: ["theme": "paper"]) ?? "").contains("data-sd-theme=\"paper\""), "the sample has the look of the person's theme")
 check(ReadingSample(resources: URL(fileURLWithPath: "/nowhere")).html(settings: [:]) == nil, "no core: no page, no crash")
 
+// The sample as it stands in the tab, measured in a web view that is never on the screen.
+NSApplication.shared.setActivationPolicy(.prohibited)
+let zoom = 0.58, seen = NSSize(width: 492, height: 260)
+let web = WKWebView(frame: NSRect(origin: .zero, size: seen))
+web.pageZoom = zoom
+func measure(_ html: String, _ script: String) -> Double {
+    var value = -1.0, done = false
+    web.loadHTMLString(html, baseURL: nil)
+    let end = Date().addingTimeInterval(15)
+    while web.isLoading, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+    web.evaluateJavaScript(script) { result, _ in value = (result as? NSNumber)?.doubleValue ?? -1; done = true }
+    while !done, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+    return value
+}
+for theme in ThemeOption.all {
+    var settings: [String: Any] = off
+    settings["theme"] = theme.id
+    // With each cell on one line: more than the text column, and no more than the window less 29 points on each side.
+    let html = sample.html(settings: settings) ?? "", text = measure(html, "document.querySelector('p').clientWidth")
+    let table = measure(html, """
+    var t = document.querySelector('table');
+    t.style.cssText = 'display: table; width: max-content; max-width: none';
+    t.querySelectorAll('th, td').forEach(function (c) { c.style.cssText = 'min-width: 0 !important; white-space: nowrap'; });
+    t.getBoundingClientRect().width
+    """)
+    check(text > 0 && table > text && table <= Double(seen.width) / zoom - 58,
+          "\(theme.name): the table needs more than the text column and fits the window (\(Int(table)), text \(Int(text)))")
+    let edge = Double(seen.height) / zoom
+    let tops = [settings, ["theme": theme.id], ["theme": theme.id, "topLine": false]].map {
+        measure(sample.html(settings: $0) ?? "", "document.querySelector('h2').getBoundingClientRect().top")
+    }
+    check(tops.allSatisfy { $0 >= edge }, "\(theme.name): no heading is cut at the lower edge (\(tops.map { Int($0) }), edge \(Int(edge)))")
+}
+
 // A plug-in that prints what it gets: the sample hands every row and the facts to the core.
 let probe = ReadingSample(resources: URL(fileURLWithPath: CommandLine.arguments[2]))
 let told = probe.html(settings: [:]) ?? ""
@@ -67,8 +102,12 @@ for k in SpacedownSettings.defaults.keys {
 print(failures == 0 ? "reading-tab-test: all \(passed) passed" : "reading-tab-test: \(passed) passed, \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
 SWIFT
-CORE="${ROOT}/integrations/safari/quick-look/Resources"
-mkdir "${WORK}/probe"
+# The Resources folder as the app carries it: the build adds the page style and the fonts.
+CORE="${WORK}/core"
+mkdir "$CORE" "${WORK}/probe"
+cp "${ROOT}/integrations/safari/quick-look/Resources/"* "$CORE/"
+cp "${ROOT}/assets/vscode-preview-head.html" "$CORE/md-style.html"
+bash "${ROOT}/scripts/build-ql-skin" "${CORE}/ql-reading.css" >/dev/null
 cp "$CORE"/* "${WORK}/probe/"
 printf '\nprobe.js\n' >> "${WORK}/probe/load-order.txt"
 cat > "${WORK}/probe/probe.js" <<'JS'
