@@ -28,7 +28,7 @@ Verdict: PASS (the app and the extension build and sign; nothing was installed)
 ```
 Command: bash scripts/check.sh
 Exit: 0
-Output: smoke: all 192 passed; space-bar-test: all 45 passed; reading-tab-test: all 30 passed; check: 0 failed
+Output: smoke: all 194 passed; space-bar-test: all 45 passed; reading-tab-test: all 30 passed; check: 0 failed
 Verdict: PASS
 ```
 
