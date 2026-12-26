@@ -1,4 +1,4 @@
-# Proof of Done, reading-settings
+# Proof of Done, reading-tab
 
 Settings has a new tab "Reading" between General and X-ray: a small sample page on top, seven rows in three groups (Page, Tables and code, Opening), all on at first, and Restore defaults, which removes these seven stored values and nothing else.
 
@@ -50,12 +50,12 @@ Verdict: RED, as expected
 
 ## Pictures
 
-Drawn off screen by `docs/verification/reading-settings/shots.sh` with the resources of the built extension; no window was opened. There is no picture from before, the tab is new.
+Drawn off screen by `docs/verification/reading-tab/shots.sh` with the resources of the built extension; no window was opened. There is no picture from before, the tab is new.
 
 | | Light | Dark |
 |---|---|---|
-| All seven on | ![](reading-settings/reading-on-light.png) | ![](reading-settings/reading-on-dark.png) |
-| All seven off | ![](reading-settings/reading-off-light.png) | ![](reading-settings/reading-off-dark.png) |
+| All seven on | ![](reading-tab/reading-on-light.png) | ![](reading-tab/reading-on-dark.png) |
+| All seven off | ![](reading-tab/reading-off-light.png) | ![](reading-tab/reading-off-dark.png) |
 
 ## Still to be seen live, in a virtual machine
 
@@ -68,5 +68,5 @@ Drawn off screen by `docs/verification/reading-settings/shots.sh` with the resou
 ```
 bash tests/reading-tab-test.sh
 NO_INSTALL=1 bash integrations/build-safari.sh
-bash docs/verification/reading-settings/shots.sh /tmp/reading-shots integrations/safari/SpacedownDrop/build/Build/Products/Release/Spacedown.app/Contents/PlugIns/SpacedownQL.appex/Contents/Resources
+bash docs/verification/reading-tab/shots.sh /tmp/reading-shots integrations/safari/SpacedownDrop/build/Build/Products/Release/Spacedown.app/Contents/PlugIns/SpacedownQL.appex/Contents/Resources
 ```
