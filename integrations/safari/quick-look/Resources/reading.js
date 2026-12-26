@@ -1,7 +1,6 @@
 // reading.js: the page itself. Always on: a box in the place of a picture that cannot be shown,
-// a larger picture on click, a table header that stays in view. With a setting: wide tables
-// (wideTables). Still to come: the line on top (topLine), wrapped code (wrapCode) and the copy
-// button of the browser page.
+// a larger picture on click, a table header that stays in view, the copy button of the browser
+// page. With a setting: the line on top (topLine), wide tables (wideTables), wrapped code (wrapCode).
 // Render time runs everywhere, page time only in the browser page. Keep nothing about a
 // document in a file variable: pass it on through `page`. Hooks: docs/contract-r1.md.
 (function (global) {
@@ -216,7 +215,7 @@
       windows[width] = 1;
       return '<table class="sd-wide">' + inner.replace("<thead>", '<thead class="sd-full sd-w' + width + '">') + "</table>";
     });
-    page.reading = { windows: Object.keys(windows).map(Number) };
+    page.reading.windows = Object.keys(windows).map(Number);
     return html;
   }
 
@@ -253,7 +252,7 @@
     // The rules of the box start where its text starts.
     else css += inBox(TABLE + ".sd-wide") + TABLE + ".sd-wide{border-image:linear-gradient(90deg,transparent 18px," +
       "var(--ql-rule) 18px) 1}" + inWindow(TABLE + ":not(.sd-wide)", 37, rule);
-    if (reading && reading.windows.length) {
+    if (reading && reading.windows && reading.windows.length) {
       css += ":root{--sd-room:calc(100vw - 58px)}" +
         (cli ? "html.sd-has-toc:not(.sd-toc-collapsed){--sd-room:calc(100vw - 312px)}" : "") +
         "table:has(>.sd-full) :is(th,td){min-width:0!important}.sd-nb{white-space:nowrap}" +
@@ -269,6 +268,187 @@
       }
     }
     return "@media screen{" + css + "}";
+  }
+
+  // ---- Line on top -----------------------------------------------------------------------
+
+  var MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+  var WORDS_A_MINUTE = 230, SHORT = 50;
+  var DOT = " \u00B7 ";
+
+  // Words to read (no code, no frontmatter), and tasks all and open. Chinese and Japanese have no
+  // spaces: two characters count as a word.
+  function countText(html) {
+    var text = html.replace(/<table class="sd-frontmatter">[\s\S]*?<\/table>|<(pre|code|math|style|script)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/g, " ")
+      .replace(/<\/?(?:a|b|em|i|strong|span|sup|sub|mark|del)\b[^>]*>/g, "").replace(/<[^>]*>/g, " ")
+      .replace(/&[a-z0-9#]+;/gi, "'").replace(/[\u3040-\u30FF\u3400-\u9FFF]{1,2}/g, " x ");
+    var words = 0, tasks = 0, open = 0;
+    text.split(/\s+/).forEach(function (w) { if (/[\p{L}\p{N}]/u.test(w)) words++; });
+    html.replace(/<li class="task-list-item"[^>]*>(?:\s|<(?:div|p)\b[^>]*>)*<input\b[^>]*>/g, function (li) {
+      tasks++;
+      if (!/<input\b[^>]*\bchecked\b/.test(li)) open++;
+    });
+    return { words: words, tasks: tasks, open: open };
+  }
+
+  function readingTime(words) {
+    var minutes = words / WORDS_A_MINUTE;
+    if (minutes < 0.5) return "Under a minute";
+    minutes = Math.round(minutes);
+    if (minutes <= 60) return minutes + " min read";
+    return Math.floor(minutes / 60) + " h " + (minutes % 60 ? minutes % 60 + " min " : "") + "read";
+  }
+
+  function lastChange(modified, now) {
+    var ago = now - modified;
+    function some(n, unit) { return "changed " + n + " " + unit + (n === 1 ? "" : "s") + " ago"; }
+    if (ago < MINUTE) return "changed just now";
+    if (ago < HOUR) return "changed " + Math.floor(ago / MINUTE) + " min ago";
+    if (ago < DAY) return some(Math.floor(ago / HOUR), "hour");
+    if (ago <= 30 * DAY) return some(Math.floor(ago / DAY), "day");
+    var d = new Date(modified);
+    return "changed " + d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
+      "Nov", "Dec"][d.getMonth()] + " " + d.getFullYear();
+  }
+
+  function newPassages(changes) {
+    if (!changes || !(changes.count > 0)) return "";
+    if (changes.mostly) return "<span>mostly new text</span>";
+    return '<a href="#' + SD.escape(changes.firstId) + '">' + Number(changes.count) + " new passage" +
+      (changes.count === 1 ? "" : "s") + "</a>";
+  }
+
+  function topLine(cfg, page) {
+    var text = page.reading && page.reading.text, facts = page.facts;
+    if (!cfg.topLine || !text) return "";
+    var fresh = newPassages(page.changes), hide = text.words < SHORT && !fresh;
+    // The browser page learns about new passages after the render, so there a short document
+    // keeps its line hidden until then.
+    if (hide && cfg.surface !== "cli") return "";
+    var parts = ["<span>" + readingTime(text.words) + "</span>"];
+    if (facts.modified !== null) parts.push('<span class="sd-line-changed">' + lastChange(facts.modified, facts.now) + "</span>");
+    if (text.tasks) parts.push("<span>" + (text.open ? text.open + " open task" + (text.open === 1 ? "" : "s") : "all tasks done") + "</span>");
+    if (fresh) parts.push(fresh);
+    return '<p class="sd-line"' + (hide ? " hidden" : "") + ">" + parts.join(DOT) + "</p>";
+  }
+
+  function lineCss() {
+    var dark = "--sd-soft:#9b9ba3;--sd-new:#6cb2ff";
+    return ".sd-line{--sd-soft:#63636a;--sd-new:#1f7ae0;margin:0 0 1.9em;font-size:.76em;line-height:1.6;" +
+      "color:var(--sd-soft);font-variant-numeric:tabular-nums}.sd-line[hidden]{display:none}" +
+      ".sd-line a{color:var(--sd-new)!important;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
+      '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]) .sd-line{' + dark + "}}" +
+      ':root[data-sd-appearance="dark"] .sd-line{' + dark + "}" +
+      "#sd-present:checked~.sd-top .sd-line{display:none}@media print{.sd-line{display:none}}";
+  }
+
+  // The browser page: count the last change from now, and add what changes.js found in the
+  // memory of the browser.
+  function finishLine(doc, facts) {
+    var line = doc.querySelector(".sd-line");
+    if (!line || !facts) return;
+    var changed = line.querySelector(".sd-line-changed"), fresh = newPassages(facts.changes);
+    if (changed && facts.modified !== null) changed.textContent = lastChange(facts.modified, facts.now);
+    if (!fresh || line.querySelector("a")) return;
+    line.insertAdjacentHTML("beforeend", DOT + fresh);
+    line.hidden = false;
+    var link = line.querySelector("a");
+    // The page has a base address, so a plain #id link would leave it.
+    if (link) link.addEventListener("click", function (ev) {
+      var at = doc.getElementById(facts.changes.firstId);
+      ev.preventDefault();
+      if (at) at.scrollIntoView();
+    });
+  }
+
+  // ---- Code ------------------------------------------------------------------------------
+
+  var SHORT_LINE = 40; // a block with no longer line has nothing to wrap
+  var DRAWN_LINE = /^\s*[+|].*[+|]\s*$/;
+
+  // One span for each line, with its line break inside, so copied text has no extra break. The
+  // arrow is only in the CSS. --sd-in is where the line starts, in characters.
+  function wrapCode(html) {
+    return html.replace(/(<pre(?: class="([^"]*)")?><code[^>]*>)([\s\S]*?)(<\/code><\/pre>)/g, function (whole, head, cls, code, foot) {
+      var lines = code.split("\n"), open = [];
+      var drawn = /\bsd-boxdraw\b/.test(cls || "") ||
+        lines.filter(function (l) { return DRAWN_LINE.test(textOf(l)); }).length > 1;
+      if (drawn || !lines.some(function (l) { return textOf(l).length > SHORT_LINE; })) return whole;
+      var ends = lines[lines.length - 1] === "";
+      if (ends) lines.pop();
+      return head + lines.map(function (line, i) {
+        var before = open.join("");
+        (line.match(/<span\b[^>]*>|<\/span>/g) || []).forEach(function (tag) {
+          if (tag === "</span>") open.pop(); else open.push(tag);
+        });
+        var text = line.replace(/<[^>]*>/g, ""), lead = /^[ \t]*/.exec(text)[0], tab = text.indexOf("\t") >= 0;
+        var at = lead.replace(/\t/g, "    ").length;
+        // Tab stops count from the edge of the span, so such a line starts at a multiple of four.
+        at = Math.min(24, tab ? at - at % 4 : at);
+        var size = textOf(line).length;
+        return '<span class="sd-cl' + (size > 400 ? " sd-far" : size > SHORT_LINE ? " sd-long" : "") + (tab ? " sd-tab" : "") + '"' + (at ? ' style="--sd-in:' + at + '"' : "") + ">" +
+          before + line + open.map(function () { return "</span>"; }).join("") +
+          (i < lines.length - 1 || ends ? "\n" : "") + "</span>";
+      }).join("") + foot;
+    });
+  }
+
+  function codeCss() {
+    // An arrow for each line below the first. A line gets only as many as it can need: they cost
+    // time in a long file.
+    function arrows(n) { return '::before{content:"' + new Array(n + 1).join("\\A\\21B3") + '"}'; }
+    return ".sd-cl{--sd-by:3;display:block;position:relative;white-space:pre-wrap;overflow-wrap:anywhere;" +
+      "padding-left:calc((var(--sd-in,0) + var(--sd-by))*1ch);" +
+      "text-indent:calc((var(--sd-in,0) + var(--sd-by))*-1ch)}.sd-tab{--sd-by:4}" +
+      ".sd-long" + arrows(14) + ".sd-far" + arrows(200) +
+      ".sd-cl::before{position:absolute;top:0;bottom:0;left:calc(var(--sd-in,0)*1ch);" +
+      "overflow:hidden;white-space:pre;text-indent:0;color:var(--ql-ink);opacity:.45;pointer-events:none;" +
+      "-webkit-user-select:none;user-select:none}";
+  }
+
+  // The copy button of the browser page. It stands in the block but not in its code, so neither
+  // a selection nor the click copies the word on it.
+  var COPY_CSS = "pre:has(>.sd-copy-code){position:relative}" +
+    ".sd-copy-code{position:absolute;right:8px;top:8px;z-index:3;height:26px;padding:0 10px;border:1px solid rgba(128,128,128,.4);" +
+    "border-radius:6px;background:var(--ql-paper);color:var(--ql-ink);font:12px/24px -apple-system,BlinkMacSystemFont,sans-serif;" +
+    "cursor:pointer;opacity:0;transition:opacity .15s;-webkit-user-select:none;user-select:none}" +
+    "pre:hover>.sd-copy-code,pre:focus-within>.sd-copy-code{opacity:1}@media (hover:none){.sd-copy-code{opacity:1}}" +
+    "@media print{.sd-copy-code{display:none}}";
+
+  function copyText(doc, text) {
+    function byHand() {
+      var area = doc.createElement("textarea");
+      area.value = text;
+      area.style.cssText = "position:fixed;opacity:0";
+      doc.body.appendChild(area);
+      area.select();
+      var done = doc.execCommand("copy");
+      area.remove();
+      if (!done) throw new Error("not copied");
+    }
+    var board = doc.defaultView.navigator.clipboard;
+    return board ? board.writeText(text).catch(byHand) : Promise.resolve().then(byHand);
+  }
+
+  function addCopyButtons(doc) {
+    doc.querySelectorAll("pre").forEach(function (pre) {
+      var code = pre.querySelector("code"), button = doc.createElement("button"), timer = 0;
+      if (!code) return;
+      button.type = "button";
+      button.className = "sd-copy-code sd-aside";
+      button.textContent = "Copy";
+      button.addEventListener("click", function () {
+        copyText(doc, code.textContent.replace(/\n$/, "")).then(function () {
+          button.textContent = "Copied";
+          button.focus({ preventScroll: true });
+          doc.defaultView.clearTimeout(timer);
+          timer = doc.defaultView.setTimeout(function () { button.textContent = "Copy"; }, 1500);
+        }, function () { /* the text can still be selected */ });
+      });
+      // A block that scrolls sideways takes the button along; put it back.
+      pre.addEventListener("scroll", function () { button.style.right = 8 - pre.scrollLeft + "px"; });
+      pre.appendChild(button);
+    });
   }
 
   // ---- The browser page ------------------------------------------------------------------
@@ -290,9 +470,11 @@
     });
   }
 
-  function init(doc) {
+  function init(doc, cfg, facts) {
     if (!doc.querySelectorAll) return;
     var win = doc.defaultView, waiting = 0;
+    finishLine(doc, facts);
+    addCopyButtons(doc);
     fitTables(doc);
     if (win.ResizeObserver) {
       new win.ResizeObserver(function () {
@@ -307,10 +489,16 @@
     order: 30,
     transform: function (html, cfg, page) {
       if (page.facts.bodyOnly) return html;
+      page.reading = { text: cfg.topLine ? countText(html) : null };
       html = pictures(html, cfg, page);
-      return cfg.wideTables ? wideTables(html, cfg, page) : html;
+      if (cfg.wideTables) html = wideTables(html, cfg, page);
+      return cfg.wrapCode ? wrapCode(html) : html;
     },
-    css: function (cfg, page) { return pictureCss(cfg) + "\n" + tableCss(cfg, page); },
+    top: topLine,
+    css: function (cfg, page) {
+      return pictureCss(cfg) + "\n" + tableCss(cfg, page) + (cfg.topLine ? "\n" + lineCss() : "") +
+        (cfg.wrapCode ? "\n" + codeCss() : "") + (cfg.surface === "cli" ? "\n" + COPY_CSS : "");
+    },
     init: init
   });
 })(typeof globalThis !== "undefined" ? globalThis : this);

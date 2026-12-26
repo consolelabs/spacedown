@@ -1,4 +1,4 @@
-// test-reading.js: pictures and tables of the reading page (Resources/reading.js), rule by rule.
+// test-reading.js: pictures, tables, the line on top and code of the reading page (Resources/reading.js), rule by rule.
 // docs/contract-r1.md. Run: node test-reading.js  ->  "reading: PASS".
 // The look (sticky header, larger picture) needs a browser: docs/verification/reading-pictures-tables.md.
 const { loadCore } = require("./load-core");
@@ -119,6 +119,81 @@ check("body only (Word export): nothing is added", (() => {
 })());
 check("print: nothing of the tables, no switch", /^@media screen\{/m.test(r.css.slice(r.css.indexOf("\n@media screen") + 1)) &&
   r.css.includes("@media print{.sd-pic>input{display:none}}"));
+
+// ---- Line on top ----
+const NOW = Date.UTC(2026, 11, 26, 12), MIN = 60000, DAY = 1440 * MIN;
+const text = (n) => "# T\n\n" + "word ".repeat(n - 1) + "\n";
+const line = (md, facts, settings) => words(SD.render(md, settings, Object.assign({ now: NOW, modified: NOW - 10 * MIN }, facts)).top).replace(/\|/g, "").trim();
+check("the line: reading time, last change, open tasks",
+  line(text(230) + "\n- [x] a\n- [ ] b\n- [ ] c\n") === "1 min read \u00B7 changed 10 min ago \u00B7 2 open tasks");
+check("the line stands above the frontmatter", (() => {
+  const p = SD.render("---\ntitle: x\n---\n" + text(300), {}, { now: NOW });
+  return p.top.includes("sd-line") && !p.top.includes("sd-frontmatter") && p.body.includes("sd-frontmatter");
+})());
+check("reading time: under 30 seconds", /^Under a minute/.test(line(text(100))));
+check("reading time: 30 seconds and more is a minute", /^1 min read/.test(line(text(116))));
+check("reading time: 60 minutes stay minutes, more are hours",
+  /^60 min read/.test(line(text(230 * 60))) && /^1 h 20 min read/.test(line(text(230 * 80))) && /^2 h read/.test(line(text(230 * 120))));
+check("reading time does not count code, math and frontmatter", /^Under a minute/.test(
+  line("---\nabout: " + "x ".repeat(900) + "\n---\n" + text(100) + "\n```\n" + "code ".repeat(900) + "\n```\n\n`" + "a ".repeat(900) + "`\n")));
+[[0, "just now"], [59 * MIN, "59 min ago"], [60 * MIN, "1 hour ago"], [5 * 60 * MIN, "5 hours ago"], [DAY, "1 day ago"],
+  [2 * DAY + MIN, "2 days ago"], [-DAY, "just now"]].forEach(([ago, says]) => {
+  check("last change: " + says + " (" + ago / MIN + ")", line(text(60), { modified: NOW - ago }).endsWith("changed " + says));
+});
+check("last change: after 30 days a date", /changed \d{1,2} (Oct|Nov) 2026$/.test(line(text(60), { modified: NOW - 40 * DAY })));
+check("last change not known: left out", line(text(60), { modified: null }) === "Under a minute");
+check("no tasks: no task part", !/task/.test(line(text(60))));
+check("one open task", line(text(60) + "\n- [ ] a\n").endsWith("1 open task"));
+check("all tasks done", line(text(60) + "\n- [x] a\n- [x] b\n").endsWith("all tasks done"));
+check("a picture is no task", !/task/.test(words(show(text(60) + "\n![a](a.png)\n", { state: "ok" }, {}, { now: NOW }).top)));
+check("a task marked as new still counts", (() => {
+  const two = loadCore().SD;
+  two.register({ id: "changes", order: 20, transform: (h) => h.replace(/(<li class="task-list-item">)(.*)/g, '$1<div data-sd-new="1">$2</div>') });
+  return two.render(text(60) + "\n- [ ] a\n", {}, { now: NOW }).top.includes("1 open task");
+})());
+check("under 50 words: no line", line(text(30)) === "" && line(text(49)) === "" && line(text(50)) !== "");
+const changed = (md, changes, settings) => {
+  const two = loadCore().SD;
+  two.register({ id: "changes", order: 20, transform: (h, cfg, page) => { page.changes = changes; return h; } });
+  return two.render(md, settings, { now: NOW }).top;
+};
+check("new passages: the number goes to the first one",
+  changed(text(60), { count: 4, mostly: false, firstId: "sd-n-1" }).includes('<a href="#sd-n-1">4 new passages</a>'));
+check("one new passage, also in a short document", /1 new passage</.test(changed(text(9), { count: 1, mostly: false, firstId: "a" })));
+check("mostly new text", /mostly new text/.test(changed(text(60), { count: 90, mostly: true, firstId: "a" })));
+check("no new passages: no part", !/new/.test(changed(text(60), { count: 0, mostly: false, firstId: null })));
+check("the id in the link is escaped", !changed(text(60), { count: 2, mostly: false, firstId: '"><b>' }).includes("<b>"));
+check("line off: nothing on top", changed(text(60), { count: 4, mostly: false, firstId: "a" }, { topLine: false }) === "");
+check("the same text on both surfaces", line(text(300)) === line(text(300), {}, { surface: "cli" }));
+check("page: a short document keeps a hidden line for new passages",
+  /<p class="sd-line" hidden>/.test(SD.render(text(9), { surface: "cli" }, { now: NOW }).top));
+
+// ---- Long lines of code ----
+const codeOf = (html) => /<code[^>]*>([\s\S]*?)<\/code>/.exec(html)[1];
+const plain = (html) => html.replace(/<[^>]*>/g, "");
+const src = "```js\n/* a comment that is long enough to go on below\n   over three\n   lines */\nfunction f() {\n\n    return `x\n  y`;\n}\n```";
+const wrapped = SD.render(src).body, flat = SD.render(src, { wrapCode: false }).body;
+check("one span for each line of code", count(codeOf(wrapped), /<span class="sd-cl/g) === 8);
+check("the text of the code stays the same, no arrow, no extra break", plain(codeOf(wrapped)) === plain(codeOf(flat)) && !wrapped.includes("\u21B3"));
+check("colours that run over a line end are closed and opened again", codeOf(wrapped).split("\n").every((l) => {
+  let depth = 0;
+  (l.match(/<\/?span/g) || []).forEach((t) => { depth += t === "<span" ? 1 : -1; if (depth < -1) depth = NaN; });
+  return !Number.isNaN(depth);
+}) && count(wrapped, /hljs-comment/g) === 3);
+check("a long line goes on three characters in, from where it starts",
+  codeOf(wrapped).includes('style="--sd-in:4">') && /--sd-by:3;[^}]*padding-left:calc\(\(var\(--sd-in,0\) \+ var\(--sd-by\)\)\*1ch\)/.test(SD.render(src).css));
+check("a drawing never wraps", ["```\n\u250C\u2500\u2510\n\u2514\u2500\u2518\n```", "```\n+---+\n| a |\n+---+\n```", "```\n| a | b |\n|---|---|\n```"]
+  .every((d) => !SD.render(d).body.includes("sd-cl")));
+check("a pipe in a command is no drawing", SD.render("```sh\ncat a | sort | uniq -c | sort -rn | head -20 | tee out.txt\nls | wc\n```").body.includes("sd-cl"));
+check("the arrow stands only on lines that can go on below", (() => {
+  const c = codeOf(SD.render("```\n" + "short\n" + "word ".repeat(12) + "\n" + "word ".repeat(100) + "\n```").body);
+  return count(c, /"sd-cl"/g) === 1 && count(c, /sd-cl sd-long/g) === 1 && count(c, /sd-cl sd-far/g) === 1;
+})());
+check("short lines only: nothing to wrap", !SD.render("```js\nvar a = 1;\n```").body.includes("sd-cl"));
+check("wrap off: the code is the one of 1.2", !flat.includes("sd-cl") && !SD.render(src, { wrapCode: false }).css.includes(".sd-cl"));
+
+// ---- Copy ----
+check("no copy button in the preview", !/sd-copy-code|Copy/.test(SD.render(src).body + SD.render(src).css + SD.render(src).chrome));
 
 check("no hook errors", SD.errors.length === 0);
 if (fail) { console.error("\nreading: " + fail + " FAILED"); process.exit(1); }
