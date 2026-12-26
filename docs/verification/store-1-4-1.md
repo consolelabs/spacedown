@@ -28,6 +28,8 @@ Machine: a clone of the check machine, macOS 27.2.1, screen 2880 x 1800. The bui
 | Direct build | pictures show, the words for another disk are as before, and so are the three steps and the two settings |
 | Store build without `network.client` | the window stays blank ([picture](store-1-4-1/no-network-client.jpg)), so the entitlement stays |
 
+The first package of this version held the command line tool although `release.sh --mas` builds with `BUNDLE_CLI=0`: a direct build before it, in the same checkout, had left the tool in the build folder. `build-safari.sh` now takes it out, and `tests/safari-agent-test.sh` plants such a leftover.
+
 ## Green run
 
 ```
@@ -47,9 +49,9 @@ Verdict: PASS
 ```
 
 ```
-Command: bash tests/space-bar-test.sh; bash tests/reading-tab-test.sh; bash tests/release-notes-test.sh
+Command: bash tests/space-bar-test.sh; bash tests/reading-tab-test.sh; bash tests/release-notes-test.sh; bash tests/safari-agent-test.sh
 Exit: 0
-Output: space-bar-test: all 62 passed / reading-tab-test: all 57 passed / release-notes-test: 7 passed, 0 failed
+Output: space-bar-test: all 62 passed / reading-tab-test: all 57 passed / release-notes-test: 7 passed, 0 failed / safari-agent-test: 48 passed, 0 failed
 Verdict: PASS
 ```
 
@@ -63,6 +65,7 @@ Each edit was made on the committed work and taken back with `git checkout HEAD 
 | the File menu taken out | FAIL: the menus and their order ["Spacedown", "Edit", "Window", "Help"] |
 | `setActivationPolicy(.regular)` taken out of `PlaceService.swift` | FAIL: a person opens it during the Service: Dock icon and menu bar first, then the window |
 | the branch for `documentOnly` taken out of `reading.js` | reading: 3 FAILED |
+| the `build-safari.sh` from before the fix | FAIL: leftover: BUNDLE_CLI=0 leaves no CLI of an earlier build in the app |
 | the question for the right turned round in `MarkdownPreviewProvider.swift` | host: 2 FAILED |
 
 ```

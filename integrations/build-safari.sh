@@ -220,6 +220,9 @@ echo "build-safari: packed the engine of the diagrams"
 if [[ "$BUNDLE_CLI" != "0" ]]; then
   "${HERE}/../scripts/bundle-cli" "$APP" >/dev/null || { echo "build-safari: bundle-cli FAILED" >&2; exit 1; }
   echo "build-safari: bundled the spacedown CLI into Contents/Resources/cli"
+else
+  # The build folder is used again, so a build with the CLI before this one left it here.
+  rm -rf "${APP}/Contents/Resources/cli"
 fi
 SAFARI_APPEX="${APP}/Contents/PlugIns/SpacedownDrop Extension.appex"
 if [[ $SAFARI -eq 0 && -d "$SAFARI_APPEX" ]]; then
