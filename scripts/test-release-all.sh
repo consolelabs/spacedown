@@ -95,7 +95,7 @@ gate() { # gate <label> <go|stop> <check runs>
 gate "red summary" stop "$(checks success success failure)"
 gate "red tests" stop "$(checks failure success failure)"
 gate "red build under a green summary" stop "$(checks success failure success)"
-gate "a documentation commit, tests and build skipped" stop "$DOCS"
+gate "a documentation commit whose tests and build did not run" stop "$DOCS"
 if [[ "$out" == *"gh workflow run ci.yml"* ]]; then ok "a documentation commit: says how to run everything"; else bad "a documentation commit: no way out named: $out"; fi
 gate "a documentation commit, then a full run by hand" go "$(both "$DOCS" "$GREEN")"
 gate "a documentation commit, the run by hand still going" stop "$(both "$DOCS" "$(checks running success running)")"

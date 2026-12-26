@@ -89,6 +89,10 @@ Verdict: PASS
 
 Found on the way: `test-changes.js`, `test-opening.js`, `test-outline.js` and `test-reading.js` ran only with `check.sh --quick`, so never in CI. They are in the full run now, and `scripts/test-check.sh` fails for a test file that no list names.
 
+## Hosted Mac jobs, started by hand on this branch
+
+The first run (51909534788) found a fault that would have made `main` red: the size budget went red on the hosted Mac, because its Xcode makes the same app 3,219,475 bytes, where the Xcode of the release makes 3,117,568. The hosted job builds only now. The Intel job was green.
+
 ## Negative control
 
 The guard, with the old slice back, under bash 3.2:
@@ -129,6 +133,17 @@ FAIL  CI summary ran again after red
 FAIL  a guest that stops without its last line is red: exit 0 (want 1), posted success (want failure) 
 FAIL  a guest that names another commit is red: exit 0 (want 1), posted success (want failure) 
 failures: 4
+Verdict: RED, as expected
+```
+
+After the review, four more breaks, each red: the guest ignores a red app build; the release command does not compare with `origin/main`; it asks for `CI summary` alone, so a documentation commit whose tests never ran would do; the docs filter without `--no-renames`, so code moved into `docs/` counts as documentation.
+
+```
+Command: bash scripts/test-ci-summary.sh      (without --no-renames)
+Exit: 1
+Output:
+FAIL  filter, code moved into docs/: want code=true hosted_mac=true, got code=false hosted_mac=false
+failures: 1
 Verdict: RED, as expected
 ```
 

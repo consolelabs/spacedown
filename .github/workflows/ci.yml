@@ -104,9 +104,13 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install xcodegen
 
-      # Ad hoc signature; nothing is installed, registered or launched.
-      - name: Build, then check the size budget
-        run: /bin/bash scripts/tests.sh --app
+      # NO_INSTALL=1 stops after the ad hoc signature: nothing is installed, registered or
+      # launched. No size budget here: it is measured with the Xcode of the release, and the one
+      # of this image makes the same app 100 KB larger. scripts/mac-check.sh has the budget.
+      - name: Build
+        env:
+          NO_INSTALL: "1"
+        run: integrations/build-safari.sh --with-safari
 
   # The release build is universal, but every other job runs on Apple silicon. This one
   # builds on a GitHub-hosted Intel runner (free on a public repo), checks every Mach-O
