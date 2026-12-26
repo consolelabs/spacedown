@@ -44,7 +44,8 @@ ok("a bare body has no marks", !/data-l="/.test(await render(ROOT, src, "0")));
 
 const before = process.argv[2] && path.resolve(process.argv[2]);
 if (before) {
-  const docs = cp.execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").map((f) => path.join(ROOT, f));
+  const docs = cp.execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").map((f) => path.join(ROOT, f))
+    .filter((f) => !/^```mermaid/m.test(fs.readFileSync(f, "utf8"))); // a diagram was code before 1.4
   const bare = (html) => {
     const open = [];
     return html.replace(/<a data-l="[^"]*"([^>]*)>|<a\b[^>]*>|<\/a>/g, (all, rest) => {

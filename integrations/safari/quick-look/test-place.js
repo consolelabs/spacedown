@@ -38,6 +38,11 @@ ok("code with spaces in front, alone", SD.placeText(`<pre><code>${mark(2, "  a  
 ok("text of a web archive that keeps its spaces by style", SD.placeText(`<span style="font: 12px &quot;SF Mono&quot;; white-space: pre-wrap;">${mark(2, "a  b")}\n${mark(3, "  c")}</span>`, ""),
   "Arrel coast.md, lines 2 to 3\n> a  b\n>   c\n\n");
 ok("a formula: its source, once", all("so $x^2$ is\n\n$$\n\\frac{a}{b}\n$$"), "Arrel coast.md, lines 1 to 5\n> so x^2 is\n>\n> \\frac{a}{b}\n\n");
+const DIAGRAM = "```mermaid\nflowchart TD\n  A[Pick a day] --> B{Dry?}\n```";
+ok("a diagram: its kind and its words", all("one\n\n" + DIAGRAM + "\n\ntwo"), "Arrel coast.md, lines 1 to 8\n> one\n>\n> Flow chart: Pick a day, Dry?\n>\n> two\n\n");
+ok("a diagram at the end has no line: the name alone", all("one\n\n" + DIAGRAM), "Arrel coast.md\n> one\n>\n> Flow chart: Pick a day, Dry?\n\n");
+ok("a component of an .mdx file: its name and the words in it", all("import A from 'a'\n\n<Note>\n\nWe **swim**.\n\n</Note>\n\n<Chart data={x} />\n\nend", {}, "a.mdx"),
+  "a.mdx, lines 3 to 11\n> Note\n>\n> We swim.\n>\n> Chart\n>\n> end\n\n");
 ok("X-ray changes no word", all("We should basically do this \u2014 now.", { xrayEnabled: true }), "Arrel coast.md, line 1\n> We should basically do this \u2014 now.\n\n");
 ok("words of ours are not in it", SD.placeText(`<p class="sd-aside">Changed today</p><pre>${mark(3, "x")}<button class="sd-copy-code sd-aside">Copy</button></pre>`, ""),
   "Arrel coast.md, line 3\n> x\n\n");

@@ -114,6 +114,8 @@
         if (!row) row = [""]; else if (!row.fresh) row.push("");
         row.fresh = false;
       }
+      // A diagram: its kind and its words.
+      if (tag === "img" && /\sdata-sd-code=/.test(attrs)) words(decode((/\salt="([^"]*)"/.exec(attrs) || [])[1] || ""));
       if (EMPTY.test(tag)) continue;
       var place = tag === "a" && /\sdata-l="([^"]*)"/.exec(attrs), space = /white-space(?:-collapse)?:\s*([a-z-]+)/.exec(attrs);
       var next = { pre: here.pre, mark: here.mark, list: here.list || tag === "li" };

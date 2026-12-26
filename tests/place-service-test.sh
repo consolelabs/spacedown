@@ -26,6 +26,13 @@ one   two
 | Thursday | Port Arrel | Olmeda |
 
 The way is $a^2+b$ long.
+
+```mermaid
+flowchart TD
+  A[Pick a day] --> B{Dry?}
+```
+
+The end.
 MD
 cat > "${WORK}/page.js" <<'JS'
 const fs = require("fs"), [, , ql, src] = process.argv;
@@ -57,9 +64,10 @@ final class Runner: NSObject, WKNavigationDelegate {
     let cases = [
         ("a part of a line", "sleep", "three", "coast.md, line 3\n> sleep in three\n\n"),
         ("two lines", "sleep", "swim", "coast.md, lines 3 to 4\n> sleep in three places\n> and swim\n\n"),
-        ("code keeps its spaces and line breaks", "one   two", "three","coast.md, lines 7 to 8\n> one   two\n>   three\n\n"),
+        ("code keeps its spaces and line breaks", "one   two", "three", "coast.md, lines 7 to 8\n> one   two\n>   three\n\n"),
         ("cells of a table", "Port", "Olmeda", "coast.md, line 13\n> Port Arrel | Olmeda\n\n"),
-        ("several passages", "Arrel coast", "We sleep", "coast.md, lines 1 to 3\n> Arrel coast\n>\n> We sleep\n\n"),
+        ("a diagram between words", "long.", "The end", "coast.md, lines 15 to 22\n> long.\n>\n> Flow chart: Pick a day, Dry?\n>\n> The end\n\n"),
+        ("several passages","Arrel coast", "We sleep", "coast.md, lines 1 to 3\n> Arrel coast\n>\n> We sleep\n\n"),
     ]
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { next(0) }
     func next(_ i: Int) {

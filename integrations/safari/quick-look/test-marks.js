@@ -131,6 +131,13 @@ function told(src, list) { return split(core.SD.render(src, {}, { now: NOW, name
   ["a list with other things in it", "one\n\ntwo", [1, "2", 3], "1 one / 3 two"]
 ].forEach(([label, src, list, want]) => { const got = told(src, list); ok(label, got === want, `${JSON.stringify(got)}\n       ${JSON.stringify(want)}`); });
 
+{
+  // Both at once: the page changed the lines, and the .mdx rewrite takes some out.
+  const body = core.SD.render("import A from 'a'\n\n<Note>\nwords\n</Note>\n\nend", {}, { now: NOW, name: "n.mdx", lines: [4, 5, 6, 17, 18, 19, 20] }).body;
+  const got = [...body.matchAll(/data-l="n\.mdx:(\d+)">([^<]*)/g)].map((m) => m[1] + " " + m[2]).join(" / ");
+  ok("told lines in an .mdx file", got === "6 Note / 17 words / 20 end", got);
+}
+
 ok("a bare body has none", !/data-l/.test(core.SD.render("words", {}, { name: NAME, bodyOnly: true }).body));
 ok("only the last part of a path", /data-l="n\.md:1"/.test(page("words", {}, "/Volumes/Disk/Secret folder/n.md").body) && !/Secret/.test(JSON.stringify(page("words", {}, "/Volumes/Disk/Secret folder/n.md"))));
 ok("a name with signs of HTML stays a name", page("words", {}, 'a" onclick="x<b>&.md').body.includes('<a data-l="a&quot; onclick=&quot;x&lt;b&gt;&amp;.md:1">words</a>'));
