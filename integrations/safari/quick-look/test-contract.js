@@ -139,6 +139,11 @@ R.render('<img src="a&amp;b.png"> <img src="&quot;q&#39;.png"> ![](c&d.png)', {}
 check("the host gets the decoded address of a picture, the key stays as written",
   askedFor[0] === "a&b.png" && askedFor[1] === "\"q'.png" && got.pictures["a&amp;b.png"].state === "ok" &&
   Object.values(got.pictures).filter((p) => p.state === "missing").length === 1);
+// Behind the cleaner an address is escaped in one way, whatever the document wrote.
+R.render('<img src="a&#38;b.png"> <img src="a&#x26;b.png"> <img src="&#233;.png">\n', {}, { pictures: (srcs) => { askedFor = srcs; return {}; } });
+check("number entities in the address of a picture are decoded", same(askedFor, ["a&b.png", "a&b.png", "\u00e9.png"]), askedFor);
+R.render('<img alt="src=" title="b" src="http://h.example/a.png"> <img title=" src=" src="a.png">\n', {}, { pictures: (srcs) => { askedFor = srcs; return {}; } });
+check("text that looks like an address does not hide the real one", same(askedFor, ["http://h.example/a.png", "a.png"]), askedFor);
 const none = R.render("x", {}, { memory: "{broken", modified: "yesterday", pictures: 5 });
 check("wrong or broken facts read as not known", got.facts.memory === null && got.facts.modified === null &&
   got.facts.documentId === "" && typeof got.facts.now === "number" && none.height === 0 && none.memory === "" && same(got.pictures, {}));
@@ -167,6 +172,12 @@ check("the same document gives the same ids", same(hs(plainBody), hs(plainBody))
 check("a heading cannot take the id of a control", hs("<h1>sd-xray</h1>").headings[0].id === "sd-h-sd-xray");
 check("other scripts keep their letters", hs("<h1>Đọc tiếp</h1>").headings[0].id === "sd-h-đọc-tiếp");
 check("a comment holds no heading, an unclosed heading is skipped", hs("<!-- <h1>a</h1> --><h2>b<h3>c</h3>").headings.length === 1);
+const stray = ["<h2 title=it's>Two</h2>", '<h2 a"b>Two</h2>', "<h2 title= \"a>b\" '>Two</h2>"];
+check("a stray quote in the tag of a heading hides no heading after it", stray.every((two) => {
+  const words = ["One", "Two", "Three"], md = "# One\n\n" + two + "\n\n## Three\n";
+  return same(hs("<h1>One</h1>" + two + "<h2>Three</h2>").headings.map((x) => x.text), words) &&
+    same(hs(R.render(md, {}).body).headings.map((x) => x.text), words);
+}));
 check("a formula in a heading is read once", hs(R.render("# Mass $m$", {}).body).headings[0].text === "Mass m");
 check("a tag in a quoted value, an open formula and a stray < do not hide the words",
   hs('<h1 title="a>b">x <math y</h1>').headings[0].text === "x <math y" &&
@@ -225,6 +236,12 @@ const groupFiles = [
   path.join(__dirname, "SpacedownQL.entitlements"),
   path.join(root, "scripts", "sd-settings")
 ];
+// In the browser page an element with the id "marked" (a heading "Marked") is a global too.
+check("a heading named after a library does not stop the scripts of the page", (() => {
+  const page = { marked: {}, katex: {}, hljs: {} };
+  try { new Function("globalThis", fs.readFileSync(path.join(__dirname, "Resources", "ql-render.js"), "utf8"))(page); } catch (e) { return false; }
+  return typeof page.SD.boot === "function";
+})());
 check("one App Group id in app, extension and sd-settings", !!group && groupFiles.every((f) => {
   const t = fs.readFileSync(f, "utf8");
   return t.includes(group) && (!f.endsWith(".entitlements") || t.includes("com.apple.security.application-groups"));

@@ -56,8 +56,8 @@ check("an id of the document cannot leave the link", links(own).length === 3 &&
   links(own)[0].href === "50%2525 &quot;x");
 
 const taken = SD.render('<h1 id="sd-outline">One</h1>\n\n<h2 class="a" id=sd-xray>Two</h2>\n\n<h2 id=\'sd-present\'>Three</h2>\n\n<h2 id="sd-present-2">Four</h2>', {});
-check("a heading with the id of one of our controls gets another, and its link", links(taken).map((i) => i.href).join() === "sd-h-one,sd-h-two,sd-h-three,sd-present-2" &&
-  links(taken).every((i) => taken.body.split(' id="' + i.href + '"').length === 2) && !/id=.?sd-(outline|xray|present)\b(?!-)/.test(taken.body));
+check("a heading with the id of one of our controls gets another, and its link", links(taken).map((i) => i.href).join() === "sd-h-one,sd-h-two,sd-h-three,sd-h-four" &&
+  links(taken).every((i) => taken.body.split(' id="' + i.href + '"').length === 2) && !/id=.?sd-(outline|xray|present)/.test(taken.body));
 check("a list a document writes does not open as ours", page.css.split("\n").filter((rule) => /\.sd-ol(-away)?[ {]/.test(rule))
   .every((rule) => /^(@media print\{)?body>/.test(rule)));
 

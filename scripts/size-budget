@@ -2,18 +2,18 @@
 # size-budget: fail when a Spacedown build is over its size budget.
 #
 # Usage: scripts/size-budget <Spacedown.app> [<Spacedown.dmg>]
-#   App budget  2.8 MB: the sum of the byte sizes of every file inside the .app.
-#   DMG budget  1.5 MB: the byte size of the .dmg file (it compresses, so it is the smaller number).
+#   App budget  3.2 MB: the sum of the byte sizes of every file inside the .app.
+#   DMG budget  1.7 MB: the byte size of the .dmg file (it compresses, so it is the smaller number).
 # MB means 1,000,000 bytes (what Finder shows). Override with APP_BUDGET_BYTES / DMG_BUDGET_BYTES.
 # Set from the release build as scripts/release.sh ships it (universal arm64 + x86_64, Developer
 # ID signed, CLI bundled, stripped, DMG as release.sh makes it), rounded up to the next 0.1 MB:
-#   app 2,732,097 bytes, dmg 1,428,054 bytes (docs/verification/r2-platform.md). The rounding is
+#   app 3,187,797 bytes, dmg 1,623,367 bytes (docs/verification/release-join.md). The rounding is
 #   the room for the notarization ticket. scripts/release.sh runs this check.
 # Prints both sizes and the biggest files in the app, and exits 1 when a budget is blown.
 set -euo pipefail
 
-APP_BUDGET="${APP_BUDGET_BYTES:-2800000}"
-DMG_BUDGET="${DMG_BUDGET_BYTES:-1500000}"
+APP_BUDGET="${APP_BUDGET_BYTES:-3200000}"
+DMG_BUDGET="${DMG_BUDGET_BYTES:-1700000}"
 APP="${1:-}"
 DMG="${2:-}"
 [[ -d "$APP" ]] || { echo "usage: size-budget <Spacedown.app> [<Spacedown.dmg>]" >&2; exit 64; }

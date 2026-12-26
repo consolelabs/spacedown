@@ -100,6 +100,7 @@ console.log("passages (G1, G2, G8)");
   check("a paragraph and code further down in an item stand alone", same(after("- a\n\n  b\n\n      code\n- d\n\nx", "- a\n\n  bb\n\n      code\n- d\n\nx"), ["bb"]) &&
     same(after("- a\n\n  b\n\n  ```\n  code\n  ```\n- d\n\nx", "- a\n\n  b\n\n  ```\n  code2\n  ```\n- d\n\nx"), ["code2"]));
   check("a frontmatter row", same(after("---\na: 1\nb: 2\n---\n\nx\n\ny", "---\na: 1\nb: 3\n---\n\nx\n\ny"), ["b 3"]));
+  check("other words in a link that looks like a footnote are text", after('a <a href="#fn1" class="footnote-ref">old</a>\n\nb', 'a <a href="#fn1" class="footnote-ref">new</a>\n\nb').length === 1);
   check("the number of a footnote is not text", same(after(
     'a <a href="#fn1" class="footnote-ref"><sup>1</sup></a>\n\nb', 'a <a href="#fn2" class="footnote-ref"><sup>2</sup></a>\n\nb'), []));
   check("tags left open, a comment, a script: no error, nothing lost", same(after(
@@ -130,7 +131,8 @@ console.log("marks (G3, G4, G6, G12)");
   check("a heading keeps the id the outline gave it", (own.match(/ id=/g) || []).length === 1);
   const taken = reader(); taken.open('a\n\nb\n\n<p id="sd-new">c</p>', 0);
   const free = taken.open('aa\n\nb\n\n<p id="sd-new">c</p>', 1);
-  check("an id the document has is not taken", free.changes.firstId !== "sd-new" && free.body.includes('id="' + free.changes.firstId + '"'));
+  check("an id the document writes is not the place of the jump", free.body.split(' id="' + free.changes.firstId + '"').length === 2 &&
+    free.body.indexOf(' id="' + free.changes.firstId + '"') < free.body.indexOf(">b<"));
   const five = "a\n\nb\n\nc\n\nd\n\ne", share = (n) => { const x = reader(); x.open(five, 0); return x.open(five.replace(/[a-e]/g, (l) => (l.charCodeAt(0) - 97 < n ? l + l : l)), 1); };
   check("60 percent new: bars. More: no bar, mostly new, still a place to go to", share(3).marks.length === 3 && !share(3).changes.mostly &&
     share(4).marks.length === 0 && share(4).changes.mostly && share(4).changes.count === 4 && share(4).body.includes('id="' + share(4).changes.firstId + '"'));
@@ -217,7 +219,7 @@ console.log("memory (G10)");
   const text = (last) => "# T\n\n<xmp><p>a</p></xmp>\n\n<p class=it's>One</p>\n\n<p title='x'>Two</p>\n\n" + last + "\n", r = reader();
   r.open(text("Three"), 0);
   const now = r.open(text("Four"), 1);
-  check("a quote without an end hides no passage after it, and an xmp has none", same(now.marks, ["Four"]) && now.body.includes("<xmp><p>a</p></xmp>"), JSON.stringify(now.marks));
+  check("a quote without an end hides no passage after it, and an xmp is not in the page", same(now.marks, ["Four"]) && !/<xmp|<p>a<\/p>/.test(now.body), JSON.stringify(now.marks));
   // Before, the first took over 20 times as long.
   [["quotes", '<p a="'], ["end tags", "<blockquote>", "</p>"], ["tables", "<table>"]].forEach(([name, tag, end = ""]) => {
     const n = Math.ceil(1e5 / (tag + end).length), src = tag.repeat(n) + end.repeat(n), from = Date.now();

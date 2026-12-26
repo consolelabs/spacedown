@@ -171,7 +171,8 @@ function run(argv) {
       html = '<section id="footnotes" class="footnotes footnote-section" role="doc-endnotes">\n<hr>\n<ol>\n';
       order.forEach(function (id, k) {
         var n = k + 1;
-        html += '<li id="fn' + n + '"><p>' + marked.parseInline(defs[id]) + ' <a href="#fnref' + n +
+        // A note's text is document HTML that skips SD.render, so it gets the same sanitizer.
+        html += '<li id="fn' + n + '"><p>' + SD.sanitize(marked.parseInline(defs[id])) + ' <a href="#fnref' + n +
           '" class="footnote-back" role="doc-backlink">\u21a9\uFE0E</a></p></li>\n';
       });
       html += "</ol>\n</section>";
@@ -230,7 +231,13 @@ function run(argv) {
       var id = base, n = 0;
       while (seen[id]) { n++; id = base + "-" + n; }
       seen[id] = 1;
-      toc.push({ level: +level, id: id, html: inner.replace(/<\/?a\b[^>]*>/g, "") });
+      // A tag the heading opens and does not close would take in the page behind the outline.
+      var words = inner.replace(/<\/?a\b[^>]*>/g, ""), open = [], whole = true;
+      words.replace(/<(\/?)(?!br\b|img\b|wbr\b|input\b|hr\b|col\b)([a-z][a-z0-9]*)[^>]*>/g, function (tag, end, name) {
+        if (end) whole = open.pop() === name && whole;
+        else if (tag.slice(-2) !== "/>") open.push(name);
+      });
+      toc.push({ level: +level, id: id, html: whole && !open.length ? words : esc(plain(inner)) });
       return "<h" + level + ' id="' + id + '">' + inner + "</h" + level + ">";
     });
     return { html: html, toc: toc };
@@ -278,7 +285,11 @@ function run(argv) {
         function (row, key, val) {
           if ((val.match(ENUM_RE) || []).length >= 2) {
             var k = 0;
-            val = val.replace(ENUM_RE, function (w, marker) { k++; return k === 1 ? w : "<br>" + marker + " "; });
+            // Text only: a <br> inside a tag would land in an attribute value.
+            val = val.replace(/<[^>]*>|[^<]+/g, function (part) {
+              return part.charAt(0) === "<" ? part
+                : part.replace(ENUM_RE, function (w, marker) { k++; return k === 1 ? w : "<br>" + marker + " "; });
+            });
           }
           if (plain(val).trim().length >= 160) {
             long = true;
@@ -385,14 +396,24 @@ function run(argv) {
     return isFile(path) ? path : null;
   }
 
+  // This runs after SD.sanitize, so it reads a tag only in the one shape the sanitizer writes
+  // (a space, the name, a double-quoted value, repeated) and walks it attribute by attribute.
+  // A looser pattern also matches src= written inside another attribute's text, and a quote
+  // added there ends that attribute.
+  var ATTR_RE = / ([a-z-]+)="([^"]*)"/g;
   function embedImages(html) {
-    return html.replace(/<img\b[^>]*?>/gi, function (tag) {
-      var m = /\bsrc\s*=\s*(["'])(.*?)\1/i.exec(tag);
-      if (!m) return tag;
-      var uri = opt.absImages ? absTarget(m[2]) : embedTarget(m[2]);
+    return html.replace(/<img((?: [a-z-]+="[^"]*")*)>/g, function (tag, attrs) {
+      var target = null, hasWidth = false;
+      attrs.replace(ATTR_RE, function (whole, name, value) {
+        if (name === "src") target = plain(value);
+        if (name === "width") hasWidth = true;
+      });
+      var uri = opt.absImages ? absTarget(target) : embedTarget(target);
       if (!uri) return tag;
-      var width = imgWidth[m[2]] && !/\swidth\s*=/i.test(tag) ? ' width="' + imgWidth[m[2]] + '"' : "";
-      return tag.replace(m[0], function () { return "src=" + m[1] + uri + m[1] + width; });
+      var width = imgWidth[target] && !hasWidth ? ' width="' + imgWidth[target] + '"' : "";
+      return "<img" + attrs.replace(ATTR_RE, function (whole, name) {
+        return name === "src" ? ' src="' + escAttr(uri) + '"' + width : whole;
+      }) + ">";
     });
   }
 

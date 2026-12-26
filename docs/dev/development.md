@@ -24,7 +24,7 @@ How the parts fit, how to build each one, and where the code lives. Setup from a
               a self-contained page with the reading chrome in a browser
 ```
 
-- One render core serves both surfaces. The Quick Look panel runs no scripts (it is a data-based preview with a strict CSP), so everything the panel shows is in the HTML the core returns. `docs/contract-r1.md` states the contract and which files it freezes.
+- One render core serves both surfaces. The Quick Look panel is a data-based preview: everything it shows is in the HTML the core returns. The panel does run inline scripts and ignores the page CSP (checked live on macOS 27.2), so the core sanitizes document HTML at render time (`SD.sanitize`) and no feature may rely on page scripts there. `docs/contract-r1.md` states the contract and which files it freezes.
 - The CLI is a bash script. It renders with the same core under `osascript`, so it needs macOS but no Node, pandoc or Python for HTML. `spacedown docx` uses pandoc with `assets/docx/ia-reference.docx`, or `textutil` without pandoc.
 - `spacedown mcp` is a stdio MCP server (`render`, `shot`, `lint`) that calls the CLI.
 - The Safari drop extension is opt-in. It is sandboxed, so it hands each dropped file over XPC to an unsandboxed helper (`integrations/safari/helper/`) that runs the CLI.
