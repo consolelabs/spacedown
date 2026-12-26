@@ -1,0 +1,66 @@
+// test-outline.js: the outline of the preview (Resources/outline.js), rule by rule, without a
+// DOM. What a click does is checked in a browser: docs/verification/outline-panel/browser-check.js.
+// Run: node test-outline.js  ->  exit 0 + "outline: PASS".
+const { loadCore } = require("./load-core");
+
+let fail = 0;
+function check(name, cond) {
+  if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name); fail++; }
+}
+
+const SD = loadCore().SD;
+const DOC = "# Trip\n\nText.\n\n## Before we go\n\n### Bags\n\n#### Straps\n\n## The route\n";
+const list = (page) => (/<nav class="sd-ol"[^>]*>([\s\S]*?)<\/nav>/.exec(page.chrome) || ["", ""])[1];
+const links = (page) => [...list(page).matchAll(/<a class="([^"]*)" href="#([^"]*)">([\s\S]*?)<\/a>/g)]
+  .map((m) => ({ cls: m[1], href: m[2], text: m[3] }));
+const hasNone = (page) => !/sd-ol|sd-outline/.test(page.chrome + page.css + page.body) && !/id="sd-h-/.test(page.body);
+
+const page = SD.render(DOC, {});
+const items = links(page);
+
+check("the Outline button stands left of X-ray",
+  page.chrome.indexOf('for="sd-outline" title') > page.chrome.indexOf('class="sd-ql-toolbar"') &&
+  page.chrome.indexOf(">Outline</label>") < page.chrome.indexOf('class="sd-xr-toggle"'));
+check("the switch, the list and the cover are at body level, before the toolbar",
+  /^<input type="checkbox" id="sd-outline" hidden><label class="sd-ol-away" for="sd-outline"[^>]*><\/label><nav /.test(page.chrome));
+check("the list starts closed", !/id="sd-outline"[^>]*checked/.test(page.chrome) && /\.sd-ol-away,\.sd-ol\{display:none\}/.test(page.css));
+check("the list holds headings of level 1 to 3 in order",
+  JSON.stringify(items.map((i) => i.text)) === '["Trip","Before we go","Bags","The route"]');
+check("deeper headings step in, only the title is bold",
+  JSON.stringify(items.map((i) => i.cls)) === '["sd-ol-1 sd-ol-title","sd-ol-2","sd-ol-3","sd-ol-2"]');
+check("every link has its heading in the body",
+  items.every((i) => page.body.includes(' id="' + i.href + '"')));
+check("a document that starts at level 2 has no empty step",
+  links(SD.render("## A\n\n### B\n\n## C", {})).map((i) => i.cls).join() === "sd-ol-1,sd-ol-2,sd-ol-1");
+
+check("two headings: no button, no list, no ids", hasNone(SD.render("# A\n\n## B\n\n#### C\n\n#### D", {})));
+check("a heading with no words does not count", hasNone(SD.render("# A\n\n## B\n\n## ![](x.png)", {})));
+check("three headings are enough", links(SD.render("# A\n\n## B\n\n## C", {})).length === 3);
+check("headings inside code are not headings", hasNone(SD.render("```\n# A\n## B\n## C\n```", {})));
+
+check("turned off: the page is the page without the plug-in", (() => {
+  const bare = loadCore();
+  bare.SD.register({ id: "outline" });
+  const off = SD.render(DOC, { outlineInPreview: false }), none = bare.SD.render(DOC, { outlineInPreview: false });
+  return hasNone(off) && ["body", "css", "chrome", "top", "attrs"].every((k) => off[k] === none[k]);
+})());
+check("the browser page keeps its own outline only", hasNone(SD.render(DOC, { surface: "cli" })));
+check("a bare body gets nothing added", hasNone(SD.render(DOC, {}, { bodyOnly: true })));
+check("one render leaves nothing for the next", (() => { SD.render(DOC, {}); return hasNone(SD.render("Text.", {})); })());
+
+const odd = SD.render("# A <b>&amp;</b> `<i>`\n\n## Đi chợ\n\n## 100% \"sure\"\n\n## Same\n\n## Same", {});
+check("a heading is shown as text, never as HTML", links(odd)[0].text === "A &amp; &lt;i&gt;" && !/<(b|i)>/.test(list(odd)));
+check("same words get their own link", new Set(links(odd).map((i) => i.href)).size === 5);
+const own = SD.render('<h2 id="50%25 &quot;x">One</h2>\n\n## Two\n\n## Three', {});
+check("an id of the document cannot leave the link", links(own).length === 3 &&
+  links(own)[0].href === "50%2525 &quot;x");
+
+check("neither button nor list is printed",
+  /@media print\{#sd-outline:checked ~ \.sd-ol-away,#sd-outline:checked ~ \.sd-ol\{display:none\}\}/.test(page.css) &&
+  /@media print\{\.sd-ql-toolbar\{display:none\}\}/.test(page.css));
+check("no script and no address outside the page", !/<script|\son\w+=|https?:|url\(/i.test(page.chrome) &&
+  !/https?:|url\(/i.test(/--sd-ol-btn[\s\S]*?@media print\{#sd-outline[^\n]*/.exec(page.css)[0]));
+check("no hook failed", SD.errors.length === 0);
+
+if (fail) { console.error("\noutline: " + fail + " FAILED"); process.exit(1); }
+console.log("\noutline: PASS");
