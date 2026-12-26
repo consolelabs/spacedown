@@ -16,7 +16,10 @@
 # that changes this file or a check script is checked by the copy on the base
 # branch, and its change runs on the next PR after the merge. Never
 # add a step that runs a file from head/, and never give this workflow a
-# secret or a write scope. Each action is pinned to a commit sha, with its
+# secret or a write scope. There are two exceptions. The job release-receipt may
+# comment on pull requests, and it never checks out the PR. The job pr-checks may
+# write commit statuses, for the older check name pr-shape: only the two steps
+# that write it give the token to a script. Each action is pinned to a commit sha, with its
 # tag in a trailing comment: a moved tag cannot change what runs. Bump the
 # sha and the tag together. If the runner lacks shellcheck, a pinned,
 # sha256-checked release is unpacked into RUNNER_TEMP before pr-checks runs;
@@ -50,7 +53,29 @@ jobs:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # This job writes the older required name, pr-shape, as a commit status, so no
+    # second job waits for a runner. No other script gets the token.
+    permissions:
+      contents: read
+      statuses: write
+    outputs:
+      release_card: ${{ steps.release.outputs.card }}
+      release_version: ${{ steps.release.outputs.version }}
     steps:
+      - name: Set the older name pr-shape to pending
+        # First, so that an older green does not stand while this run looks again.
+        # A lost run leaves pending. Require pr-checks too: it also blocks a rerun
+        # that is cancelled before this step.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: pending
+          STATUS_URL: ${{ github.api_url }}/repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          STATE=pending
+          printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" |
+            curl -fsS --retry 5 --retry-connrefused --max-time 20 -o /dev/null -K - -H "Accept: application/vnd.github+json" \
+              -d "{\"state\":\"$STATE\",\"context\":\"pr-shape\",\"description\":\"pr-checks: $RESULT\",\"target_url\":\"$RUN_URL\"}" "$STATUS_URL"
       - name: Check out scripts at the workflow commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -120,11 +145,11 @@ jobs:
           echo "$RUNNER_TEMP/shellcheck-v${SHELLCHECK_VERSION}" >> "$GITHUB_PATH"
       - name: Install pinned repokit
         env:
-          REPOKIT_VERSION: "0.16.0"
-          REPOKIT_SHA256_LINUX_AMD64: "sha256:865bff040665442abe6c4748f2005d200aba4044a968381d95d07d386f9f7295"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
-          REPOKIT_SHA256_LINUX_ARM64: "sha256:209bd7d07696a4cf25a4114d5575ee35f13a385487b0c8184c0dfa32e2e60e44"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
-          REPOKIT_SHA256_DARWIN_AMD64: "sha256:25d958be3e3eea6603c9df560cad103597649a9384bbdaa4545e05eed7696395"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
-          REPOKIT_SHA256_DARWIN_ARM64: "sha256:d7c1b89d38657a4b5125aca714a3eb2969894701695352aa884afd387b8ad08d"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_VERSION: "0.19.0"
+          REPOKIT_SHA256_LINUX_AMD64: "sha256:e0f53a041b2bdd4609bcdd06fc3a62f6a16d5fe27e85847984ecaa40e36861c8"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_LINUX_ARM64: "sha256:ce2c18e256aac5751b5aac0a02cf53910449b2249ec95ed4644fe1ddfe5c1181"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_AMD64: "sha256:9f3d436905904aba398b22731c5fc74260763776c44ff13128de2a8e8bcd0d12"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_ARM64: "sha256:dc9f7213837708c13081605c8aec89e2af51bf0f6c8e57f677e27c9a04a1ce56"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
         run: |
           set -euo pipefail
           if [ ! -f base/kit.toml ]; then
@@ -178,6 +203,22 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/bin" repokit
           rm -f "$archive"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Look for a release pull request
+        # Tells the job release-receipt to start. Never a gate, and a repokit
+        # from before this command says nothing. It reads the PR as data.
+        id: release
+        continue-on-error: true
+        working-directory: head
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          plan="$(repokit pr release-card --plan 2>/dev/null)" || plan=""
+          case "$plan" in
+            card=true*) printf '%s\n' "$plan" >> "$GITHUB_OUTPUT" ;;
+          esac
       - name: Check PR title, proof and board link
         working-directory: head
         env:
@@ -222,26 +263,136 @@ jobs:
           if [ -f kit.toml ] && command -v repokit >/dev/null 2>&1; then
             repokit check --report --format markdown . >> "$GITHUB_STEP_SUMMARY" || true
           fi
-  # Compat job for the old required check name. An adopter that still requires
-  # pr-shape keeps its merge gate while it adds pr-checks as required and then
-  # drops pr-shape. !cancelled() makes the job run when pr-checks fails: a job
-  # skipped because its needs failed reports as passing for a required check, so
-  # the result is compared and anything but success fails. It does not run when
-  # a newer push cancels the run through the concurrency group: that cancels
-  # pr-checks too, and always() would turn the cancel into a false red.
-  # It runs nothing from the PR. Remove it in its own PR once no adopted repo
-  # requires only pr-shape.
-  pr-shape:
-    needs: pr-checks
-    if: ${{ !cancelled() && github.event.pull_request.draft == false }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Fail unless pr-checks succeeded
+      - name: Report the result as pr-shape
+        # Keep this step last. Only a job in which every check passed says success.
+        if: ${{ !cancelled() }}
         env:
-          PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+          STATUS_URL: ${{ github.api_url }}/repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ "$PR_CHECKS_RESULT" != "success" ]; then
-            echo "pr-shape: pr-checks result is '${PR_CHECKS_RESULT}', not success" >&2
-            exit 1
+          STATE=failure
+          if [ "$RESULT" = success ]; then STATE=success; fi
+          printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" |
+            curl -fsS --retry 5 --retry-connrefused --max-time 20 -o /dev/null -K - -H "Accept: application/vnd.github+json" \
+              -d "{\"state\":\"$STATE\",\"context\":\"pr-shape\",\"description\":\"pr-checks: $RESULT\",\"target_url\":\"$RUN_URL\"}" "$STATUS_URL"
+  # The release receipt, as one comment on a release PR that each push updates.
+  # It tells and never blocks: every step but the last may fail, and the last is
+  # red for one thing only, a key or a password in a package. It checks out the
+  # base branch only and reads the PR through GitHub. A PR from a fork gets no
+  # card. Turn it off with card = false under [release.receipt] in kit.toml.
+  # A check that ends after this job starts release-card.yml, which updates it.
+  release-receipt:
+    needs: pr-checks
+    if: ${{ !cancelled() && needs.pr-checks.outputs.release_card == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out scripts at the workflow commit
+        continue-on-error: true
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          path: base
+          persist-credentials: false
+      - name: Install pinned repokit
+        continue-on-error: true
+        env:
+          REPOKIT_VERSION: "0.19.0"
+          REPOKIT_SHA256_LINUX_AMD64: "sha256:e0f53a041b2bdd4609bcdd06fc3a62f6a16d5fe27e85847984ecaa40e36861c8"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_LINUX_ARM64: "sha256:ce2c18e256aac5751b5aac0a02cf53910449b2249ec95ed4644fe1ddfe5c1181"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_AMD64: "sha256:9f3d436905904aba398b22731c5fc74260763776c44ff13128de2a8e8bcd0d12"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_ARM64: "sha256:dc9f7213837708c13081605c8aec89e2af51bf0f6c8e57f677e27c9a04a1ce56"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+        run: |
+          set -euo pipefail
+          if [ ! -f base/kit.toml ]; then
+            echo "no base/kit.toml: skipping repokit install"
+            exit 0
           fi
+          # Skip only when the repokit on PATH is the pinned version; any
+          # other version is ignored and the pinned release is installed.
+          if command -v repokit >/dev/null 2>&1; then
+            if have="$(repokit --version 2>/dev/null)"; then
+              want="${REPOKIT_VERSION#v}"
+              if [ "$have" = "repokit ${want}" ] || [ "$have" = "repokit v${want}" ]; then
+                exit 0
+              fi
+            fi
+          fi
+          os="$(uname -s)"
+          arch="$(uname -m)"
+          case "${os}:${arch}" in
+            Linux:x86_64 | Linux:amd64)
+              asset="repokit_${REPOKIT_VERSION}_linux_amd64.tar.gz"
+              sha="${REPOKIT_SHA256_LINUX_AMD64#sha256:}"
+              ;;
+            Linux:aarch64 | Linux:arm64)
+              asset="repokit_${REPOKIT_VERSION}_linux_arm64.tar.gz"
+              sha="${REPOKIT_SHA256_LINUX_ARM64#sha256:}"
+              ;;
+            Darwin:x86_64 | Darwin:amd64)
+              asset="repokit_${REPOKIT_VERSION}_darwin_amd64.tar.gz"
+              sha="${REPOKIT_SHA256_DARWIN_AMD64#sha256:}"
+              ;;
+            Darwin:arm64 | Darwin:aarch64)
+              asset="repokit_${REPOKIT_VERSION}_darwin_arm64.tar.gz"
+              sha="${REPOKIT_SHA256_DARWIN_ARM64#sha256:}"
+              ;;
+            *)
+              echo "repokit: no pinned binary for ${os}/${arch}; pre-install repokit on this runner" >&2
+              exit 1
+              ;;
+          esac
+          archive="$RUNNER_TEMP/$asset"
+          trap 'rm -f "$archive"' EXIT
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/consolelabs/releases/releases/download/repokit-v${REPOKIT_VERSION}/${asset}"
+          if command -v sha256sum >/dev/null 2>&1; then
+            printf '%s  %s\n' "$sha" "$archive" | sha256sum -c -
+          else
+            printf '%s  %s\n' "$sha" "$archive" | shasum -a 256 -c -
+          fi
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bin" repokit
+          rm -f "$archive"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install pinned gh
+        continue-on-error: true
+        env:
+          GH_VERSION: "2.107.0"
+          GH_SHA256_LINUX_AMD64: "sha256:3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          GH_SHA256_LINUX_ARM64: "sha256:2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+        run: |
+          set -euo pipefail
+          if command -v gh >/dev/null 2>&1; then exit 0; fi
+          case "$(uname -s):$(uname -m)" in
+            Linux:x86_64 | Linux:amd64) dir="gh_${GH_VERSION}_linux_amd64"; sha="${GH_SHA256_LINUX_AMD64#sha256:}" ;;
+            Linux:aarch64 | Linux:arm64) dir="gh_${GH_VERSION}_linux_arm64"; sha="${GH_SHA256_LINUX_ARM64#sha256:}" ;;
+            *) echo "gh: no pinned binary for this machine; pre-install gh on this runner" >&2; exit 1 ;;
+          esac
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$dir.tar.gz" \
+            "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$dir.tar.gz"
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/$dir.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$dir.tar.gz" -C "$RUNNER_TEMP/bin" --strip-components=2 "$dir/bin/gh"
+          rm -f "$RUNNER_TEMP/$dir.tar.gz"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Write the release receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RELEASE_VERSION: ${{ needs.pr-checks.outputs.release_version }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          cd base || exit 0
+          rc=0
+          repokit pr release-card || rc=$?
+          # Exit 1 is a key in the package. Anything else is no reason to stop.
+          if [ "$rc" = 1 ]; then exit 1; fi
+          if [ "$rc" != 0 ]; then echo "release-receipt: no card (exit $rc)"; fi

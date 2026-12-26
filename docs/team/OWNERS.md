@@ -67,3 +67,5 @@ Every script, git hook and workflow has one owner, who keeps it working, reviews
 |---|---|---|
 | `.github/workflows/ci.yml` | Tests, app build and workflow lint; the required `CI summary` | @tieubao |
 | `.github/workflows/repokit.yml` | The required `pr-checks`: PR shape, owners, secret and private data scans, with the scripts of `main` | @tieubao |
+| `.github/workflows/package-size.yml` | Says on a pull request how the size of the package changed. Off until `ci.yml` calls it | @tieubao |
+| `.github/workflows/release-card.yml` | Finishes the release receipt on a release pull request when its jobs end | @tieubao |

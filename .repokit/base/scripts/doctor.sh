@@ -37,7 +37,7 @@ lock_path=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
     -h | --help)
-        awk 'NR > 1 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "$0"
+        awk 'NR > 1 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"
         exit 0
         ;;
     --fix) fix=1 ;;
@@ -216,7 +216,7 @@ th_tools() {
 
 th_lock() {
     local root="$1" self_dir script out rc detail
-    self_dir="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)"
+    self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)"
     script=""
     if [ -f "$root/scripts/test-lock.sh" ]; then
         script="$root/scripts/test-lock.sh"

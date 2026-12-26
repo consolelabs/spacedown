@@ -42,6 +42,10 @@
 # With two or more maintainers, or no list, the rules above stand.
 # The merge is pinned to the head that was judged, so a push after the check
 # makes GitHub refuse it.
+# Open PRs whose base is the merged branch move to the base of the merged PR
+# before the branch is deleted, because GitHub closes them when it goes. When one
+# cannot be moved, or the list cannot be read, the branch stays. A default or
+# protected branch, or one that a rule keeps, stays and nothing moves.
 # A PR head behind its base branch merges only when GitHub says MERGEABLE and
 # no file changed on the base since the merge base is also changed by the PR
 # (local git, full lists; a lookup that fails refuses). CI on the base branch
@@ -686,7 +690,7 @@ while [ $# -gt 0 ]; do
     case "$arg" in
     -h | --help)
         # Print the comment block at the top of this file, however far down it ends.
-        awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
+        awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
         exit 0
         ;;
     --dry-run) dry=1 ;;
@@ -936,7 +940,7 @@ toml_read() {
             if (!open && !done) unsupported = 1
         }
         BEGIN {
-            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers agent_author sole_owner test_commands secret_scan_exclude sync_exclude board_id_prefix agent_files changelog_dir waiver readiness suites ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.full_run_on_main ci.deploy_from_main ci.xcode ci.xcode.logic_target readiness.contributor_cold_start readiness.agent_context waiver.id waiver.reason waiver.expires suites.name suites.paths suites.command gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
+            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers agent_author sole_owner test_commands secret_scan_exclude sync_exclude board_id_prefix agent_files changelog_dir waiver readiness suites ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.full_run_on_main ci.deploy_from_main ci.xcode ci.xcode.logic_target readiness.contributor_cold_start readiness.agent_context waiver.id waiver.rule waiver.reason waiver.expires suites.name suites.paths suites.command gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
             for (i = 1; i <= n; i++) known[names[i]] = 1
             tables["ci"] = 1; tables["ci.xcode"] = 1; tables["readiness"] = 1; tables["waiver"] = 1; tables["suites"] = 1; tables["gates"] = 1
         }
@@ -1778,8 +1782,66 @@ else
     squash_body="$trailers"
 fi
 
+# The open PRs that stand on this branch: GitHub closes them when it goes. A head
+# in a fork is no branch of this repo, so nothing here can stand on it. Go does
+# the same in internal/merge/retarget.go.
+one_line() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'; }
+escape_ref() { printf '%s' "$1" | sed 's/%/%25/g; s/#/%23/g; s/{/%7B/g; s/}/%7D/g'; }
+# stays_after_merge: set stays when the branch outlives its merge (the default
+# branch, a protected one, or a rule forbids the delete), or keep_why when GitHub
+# did not answer.
+stays_after_merge() {
+    local out ref ask="GitHub did not say whether it may be deleted: "
+    if ! out="$(gh api "repos/{owner}/{repo}" --jq .default_branch 2>&1)" || [ -z "$out" ] || [ "$out" = "null" ]; then
+        keep_why="$ask$(one_line "${out:-the answer was empty}")"
+        return
+    fi
+    if [ "$out" = "$head_ref" ]; then
+        stays="it is the default branch"
+        return
+    fi
+    ref="$(escape_ref "$head_ref")"
+    out="$(gh api "repos/{owner}/{repo}/branches/$ref" --jq .protected 2>&1)" || true
+    case "$out" in
+    true) stays="it is a protected branch" ;;
+    false)
+        out="$(gh api "repos/{owner}/{repo}/rules/branches/$ref?per_page=100" --jq 'any(.[]; .type == "deletion")' 2>&1)" || true
+        case "$out" in
+        true) stays="a rule forbids to delete it" ;;
+        # A plan without rules for a private repo has no rule to break.
+        false | *"Upgrade to GitHub"*) ;;
+        *) keep_why="$ask$(one_line "${out:-the answer was empty}")" ;;
+        esac
+        ;;
+    *) keep_why="$ask$(one_line "${out:-the answer was empty}")" ;;
+    esac
+}
+children=""
+keep_why=""
+stays=""
+if [ "$is_cross_repo" != "true" ]; then
+    if [ -z "$head_ref" ]; then
+        keep_why="GitHub did not name the head branch"
+    else
+        stays_after_merge
+    fi
+    if [ -n "$stays$keep_why" ]; then
+        :
+    elif standing="$(gh api "repos/{owner}/{repo}/pulls" -X GET --paginate -f state=open -f "base=$head_ref" -f per_page=100 --jq '.[] | "\(.number) \(.base.ref)"' 2>&1)"; then
+        while read -r child child_base; do
+            [ "$child_base" != "$head_ref" ] || children="$children $child"
+        done <<EOF
+$standing
+EOF
+    else
+        keep_why="the open pull requests on it could not be read: $(one_line "$standing")"
+    fi
+fi
+delete_flag="--delete-branch"
+[ -z "$children$keep_why$stays" ] || delete_flag=""
+
 merge_out=""
-if ! merge_out="$(gh pr merge "$number" --squash --delete-branch --match-head-commit "$merge_head" --body "$squash_body" 2>&1)"; then
+if ! merge_out="$(gh pr merge "$number" --squash ${delete_flag:+"$delete_flag"} --match-head-commit "$merge_head" --body "$squash_body" 2>&1)"; then
     if [ "$(view state '.state // empty')" = "MERGED" ]; then
         printf '%s\n' "$merge_out"
         echo "pr-merge: PR #$number merged, but branch cleanup failed: $merge_out" >&2
@@ -1798,4 +1860,31 @@ merge_oid="$(view mergeCommit '.mergeCommit.oid // empty')"
 if [ -z "$merge_oid" ] || [ "$merge_oid" = "null" ]; then
     echo "pr-merge: PR #$number merge returned, but post-merge readback found no merge commit. Fix: inspect gh pr view $number --json state,mergeCommit" >&2
     exit 1
+fi
+
+# Move the PRs first, then delete the branch. A refused move keeps the branch.
+if [ -n "$stays" ]; then
+    echo "pr-merge: kept branch $head_ref and moved no pull request: $stays"
+elif [ -z "$delete_flag" ]; then
+    for child in $children; do
+        if ! move_out="$(gh api "repos/{owner}/{repo}/pulls/$child" -X PATCH -f "base=$base" --jq .base.ref 2>&1)"; then
+            # A repo that deletes merged branches itself may have moved it already.
+            now="$(gh api "repos/{owner}/{repo}/pulls/$child" --jq '"\(.state) \(.base.ref)"' 2>/dev/null || true)"
+            if [ "$now" != "open $base" ]; then
+                keep_why="${keep_why}${keep_why:+; }GitHub refused to move PR #$child to $base: $(one_line "$move_out")"
+                continue
+            fi
+        fi
+        echo "pr-merge: moved PR #$child from $head_ref to $base"
+    done
+    if [ -z "$keep_why" ]; then
+        if del_out="$(gh api "repos/{owner}/{repo}/git/refs/heads/$(escape_ref "$head_ref")" -X DELETE 2>&1)" || [[ "$del_out" == *"Reference does not exist"* ]]; then
+            echo "pr-merge: deleted branch $head_ref"
+        else
+            keep_why="GitHub refused to delete it: $(one_line "$del_out")"
+        fi
+    fi
+    if [ -n "$keep_why" ]; then
+        echo "pr-merge: PR #$number merged, but kept branch $head_ref: $keep_why. Fix: when the branch may go, move each open pull request on it with gh pr edit <n> --base $base, then delete the branch" >&2
+    fi
 fi
