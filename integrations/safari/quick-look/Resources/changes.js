@@ -50,7 +50,7 @@
   // TAG looks at the first letter only, a longer pattern takes three times as long.
   var TAG = /<(?:!--|span class="katex">|(\/?)([abhiloptu][a-z0-9]*|script|style)(?=[\s\/>]))/gi;
   var KNOWN = {};
-  [PASSAGE, BOX, SKIP, { input: 1, img: 1, td: 1, th: 1 }].forEach(function (names) {
+  [PASSAGE, BOX, SKIP, { input: 1, img: 1 }].forEach(function (names) {
     Object.keys(names).forEach(function (name) { KNOWN[name] = 1; });
   });
   var ATTRS = /(?:"[^"]*"|'[^']*'|[^'">])*>/y;
@@ -160,7 +160,6 @@
       }
       if (tag === "input") { if (/checkbox/i.test(attrs)) add(/\schecked\b/i.test(attrs) ? "[x]" : "[ ]"); continue; }
       if (tag === "img") { add("[" + attr(attrs, "alt") + "|" + attr(attrs, "src") + "]"); continue; }
-      if (tag === "td" || tag === "th") { add("|"); continue; }
       if (!PASSAGE[tag] && !BOX[tag]) continue;
 
       // End tags that HTML lets a document leave out.
@@ -196,7 +195,8 @@
     while (open.length) closeLast(html.length, html.length);
 
     return all.filter(function (p) {
-      var text = plain(p.text);
+      // Cells are told apart, so that a word moved to the next cell is a change.
+      var text = plain(p.tag === "tr" ? p.text.replace(/<t[dh]\b/gi, "|$&") : p.text);
       p.print = fingerprint(plain(p.label) + text);
       return /[^|]/.test(text);
     });

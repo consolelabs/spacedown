@@ -82,6 +82,7 @@ console.log("passages (G1, G2, G8)");
   check("a heading", one("Before we go", "Before we leave", ["Before we leave"]));
   check("a tick marks its list item", one("[ ] Buy", "[x] Buy", ["Buy ferry tickets"]));
   check("one cell marks its row", one("17:30", "18:10", [EDITED[1]]));
+  check("a word moved to the next cell", after("a\n\nb\n\n| x y | z |\n|---|---|", "a\n\nb\n\n| x | y z |\n|---|---|").length === 1);
   check("one line marks its block of code", one("done", "done # all", ['for day in arrel/*; do echo "$day" done # all']));
   check("a paragraph in a callout and in a quote", one("every day", "each day", ["All trains run each day."]) &&
     one("stays a quote", "is a quote", ["A quote is a quote."]));

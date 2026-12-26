@@ -71,7 +71,7 @@ A document of 0.5 MB, best of several runs on a busy Mac with Apple silicon: the
 | Document | JavaScriptCore | without its compiler | Render without marks (without compiler) |
 |---|---|---|---|
 | Prose, a list and a table (0.7 MB of HTML) | 4 to 5 ms | 34 to 37 ms | 414 ms |
-| Many formulas and tables (2.6 MB of HTML) | 8 to 10 ms | 54 to 56 ms | 715 ms |
+| Many formulas and tables (2.6 MB of HTML) | 8 to 10 ms | 52 to 56 ms | 715 ms |
 
 The second document is over the limit in the slow case, by about 15 ms. Not measured in the live panel.
 
