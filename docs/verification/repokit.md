@@ -12,7 +12,18 @@ The checks of a pull request waited 5 to 40 minutes for a hosted Mac. Now a main
 
 ## Green run
 
-The runs on this pull request follow in the next commit.
+```
+Command: bash scripts/check.sh --static
+Exit: 0
+Output:
+owners: 51 paths, all have a row
+secret-scan: 592 tracked files, no secret found
+check-no-private-data: PASS (589 tracked files, 0 leaks)
+pr-shape: 0 failed
+tests: 8 parts, 0 failed
+check: all clear
+Verdict: PASS
+```
 
 ## What was red on a clean Mac, and why
 
