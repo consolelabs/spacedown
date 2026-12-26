@@ -82,7 +82,7 @@ SD.register({
 |---|---|---|---|
 | `surface`, `textSize` | string, int (px) | the core copies them from the settings | the same |
 | `now` | ms since 1970 | time of the render | time of the render; in `init`, the clock of the page |
-| `modified` | ms since 1970 or `null` | last change of the file | the same |
+| `modified` | ms since 1970 or `null` | last change of the document, not of a link to it; the core never gives a time after `now`, one before 1970 is negative | the same |
 | `documentId` | string | `""` | hash of the resolved path of the source, for a key in the store of the browser |
 | `bodyOnly` | bool | `false` | `true` for `--no-standalone` and `docx`: the body is used without the page and its CSS, so a plug-in adds nothing to it |
 | `offline` | bool | `true` | `true` with `--offline`: a picture on the web cannot show |
@@ -90,7 +90,7 @@ SD.register({
 
 Every render hook gets one more last argument, `page`. It lives for one render. `page.facts` is the table above. A plug-in passes values on under its own id. Keep nothing about a document in a file variable: one core renders many documents. All `transform` hooks run first, then `toolbar`, `css`, `controls`, `top`, `height` and `memory`.
 
-`page.pictures(html)` asks the host about every `<img src="...">` in `html` and returns `{ "<src as written>": { state, bytes } }`. The key is the text of the attribute, so escape it before you print it. A picture the host says nothing about is not in the object.
+`page.pictures(html)` asks the host about every `<img src="...">` in `html` and returns `{ "<src as written>": { state, bytes } }`. The host is asked with the decoded address (`a&b.png`), the key is the text of the attribute as written (`a&amp;b.png`). To print it, decode its entities first, then escape it once. A picture the host says nothing about is not in the object.
 
 | State | Meaning | Page (CLI) |
 |---|---|---|
@@ -123,7 +123,7 @@ Helpers:
 | `SD.fingerprint(text)` | short string | the same text gives the same one. It hides nothing |
 | `SD.escape(text)` | HTML | for every name, address and text you print |
 
-The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. With `markChanges` off the provider deletes the folder at the next preview.
+The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. A memory over 1 MB is not kept, and the earlier one goes with it. With `markChanges` off the provider deletes the folder at the next preview.
 
 Each time the extension has drawn a preview it posts the Darwin notification `SpacedownSettings.previewDrawnNotification`, `<App Group id>.previewDrawn`. It carries no data. A Debug build has its own group id, so its own name.
 

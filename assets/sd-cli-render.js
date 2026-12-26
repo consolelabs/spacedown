@@ -478,9 +478,11 @@ function run(argv) {
 
   var notes = footnotes(source);
   // Facts for the plug-ins (docs/contract-r1.md): no path, only what follows from it.
-  var about = FM.attributesOfItemAtPathError(opt.src, null);
+  // Date and id are those of the document itself, when a link leads to it.
+  var real = $.NSURL.fileURLWithPath(opt.src).URLByResolvingSymlinksInPath.path.js;
+  var about = FM.attributesOfItemAtPathError(real, null);
   var changed = about ? about.objectForKey("NSFileModificationDate").timeIntervalSince1970 * 1000 : null;
-  var documentId = SD.fingerprint($.NSURL.fileURLWithPath(opt.src).URLByResolvingSymlinksInPath.path.js);
+  var documentId = SD.fingerprint(real);
   var page = SD.render(protectCode(prePasses(notes.src)), settings, {
     now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates
   });

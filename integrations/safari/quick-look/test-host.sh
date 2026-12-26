@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# test-host.sh: the Swift side of the preview without a panel. Compiles the provider with a
-# small main and runs it on a temporary folder: the facts it hands to the core, why a picture
-# cannot be shown, and what it remembers about a document. Contract: docs/contract-r1.md.
+# test-host.sh: the two hosts of the core. Compiles the Swift provider with a small main and
+# runs it on a temporary folder, without a panel: the facts it hands to the core, why a picture
+# cannot be shown, what it remembers about a document. Then the facts of the browser page, from
+# assets/sd-cli-render.js. Contract: docs/contract-r1.md.
 #   bash integrations/safari/quick-look/test-host.sh   ->  exit 0 + "host: PASS"
 # Needs swiftc (Xcode or its command line tools). Opens no window and installs nothing.
 set -euo pipefail
@@ -16,7 +17,7 @@ cat > "$WORK/probe.js" <<'JS'
 ["outline", "changes", "reading", "opening"].forEach(function (id) { SD.register({ id: id }); });
 SD.register({
   id: "probe", order: 300,
-  transform: function (html, cfg, page) { page.probe = page.pictures(html); return html; },
+  transform: function (html, cfg, page) { page.probe = page.pictures(html); return html + "<!--FACTS" + JSON.stringify(page.facts) + "FACTS-->"; },
   css: function (cfg, page) { return "/*FACTS" + JSON.stringify({ facts: page.facts, pictures: page.probe }) + "FACTS*/"; },
   top: function () { return "<p id=\"probe-top\"></p>"; },
   height: function (html) { return html.indexOf("Tall") >= 0 ? 700 : 0; },
@@ -68,7 +69,7 @@ check("an editor that saves a new file at the same place keeps the memory", memo
 memory.write("{\"n\":3}", for: moved)
 check("and there is still one memory for it", kept().count == 1 && memory.read(moved) == "{\"n\":3}")
 memory.write(String(repeating: "x", count: 2_000_000), for: moved)
-check("a memory over 1 MB is not kept", memory.read(moved) == "{\"n\":3}")
+check("a memory over 1 MB is not kept, and the old one goes too", memory.read(moved) == nil && kept().isEmpty)
 memory.clear()
 check("clear forgets everything", kept().isEmpty && memory.read(moved) == nil)
 
@@ -82,7 +83,16 @@ check("the same document twice at once leaves one whole memory",
 for i in 200..<520 { memory.write("{\"i\":\(i)}", for: many[i]) }
 check("500 documents are kept, the ones opened last", kept().count == DocumentMemory.limit
       && (200..<520).allSatisfy { memory.read(many[$0]) != nil } && memory.read(many[0]) != nil)
+for name in kept() { try fm.setAttributes([.modificationDate: Date().addingTimeInterval(30 * 86400)], ofItemAtPath: memory.folder!.appendingPathComponent(name).path) }
+let late = put("late.md", "")
+memory.write("{\"late\":1}", for: late)
+check("the memory just written stays, also when the others are dated ahead", memory.read(late) == "{\"late\":1}" && kept().count == DocumentMemory.limit)
 memory.clear()
+
+// Window height
+check("no wish: 1040", previewHeight(wished: 0, screen: 500) == 1040)
+check("a wish is kept on the screen, and never under 320", previewHeight(wished: 900, screen: 800) == 756
+      && previewHeight(wished: 700, screen: 800) == 700 && previewHeight(wished: 900, screen: 200) == 320 && previewHeight(wished: 900, screen: nil) == 900)
 
 // Pictures
 _ = put("ok.png", "png"); _ = put("notes.pdf", "pdf"); _ = put("closed.png", "png"); _ = put("keep.png", "png")
@@ -121,8 +131,16 @@ try fm.setAttributes([.modificationDate: written], ofItemAtPath: doc.path)
 let first = open("# Hi\n\n![a](gone.png) ![b](https://example.com/a.png)", doc, ["textSize": 20])
 check("the core gets surface, text size, last change and now", first.facts["surface"] as? String == "quicklook" && first.facts["textSize"] as? Int == 20
       && first.facts["modified"] as? Double == 1_700_000_000_000 && abs((first.facts["now"] as? Double ?? 0) / 1000 - Date().timeIntervalSince1970) < 60)
+let link = docs.appendingPathComponent("link.md")
+try fm.createSymbolicLink(at: link, withDestinationURL: doc)
+check("through a link, the last change is that of the document", open("x", link).facts["modified"] as? Double == 1_700_000_000_000)
 check("the core gets the state of each picture", ((first.pictures["gone.png"] as? [String: Any])?["state"] as? String) == "missing" && first.pictures.count == 2)
 check("the core never gets the path", !first.page.contains(docs.path) && !first.page.contains("doc.md"))
+_ = put("a&b.png", "png")
+let entity = open("<img src=\"a&amp;b.png\">\n\n![](a&b.png)", doc)
+check("a picture whose address holds an entity is found and shown", !entity.pictures.isEmpty
+      && entity.pictures.values.allSatisfy { ($0 as? [String: Any])?["state"] as? String == "ok" }
+      && entity.page.components(separatedBy: "src=\"data:image/png").count == 3)
 check("top stands before the document", first.page.range(of: "probe-top")!.lowerBound < first.page.range(of: "<h1")!.lowerBound)
 check("no wish: height 0. A wish comes through", first.height == 0 && open("# Tall", doc).height == 700)
 check("no memory returned: nothing is written", kept().isEmpty && first.facts["memory"] is NSNull)
@@ -146,3 +164,27 @@ SWIFT
 swiftc -swift-version 5 -o "$WORK/host" "$WORK/main.swift" \
   "$HERE/Sources/MarkdownPreviewProvider.swift" "$HERE/../shared/SpacedownSettings.swift"
 "$WORK/host" "$WORK" 2>/dev/null
+
+# The facts of the browser page. The document is reached through a link.
+command -v osascript >/dev/null 2>&1 || { echo "  skip: no osascript, page host not run"; exit 0; }
+mkdir "$WORK/page"
+printf '# T\n\n<img src="a&amp;b.png"> ![](gone.png)\n' > "$WORK/page/doc.md"
+echo png > "$WORK/page/a&b.png"
+touch -t 200101020304 "$WORK/page/doc.md"
+ln -s doc.md "$WORK/page/link.md"
+page_facts() { # <file> <standalone 0|1>: the facts, then the pictures when there is CSS
+  osascript -l JavaScript "$HERE/../../../assets/sd-cli-render.js" "root=$HERE/../../.." "resources=$WORK" \
+    "src=$WORK/page/$1" "out=$WORK/page/out.html" "standalone=$2" title=T >/dev/null
+  grep -o 'FACTS{.*FACTS' "$WORK/page/out.html" || true
+}
+failed=0
+check() { if [[ "$2" == *"$3"* ]]; then echo "  ok: $1"; else echo "  FAIL: $1"; failed=1; fi; }
+whole="$(page_facts doc.md 1)"
+check "page: a whole page is not bodyOnly" "$whole" '"bodyOnly":false'
+check "page: a picture whose address holds an entity is ok" "$whole" '"a&amp;b.png":{"state":"ok"'
+check "page: a picture that is not there is missing" "$whole" '"gone.png":{"state":"missing"'
+check "page: only the body is bodyOnly" "$(page_facts doc.md 0)" '"bodyOnly":true'
+born="$(stat -f %m "$WORK/page/doc.md")"
+check "page: through a link, the last change is that of the document" "$(page_facts link.md 0)" "\"modified\":${born}000"
+[[ "$failed" == 0 ]] || { echo; echo "page host: FAILED"; exit 1; }
+echo; echo "page host: PASS"
