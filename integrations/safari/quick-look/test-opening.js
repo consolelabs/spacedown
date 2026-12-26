@@ -4,6 +4,7 @@
 // Run: node test-opening.js  ->  exit 0 + "opening: PASS".
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 const { loadCore } = require("./load-core");
 
 let fail = 0;
@@ -140,6 +141,30 @@ check("the 500 documents opened last are kept", (() => {
   browser(texts, { store: s });
   return Object.keys(s).length === 500 && !("sd-place-19" in s) && "sd-place-20" in s;
 })());
+// ---- Every document ends ----
+// Each level of a list or a quote takes room from the text until none is left. A fault here is a
+// loop without an end, so each page has a time limit: a stopped one fails and the run goes on.
+const deep = {
+  "19 quotes and a letter, 39 bytes": "> ".repeat(19) + "a",
+  "quotes to 40 levels": Array.from({ length: 40 }, (_, i) => "> ".repeat(i + 1) + "a\n").join("\n"),
+  "lists to 40 levels": Array.from({ length: 40 }, (_, i) => "  ".repeat(i) + "- some words").join("\n"),
+  "a long word, a table and a picture in 40 lists": Array.from({ length: 40 }, (_, i) => "  ".repeat(i) + "- a").join("\n") +
+    "\n\n" + ["w".repeat(3000), "| a | b |\n|---|---|\n| " + "w".repeat(300) + " | 2 |", '<img src="a.png" width="900">'].map((b) => b.replace(/^/gm, "  ".repeat(40))).join("\n\n"),
+};
+// An indented line of code that goes on below, in lists and quotes of 1 to 12 levels.
+const code = ["```", " ".repeat(30) + "x".repeat(200), "```"];
+for (let d = 1; d <= 12; d++) {
+  deep["long code in a list of level " + d] = Array.from({ length: d }, (_, i) => "  ".repeat(i) + "- a").join("\n") + "\n\n" + code.map((l) => "  ".repeat(d) + l).join("\n");
+  deep["long code in a quote of level " + d] = code.map((l) => "> ".repeat(d) + l).join("\n");
+}
+Object.entries(deep).forEach(([name, src]) => [undefined, 24, 32].forEach((textSize) => {
+  const ctx = loadCore();
+  ctx.SRC = src; ctx.CFG = { textSize };
+  let h = 0;
+  try { h = vm.runInContext("SD.render(SRC, CFG, {}).height", ctx, { timeout: 2000 }); } catch (e) { h = 0; }
+  check(name + ", text size " + (textSize || "as it comes"), h >= 320 && h <= 1040 && ctx.SD.errors.length === 0);
+}));
+
 check("no hook failed", SD.errors.length === 0 && booted.errors.length === 0);
 
 if (fail) { console.error("\nopening: " + fail + " FAILED"); process.exit(1); }

@@ -38,8 +38,9 @@
 
   // A text node, decoded for scanning. scan is the plain text; map[i] is the offset in the
   // raw HTML of scan[i], and map[scan.length] is the raw length, so a scan range converts to
-  // a raw range without splitting an entity.
+  // a raw range without splitting an entity. Text with no entity needs no map: null.
   function decode(raw) {
+    if (raw.indexOf("&") < 0) return { raw: raw, scan: raw, map: null, marks: [], clips: [] };
     var scan = "", map = [], pos = 0;
     var re = /&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]*);/g, m;
     function add(ch, from) { for (var k = 0; k < ch.length; k++) map.push(from); scan += ch; }
@@ -123,6 +124,22 @@
     return re;
   }
 
+  // The longest word of each filler in small letters ("order" of "in order to"), or null when one
+  // has letters that small letters do not settle.
+  function fillerParts(words) {
+    return words.every(function (w) { return /^[\x20-\x7e]+$/.test(w); }) ? words.map(function (w) {
+      return w.toLowerCase().split(" ").reduce(function (a, b) { return b.length > a.length ? b : a; });
+    }) : null;
+  }
+
+  // Can one of the words be in s? The pattern looks at every letter, this does not. The two
+  // letters named here are an s and a k to the pattern.
+  function mayHoldFiller(s, parts) {
+    if (!parts || s.indexOf("\u017F") >= 0 || s.indexOf("\u212A") >= 0) return true;
+    var small = s.toLowerCase();
+    return parts.some(function (w) { return small.indexOf(w) >= 0; });
+  }
+
   // Ticket and spec IDs: two to ten capitals, a hyphen, digits. Standards that look the same
   // (UTF-8, SHA-256) are not tickets.
   var TICKET_RE = /(^|[^A-Za-z0-9_-])([A-Z][A-Z0-9]{1,9}-\d{1,6})(?![A-Za-z0-9])(?!\.\d)/g;
@@ -135,7 +152,7 @@
     node.marks.push({ s: from, e: to, cls: cls, title: title });
   }
 
-  function markNode(node, cfg, fillerRe) {
+  function markNode(node, cfg, fillerRe, parts) {
     var s = node.scan, m;
     if (cfg.xrayDashes && (s.indexOf(EM) >= 0 || s.indexOf(EN) >= 0)) {
       DASH_RE.lastIndex = 0;
@@ -144,7 +161,7 @@
           (m[0] === EM ? "em dash" : "en dash") + ": try a comma, colon or full stop");
       }
     }
-    if (fillerRe) {
+    if (fillerRe && mayHoldFiller(s, parts)) {
       fillerRe.lastIndex = 0;
       while ((m = fillerRe.exec(s)) !== null) {
         var at = m.index + m[1].length;
@@ -168,7 +185,7 @@
   var STOP_RE = /[.!?\u2026]+["'\u201D\u2019)\]]*(?=\s|$)/g;
   var WORD_RE = new RegExp("\\p{N}+(?:[.,]\\p{N}+)+|[" + LETTER.replace("_", "") + OPAQUE +
     "]+(?:['\u2019\\-][" + LETTER.replace("_", "") + "]+)*", "gu");
-  var LOWER_RE = /^\p{Ll}/u;
+  var LOWER_NEXT = /\s*\p{Ll}/uy;
 
   function countWords(text) {
     var m = text.match(WORD_RE);
@@ -192,8 +209,8 @@
       var before = /([\p{L}\p{N}\p{M}]+)$/u.exec(text.slice(Math.max(0, m.index - 12), m.index));
       var word = before ? before[1].toLowerCase() : "";
       if (word.length === 1 && /\p{L}/u.test(word) || ABBREVIATIONS[word] === 1) continue;
-      var rest = text.slice(end).replace(/^\s+/, "");
-      if (rest !== "" && LOWER_RE.test(rest)) continue;
+      LOWER_NEXT.lastIndex = end;
+      if (LOWER_NEXT.test(text)) continue;
       push(end);
       start = end;
     }
@@ -231,7 +248,8 @@
   // mark that straddles a long-sentence edge is dropped so the spans nest.
   function renderNode(node) {
     if (!node.marks.length && !node.clips.length) return node.raw;
-    var map = node.map, raw = node.raw;
+    var raw = node.raw;
+    function cut(from, to) { return node.map ? raw.slice(node.map[from], node.map[to]) : raw.slice(from, to); }
     var marks = node.marks.slice().sort(function (a, b) { return a.s - b.s || b.e - a.e; });
     var kept = [], edge = 0;
     marks.forEach(function (mk) {
@@ -247,11 +265,11 @@
     function plainTo(limit) { // raw text from scan offset `at` up to `limit`, with marks inside
       while (ki < kept.length && kept[ki].s < limit) {
         var mk = kept[ki++];
-        out += raw.slice(map[at], map[mk.s]);
-        out += span("sd-xr-" + mk.cls, mk.title, raw.slice(map[mk.s], map[mk.e]));
+        out += cut(at, mk.s);
+        out += span("sd-xr-" + mk.cls, mk.title, cut(mk.s, mk.e));
         at = mk.e;
       }
-      out += raw.slice(map[at], map[limit]);
+      out += cut(at, limit);
       at = limit;
     }
     clips.forEach(function (c) {
@@ -270,8 +288,9 @@
     if (!cfg.xrayDashes && !cfg.xrayLongSentences && !wantFiller && !cfg.xrayTicketIds) return html;
     var tree = scanHtml(html);
     var fillerRe = wantFiller ? fillerRegex(cfg.xrayFillerWords) : null;
+    var parts = wantFiller ? fillerParts(cfg.xrayFillerWords) : null;
     tree.runs.forEach(function (run) {
-      run.nodes.forEach(function (node) { markNode(node, cfg, fillerRe); });
+      run.nodes.forEach(function (node) { markNode(node, cfg, fillerRe, parts); });
       if (cfg.xrayLongSentences) markLong(run, cfg.xraySentenceWords);
     });
     var out = "";

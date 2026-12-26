@@ -176,6 +176,36 @@ console.log("sanitize: the names of our controls");
     '<input type="checkbox" checked="">');
 }
 
+// The passes after the sanitizer (pictures, outline, slides) look for one kind of tag, or for the
+// nearest "<" and ">", without reading every tag. That is right only while the sanitizer writes
+// this and nothing else: text with no "<" or ">", end tags, and start tags with a space, a name in
+// small letters and a value in double quotes that holds no "<", ">" or quote.
+console.log("sanitize: the one shape of its output");
+{
+  const SHAPE = /^(?:[^<>]|<\/[a-z][a-z0-9]*>|<[a-z][a-z0-9]*(?: [a-z-]+="[^"'<>]*")*>)*$/;
+  const wrong = (src) => { const out = ctx.SD.sanitize(src); return SHAPE.test(out) ? "" : JSON.stringify(src) + " -> " + JSON.stringify(out); };
+  const written = [
+    '<a title="<img src=x>" href="#b">t</a>', "<a title='<h2 id=\"x\">' href='#b'>t</a>", '<a title=<h2> href=#b>t</a>', "<a title='a\"b>c<d'>t</a>",
+    '<a title="&lt;h2 id=&quot;x&quot;&gt;">t</a>', '<a title="&#60;hr&#62;&#34;&#39;">t</a>', '<img alt=\' id="y" \' src="a.png">', '<img alt="a" b=">" src=\'<a href="#x">\'>',
+    '<p id="a<b">t</p>', "<p class='a\"b <c> d'>t</p>", '<IMG SRC=a.png ALT="A > B">', '<p\ntitle\n=\n"<a>"\n>t</p>', "<p title=a'b\"c>t</p>", '<p a"b="c" title="d">t</p>',
+    "<!-- <h2 id=\"x\"> -->t", "<!--><h2>-->t", "a<!-- b", "<!DOCTYPE a \"<b>\">t", "<?x \"<h2>\"?>t", "</p title=\"<h2>\">t", "</ x>t", "<!-- a --!><hr>",
+    '<a title="open', "<a title='open>t</a><h2>x", "<a", "a < b > c", "<<a>>", "<a<b>t", "<a href=#x<h2>t", "< a>", "<p/title=\"<hr>\"/>t", '<p title="a"title2="<b>">t', "<h2 <h2>t</h2>",
+  ].map(wrong).filter(Boolean);
+  check("attributes with these characters, comments and broken tags", written.length === 0, written.join("\n    "));
+  // Always the same texts, so a red run can be repeated.
+  const parts = ["<", ">", '"', "'", "=", " ", "/", "!", "--", "?", "&lt;", "&gt;", "&quot;", "&#39;", "&#60", "&amp;", "a", "h2", "hr", "img", "p", "title", "id", "href", "src", "class",
+    "#x", "\n", "\t", "<a ", "<img ", "<!--", "-->", "</", ' title="', " id='", "/>", "<script>", "</script>", "\u00A0"];
+  let seed = 11, odd = [];
+  const next = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let i = 0; i < 20000; i++) {
+    let src = "";
+    for (let n = 2 + next(16); n--;) src += parts[next(parts.length)];
+    const w = wrong(src);
+    if (w) odd.push(w);
+  }
+  check("20000 texts of random pieces", odd.length === 0, odd.length + " wrong, the first: " + odd[0]);
+}
+
 // What documents legitimately use survives, in the shapes the later passes match.
 console.log("sanitize: legitimate markup kept");
 const ok = body([

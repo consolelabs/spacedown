@@ -82,28 +82,36 @@
     return all;
   }
 
-  // The tags as the cleaner of the core writes them: names in small letters, values in "".
-  var TAG = /<!--[\s\S]*?-->|<[a-z][a-z0-9-]*((?: [a-z-]+="[^"]*")*)[^<>]*>/g;
+  // Call fn(place of the tag, place of the value) for each attribute that starts as `written`,
+  // ` name="`. The cleaner of the core writes tags in this one shape, with no "<", ">" or quote
+  // in a value (test-sanitize.js), so the nearest "<" or ">" tells a tag from text.
+  function eachAttr(html, written, fn) {
+    for (var at = html.indexOf(written); at >= 0; at = html.indexOf(written, at + 1)) {
+      var tag = html.lastIndexOf("<", at);
+      if (tag >= 0 && html.lastIndexOf(">", at) < tag) fn(tag, at + written.length);
+    }
+  }
 
   // html with each link to a heading pointed at the id the heading has here, or null when there
   // is none. An id or a name the document wrote itself comes first.
   function jumps(html, headings) {
     if (html.indexOf(' href="#') < 0) return null;
     var own = Object.create(null), all = names(headings), found = false;
-    html.replace(TAG, function (tag, attrs) {
-      (attrs || "").replace(/ (?:id|name)="([^"]*)"/g, function (w, id) { own["#" + decode(id)] = 1; });
+    [' id="', ' name="'].forEach(function (written) {
+      eachAttr(html, written, function (tag, at) { own["#" + decode(html.slice(at, html.indexOf('"', at)))] = 1; });
     });
-    html = html.replace(TAG, function (tag, attrs) {
-      var at = /^<a(?: [a-z-]+="[^"]*")*? href="#([^"]+)"/.exec(tag), name;
-      if (!at) return tag;
-      name = decode(at[1]);
+    var out = "", from = 0;
+    eachAttr(html, ' href="#', function (tag, at) {
+      var end = html.indexOf('"', at), name = decode(html.slice(at, end));
+      if (!name || html.slice(tag, tag + 3) !== "<a ") return;
       try { name = decodeURIComponent(name); } catch (e) { /* as written */ }
       var id = own["#" + name] ? null : all[name] || all[name.toLowerCase()];
-      if (!id) return tag;
+      if (!id) return;
       found = true;
-      return tag.slice(0, at[0].length - at[1].length - 1) + address(id) + tag.slice(at[0].length - 1);
+      out += html.slice(from, at) + address(id);
+      from = end;
     });
-    return found ? html : null;
+    return found ? out + html.slice(from) : null;
   }
 
   // The CLI builds nav#TOC for its own page, and a bare body gets nothing added.
@@ -125,7 +133,8 @@
 
     transform: function (html, cfg, page) {
       if (!wanted(cfg, page)) return html;
-      var found = SD.headings(html.replace(TAKEN, "$1"));
+      var mayBeTaken = html.indexOf(' id="s') >= 0 || html.indexOf(' id="S') >= 0;
+      var found = SD.headings(mayBeTaken ? html.replace(TAKEN, "$1") : html);
       var list = found.headings.filter(function (h) { return h.level <= DEEPEST && h.text.trim() !== ""; });
       var linked = jumps(found.html, found.headings);
       page.jumps = linked !== null;
