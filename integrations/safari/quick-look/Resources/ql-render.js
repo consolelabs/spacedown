@@ -688,13 +688,15 @@
       facts: facts(given, cfg),
       // Why each picture in html can or cannot be shown: { "<src as written>": { state, bytes } }.
       // The host is asked once with all of them, because it has one budget for the document.
-      // Empty when the host cannot tell.
+      // The host gets the addresses with their entities decoded, as a browser reads them; the
+      // keys stay as written. Empty when the host cannot tell.
       pictures: function (html) {
         var srcs = [], out = {}, m, re = /<img\b[^>]*?\bsrc="([^"]*)"/g;
         while ((m = re.exec(html))) srcs.push(m[1]);
-        var told = ask && srcs.length ? ask(srcs) || {} : {};
+        var told = ask && srcs.length ? ask(srcs.map(unescapeHTML)) || {} : {};
         srcs.forEach(function (src) {
-          var t = Object.prototype.hasOwnProperty.call(told, src) ? told[src] : null;
+          var address = unescapeHTML(src);
+          var t = Object.prototype.hasOwnProperty.call(told, address) ? told[address] : null;
           if (t && PICTURE_STATES.indexOf(t.state) >= 0) out[src] = { state: t.state, bytes: finite(t.bytes) ? t.bytes : 0 };
         });
         return out;

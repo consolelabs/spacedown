@@ -123,6 +123,11 @@ check("the core gets surface, text size, last change and now", first.facts["surf
       && first.facts["modified"] as? Double == 1_700_000_000_000 && abs((first.facts["now"] as? Double ?? 0) / 1000 - Date().timeIntervalSince1970) < 60)
 check("the core gets the state of each picture", ((first.pictures["gone.png"] as? [String: Any])?["state"] as? String) == "missing" && first.pictures.count == 2)
 check("the core never gets the path", !first.page.contains(docs.path) && !first.page.contains("doc.md"))
+_ = put("a&b.png", "png")
+let entity = open("<img src=\"a&amp;b.png\">\n\n![](a&b.png)", doc)
+check("a picture whose address holds an entity is found and shown", !entity.pictures.isEmpty
+      && entity.pictures.values.allSatisfy { ($0 as? [String: Any])?["state"] as? String == "ok" }
+      && entity.page.components(separatedBy: "src=\"data:image/png").count == 3)
 check("top stands before the document", first.page.range(of: "probe-top")!.lowerBound < first.page.range(of: "<h1")!.lowerBound)
 check("no wish: height 0. A wish comes through", first.height == 0 && open("# Tall", doc).height == 700)
 check("no memory returned: nothing is written", kept().isEmpty && first.facts["memory"] is NSNull)

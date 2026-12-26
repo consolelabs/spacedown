@@ -133,6 +133,12 @@ check("top is its own part, outside the body and its frontmatter", r.top === '<d
 check("a wished height is kept within 320 to 1040", r.height === 1040 &&
   R.render("x", {}, { memory: { h: 10 } }).height === 320 && R.render("x", {}, { memory: { h: 640.4 } }).height === 640);
 check("the memory goes back as JSON", r.memory === '{"h":1}');
+let askedFor = null;
+R.render('<img src="a&amp;b.png"> <img src="&quot;q&#39;.png"> ![](c&d.png)', {}, {
+  pictures: (srcs) => { askedFor = srcs; return { "a&b.png": { state: "ok" }, "c&d.png": { state: "missing" } }; } });
+check("the host gets the decoded address of a picture, the key stays as written",
+  askedFor[0] === "a&b.png" && askedFor[1] === "\"q'.png" && got.pictures["a&amp;b.png"].state === "ok" &&
+  Object.values(got.pictures).filter((p) => p.state === "missing").length === 1);
 const none = R.render("x", {}, { memory: "{broken", modified: "yesterday", pictures: 5 });
 check("wrong or broken facts read as not known", got.facts.memory === null && got.facts.modified === null &&
   got.facts.documentId === "" && typeof got.facts.now === "number" && none.height === 0 && none.memory === "" && same(got.pictures, {}));

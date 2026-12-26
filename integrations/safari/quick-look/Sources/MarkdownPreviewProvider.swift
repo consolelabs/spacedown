@@ -138,6 +138,15 @@ final class MarkdownRenderer {
     }
 }
 
+/// An attribute value as the core escaped it, back to the text it stands for.
+private func unescapeAttribute(_ s: String) -> String {
+    s.replacingOccurrences(of: "&#39;", with: "'")
+     .replacingOccurrences(of: "&quot;", with: "\"")
+     .replacingOccurrences(of: "&lt;", with: "<")
+     .replacingOccurrences(of: "&gt;", with: ">")
+     .replacingOccurrences(of: "&amp;", with: "&")
+}
+
 private let imageMIME: [String: String] = [
     "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
     "webp": "image/webp", "svg": "image/svg+xml", "avif": "image/avif",
@@ -161,7 +170,7 @@ private func localPicture(_ raw: String, in dir: URL) -> (url: URL, mime: String
 }
 
 /// Why each picture of a document can or cannot be shown (`page.pictures` in the core,
-/// docs/contract-r1.md). It reads no picture. Same order and budget as inlineLocalImages, so
+/// docs/contract-r1.md). The addresses come with their entities decoded. It reads no picture. Same order and budget as inlineLocalImages, so
 /// the two agree on which pictures fit.
 func pictureStates(_ sources: [String], relativeTo docURL: URL) -> [String: [String: Any]] {
     let dir = docURL.deletingLastPathComponent()
@@ -288,7 +297,7 @@ func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
     // Reverse: replacing from the end keeps the earlier ranges valid.
     for m in matches.reversed() {
         guard let srcRange = Range(m.range(at: 1), in: html) else { continue }
-        let raw = String(html[srcRange])
+        let raw = unescapeAttribute(String(html[srcRange]))
         guard let (url, mime) = localPicture(raw, in: dir) else { continue }
         guard let data = try? Data(contentsOf: url.standardizedFileURL) else {
             // Almost always a sandbox denial on a sibling file, which reads in the

@@ -90,7 +90,7 @@ SD.register({
 
 Every render hook gets one more last argument, `page`. It lives for one render. `page.facts` is the table above. A plug-in passes values on under its own id. Keep nothing about a document in a file variable: one core renders many documents. All `transform` hooks run first, then `toolbar`, `css`, `controls`, `top`, `height` and `memory`.
 
-`page.pictures(html)` asks the host about every `<img src="...">` in `html` and returns `{ "<src as written>": { state, bytes } }`. The key is the text of the attribute, so escape it before you print it. A picture the host says nothing about is not in the object.
+`page.pictures(html)` asks the host about every `<img src="...">` in `html` and returns `{ "<src as written>": { state, bytes } }`. The host is asked with the decoded address (`a&b.png`), the key is the text of the attribute as written (`a&amp;b.png`). To print it, decode its entities first, then escape it once. A picture the host says nothing about is not in the object.
 
 | State | Meaning | Page (CLI) |
 |---|---|---|
