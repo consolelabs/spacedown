@@ -101,7 +101,7 @@ enum SettingsTab: String, CaseIterable {
     var contentSize: NSSize {
         switch self {
         case .general: return NSSize(width: 540, height: 582)
-        case .reading: return NSSize(width: 540, height: 642)
+        case .reading: return NSSize(width: 540, height: 624)
         case .xray: return NSSize(width: 540, height: 368)
         }
     }
@@ -819,11 +819,13 @@ struct ReadingSettingsView: View {
 
             ForEach(ReadingOption.groups, id: \.label) { group in
                 SettingRow(group.label) {
-                    ForEach(group.options) { option in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Toggle(option.title, isOn: Binding(get: { model.reading[option.id] ?? true },
-                                                               set: { model.setReading(option.id, $0) }))
-                            if let detail = option.detail { Caption(detail).padding(.leading, 20) }
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(group.options) { option in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Toggle(option.title, isOn: Binding(get: { model.reading[option.id] ?? true },
+                                                                   set: { model.setReading(option.id, $0) }))
+                                if let detail = option.detail { Caption(detail).padding(.leading, 20) }
+                            }
                         }
                     }
                 }
@@ -833,7 +835,7 @@ struct ReadingSettingsView: View {
             RestoreBar { model.restoreDefaults(keys: SpacedownSettings.readingKeys) }
         }
         .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 540, height: 664, alignment: .topLeading)
+        .frame(width: 540, height: 646, alignment: .topLeading)
     }
 
     /// The look of the person's own pages, at the default text size so that all of it fits.
@@ -859,7 +861,7 @@ final class ReadingSample {
 
     private static let newPassage = "We sleep in two places and swim every afternoon.\n\n"
 
-    /// The text after the code lies below the edge. It makes the document long enough for the
+    /// Most of the text after the code lies below the edge. It makes the document long enough for the
     /// line on top, which a very short note does not get.
     private static let text = """
     # Arrel coast
@@ -890,7 +892,7 @@ final class ReadingSample {
         guard let page = render(Self.text, settings, ["now": now, "modified": now - 600_000, "memory": memory ?? ""]),
               let body = page["body"] as? String else { return nil }
         func part(_ name: String) -> String { page[name] as? String ?? "" }
-        // The order of buildPreviewHTML in the extension.
+        // The order of buildPreviewHTML in the extension. The sample never scrolls, so no bar.
         return """
         <!doctype html>
         <html lang="en" \(part("attrs"))><head><meta charset="utf-8">
@@ -898,6 +900,7 @@ final class ReadingSample {
         <style>body { margin: 0; padding: 16px 22px; }</style>
         \(styles)
         <style>\(part("css"))</style>
+        <style>html { overflow: hidden; }</style>
         </head><body>\(part("chrome"))\(part("top"))\(body)</body></html>
         """
     }

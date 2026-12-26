@@ -21,6 +21,7 @@ It runs the smoke suite under `/bin/bash`, the three unit tests, `/bin/bash -n` 
 | Release notes | `bash tests/release-notes-test.sh` | `scripts/release-notes.sh` prints one CHANGELOG section and fails on a missing or empty one; the CHANGELOG has notes for the version in `project.yml` | yes |
 | Safari LaunchAgent | `bash tests/safari-agent-test.sh` | `build-safari.sh --with-safari` on a temporary HOME with a fake `launchctl`: fresh install, upgrade from the old label, restore on a load failure, a foreign plist and a custom starter left in place (macOS) | yes |
 | Space bar status | `bash tests/space-bar-test.sh` | The decision behind "Spacedown opens your documents" in Settings: every state, every change, the times. Compiles the two window files, opens no window | no: `scripts/check.sh` runs it |
+| Reading tab | `bash tests/reading-tab-test.sh` | The rows of the Reading tab, what they store, Restore defaults, and the sample page on top. Opens no window | no: `scripts/check.sh` runs it |
 | highlight.js | `node tests/hljs-bundle-test.js` | The custom highlight.js build knows every language the preview promises and stays small | yes |
 | Render core | `node integrations/safari/quick-look/test-render.js` (and `test-contract.js`, `test-boxdraw.js`, `test-xray.js`, `test-present.js`) | One part of the render core, fast; the smoke suite runs all of them | through smoke |
 | App build | `NO_INSTALL=1 integrations/build-safari.sh --with-safari` | The app, both extensions and the render helper compile and sign ad hoc | yes |

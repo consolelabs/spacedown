@@ -59,6 +59,7 @@
 # Tests
 /tests/intel-slice-test.sh @tieubao
 /tests/katex-one-test.sh @tieubao
+/tests/reading-tab-test.sh @tieubao
 /tests/release-notes-test.sh @tieubao
 /tests/safari-agent-test.sh @tieubao
 /tests/size-budget-test.sh @tieubao
