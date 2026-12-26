@@ -387,7 +387,7 @@
       if (plain) return letter === "A" ? "<p>" + name + "</p>" : "";
       if (letter === "C") return "</div>";
       return letter === "O" ? '<div class="sd-mdx">' + name
-        : '<div class="sd-mdx sd-mdx-alone">' + name + '<small class="sd-aside">Runs only on the finished page</small></div>';
+        : '<div class="sd-mdx sd-mdx-alone">' + name + '<samp class="sd-aside">Runs only on the finished page</samp></div>';
     }).replace(new RegExp(sign, "g"), function (all, i, letter) {
       // Where no box can stand, such as in <pre>.
       return letter === "C" ? "" : global.SD.escape(got.names[+i] || "");
@@ -403,7 +403,7 @@
     ".sd-mdx>code:first-child{display:block;margin-bottom:4px;padding:0;background:none;font-size:.82em;font-weight:600;color:var(--ql-ink)}" +
     ".sd-mdx-alone{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}" +
     ".sd-mdx-alone>code:first-child{margin:0}" +
-    ".sd-mdx-alone>small{font-size:.82em;color:var(--sd-soft);-webkit-user-select:none;user-select:none}" +
+    ".sd-mdx-alone>samp{background:none;font:inherit;font-size:.82em;color:var(--sd-soft);-webkit-user-select:none;user-select:none}" +
     ".sd-mdx .sd-mdx{border:0;border-radius:0;padding:0}";
 
   global.SD.register({
