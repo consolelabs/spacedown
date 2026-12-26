@@ -672,6 +672,8 @@
       modified: finite(g.modified) ? g.modified : null,
       documentId: typeof g.documentId === "string" ? g.documentId : "",
       bodyOnly: g.bodyOnly === true || g.bodyOnly === 1,
+      // The preview reaches no network, whoever asks.
+      offline: g.offline === true || g.offline === 1 || cfg.surface === "quicklook",
       memory: memory && typeof memory === "object" && !Array.isArray(memory) ? memory : null
     };
   }
@@ -769,6 +771,13 @@
     return out;
   }
 
+  // The place above the title, at body level. sd-aside marks words that are ours and not the
+  // document's: the reading modes of the browser page skip them.
+  function topPlace(cfg, page) {
+    var parts = collect("top", cfg, page);
+    return parts && '<div class="sd-top sd-aside">' + parts + "</div>";
+  }
+
   // Everything a host needs to build the page, DOM-free. The body comes first: the other
   // hooks may use what a transform found out about the document.
   function render(src, partial, given) {
@@ -781,7 +790,7 @@
       body: body,
       css: items ? TOOLBAR_CSS + (css ? "\n" + css : "") : css,
       chrome: chrome(cfg, items, page),
-      top: collect("top", cfg, page),
+      top: topPlace(cfg, page),
       attrs: htmlAttrs(cfg),
       height: wishedHeight(body, cfg, page),
       memory: newMemory(cfg, page),

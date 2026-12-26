@@ -99,6 +99,72 @@ check("key routed; true -> preventDefault once", calls.filter((x) => x === "key:
 check("modified keys and typing are not routed", calls.filter((x) => x.startsWith("key:")).length === 2);
 check("beforeprint -> print, SD.reset -> reset", calls.includes("print") && calls.includes("reset"));
 
+// Reading settings: seven keys, all on at first, each one can be turned off.
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const R = loadCore().SD;
+check("seven Reading keys, all on at first", R.READING_KEYS.length === 7 && R.READING_KEYS.every((k) => R.DEFAULTS[k] === true));
+check("each Reading key can be turned off", R.READING_KEYS.every((k) => R.config({ [k]: false })[k] === false));
+
+// The page object, the facts and the new hooks, in a core without the features that use them.
+PLUGINS.forEach((id) => R.register({ id }));
+let got = {};
+R.register({
+  id: "facts", order: 5,
+  transform: (html, cfg, page) => { page.facts2 = "seen"; got.pictures = page.pictures(html); return html; },
+  css: (cfg, page) => { got.css = page.facts2; return ""; },
+  controls: (cfg, page) => { got.controls = page.facts2; return ""; },
+  toolbar: (cfg, page) => { got.toolbar = page.facts2; return ""; },
+  top: (cfg, page) => { got.facts = page.facts; return "<p>line</p>"; },
+  height: (html, cfg, page) => page.facts.memory && page.facts.memory.h,
+  memory: (cfg, page) => page.facts.memory && { h: 1 }
+});
+let asked = 0;
+const facts = {
+  now: 2000, modified: 1000, documentId: "abc", memory: '{"h":5000}',
+  pictures: (srcs) => { asked++; return { "a.png": { state: "missing" }, "b.png": { state: "too-large", bytes: 9 }, "c.png": { state: "nonsense" } }; }
+};
+const r = R.render("---\nk: v\n---\n\n# T\n\n![](a.png) ![](b.png) ![](c.png)", { surface: "cli", textSize: 20 }, facts);
+check("the facts reach the hooks as one object", same(got.facts, { surface: "cli", textSize: 20, now: 2000, modified: 1000,
+  documentId: "abc", bodyOnly: false, offline: false, memory: { h: 5000 } }));
+check("a transform can pass values to css, controls and toolbar", got.css === "seen" && got.controls === "seen" && got.toolbar === "seen");
+check("picture states: asked once, unknown states dropped", asked === 1 &&
+  same(got.pictures, { "a.png": { state: "missing", bytes: 0 }, "b.png": { state: "too-large", bytes: 9 } }));
+check("top is its own part, outside the body and its frontmatter", r.top === '<div class="sd-top sd-aside"><p>line</p></div>' && !r.body.includes("<p>line</p>"));
+check("a wished height is kept within 320 to 1040", r.height === 1040 &&
+  R.render("x", {}, { memory: { h: 10 } }).height === 320 && R.render("x", {}, { memory: { h: 640.4 } }).height === 640);
+check("the memory goes back as JSON", r.memory === '{"h":1}');
+const none = R.render("x", {}, { memory: "{broken", modified: "yesterday", pictures: 5 });
+check("wrong or broken facts read as not known", got.facts.memory === null && got.facts.modified === null &&
+  got.facts.documentId === "" && typeof got.facts.now === "number" && none.height === 0 && none.memory === "" && same(got.pictures, {}));
+R.render("x", {});
+const inPreview = got.facts.offline;
+R.render("x", { surface: "cli" }, { offline: true });
+check("offline: always in the preview, in the page when the host says so", inPreview === true && got.facts.offline === true);
+let started = null;
+R.register({ id: "starter", init: (doc, cfg, known) => { started = known; } });
+R.boot(fakeDoc(), { surface: "cli" }, { modified: 7, documentId: "abc" });
+check("boot hands the facts to init", started && started.modified === 7 && started.documentId === "abc" && started.surface === "cli");
+
+// Heading ids: only on request, stable, one each, never one the document already uses.
+const plainBody = R.render("# One\n\n## Two", {}).body;
+const hs = (html) => R.headings(html);
+const h = hs('<h1>One &amp; <em>two</em></h1><p id="sd-h-same">x</p><h2>Same</h2><h2 align="center">Same</h2><h3 id="mine">M</h3><h4>?</h4>');
+check("ids come from the words, and step aside for each other and for the document",
+  same(h.headings, [{ level: 1, id: "sd-h-one-two", text: "One & two" }, { level: 2, id: "sd-h-same-2", text: "Same" },
+    { level: 2, id: "sd-h-same-3", text: "Same" }, { level: 3, id: "mine", text: "M" }, { level: 4, id: "sd-h-section", text: "?" }]));
+check("the ids are written on the headings, the rest stays as it is", h.html === '<h1 id="sd-h-one-two">One &amp; <em>two</em></h1>' +
+  '<p id="sd-h-same">x</p><h2 id="sd-h-same-2">Same</h2><h2 id="sd-h-same-3" align="center">Same</h2><h3 id="mine">M</h3><h4 id="sd-h-section">?</h4>');
+check("the same document gives the same ids", same(hs(plainBody), hs(plainBody)));
+check("a heading cannot take the id of a control", hs("<h1>sd-xray</h1>").headings[0].id === "sd-h-sd-xray");
+check("other scripts keep their letters", hs("<h1>Đọc tiếp</h1>").headings[0].id === "sd-h-đọc-tiếp");
+check("a comment holds no heading, an unclosed heading is skipped", hs("<!-- <h1>a</h1> --><h2>b<h3>c</h3>").headings.length === 1);
+check("a formula in a heading is read once", hs(R.render("# Mass $m$", {}).body).headings[0].text === "Mass m");
+const t0 = Date.now();
+hs("<h1>".repeat(100000)); hs("<!--".repeat(100000)); hs("<h1>a</h1>".repeat(20000));
+check("many headings take no long time", Date.now() - t0 < 3000);
+check("fingerprints are short, stable and tell texts apart", R.fingerprint("a") === R.fingerprint("a") &&
+  R.fingerprint("a") !== R.fingerprint("b") && /^[0-9a-z]{1,11}$/.test(R.fingerprint("some text")));
+
 // Mirrors of the contract outside ql-render.js.
 const swiftSettings = fs.readFileSync(path.join(safari, "shared", "SpacedownSettings.swift"), "utf8");
 const block = /static let defaults: \[String: Any\] = \[([\s\S]*?)\n    \]/.exec(swiftSettings);
@@ -110,7 +176,14 @@ check("Swift defaults == SD.DEFAULTS", JSON.stringify(swiftDefaults, Object.keys
   JSON.stringify(SD.DEFAULTS, Object.keys(SD.DEFAULTS).sort()) &&
   Object.keys(swiftDefaults).length === Object.keys(SD.DEFAULTS).length);
 
+const swiftReading = /static let readingKeys = (\[[^\]]*\])/.exec(swiftSettings);
+check("Swift readingKeys == SD.READING_KEYS", !!swiftReading && same(JSON.parse(swiftReading[1]), SD.READING_KEYS));
 const provider = fs.readFileSync(path.join(__dirname, "Sources", "MarkdownPreviewProvider.swift"), "utf8");
+check("the extension posts the notification named in SpacedownSettings, which starts with the App Group id",
+  swiftSettings.includes('static let previewDrawnNotification = suiteName + ".previewDrawn"') &&
+  /providePreview[\s\S]*tellPreviewDrawn\(\)[\s\S]*SpacedownSettings\.previewDrawnNotification/.test(provider));
+check("the Swift page places top between the chrome and the body",
+  provider.includes("<body>\\(page.chrome)\\(page.top)\\(body)</body>"));
 check("Swift loads scripts from load-order.txt only",
   provider.includes('forResource: "load-order", withExtension: "txt"') &&
   (provider.match(/loadScript\(ctx, bundle, "/g) || []).length === 0);

@@ -90,14 +90,17 @@ smoke() {
     grep -E '^smoke: all [0-9]+ passed$' "$log"
 }
 render_core() {
-    local t rc=0
-    for t in test-render test-contract test-boxdraw test-xray test-present; do
+    local t rc=0 n=0
+    for t in test-render test-contract test-boxdraw test-xray test-present test-reading-off \
+        test-outline test-changes test-reading test-opening; do
+        [ -f "integrations/safari/quick-look/$t.js" ] || continue
+        n=$((n + 1))
         node "integrations/safari/quick-look/$t.js" >/dev/null 2>&1 || {
             echo "$t failed: node integrations/safari/quick-look/$t.js"
             rc=1
         }
     done
-    [ "$rc" -eq 0 ] && echo "5 render core tests"
+    [ "$rc" -eq 0 ] && echo "$n render core tests"
     return "$rc"
 }
 if [ "$quick" -eq 1 ]; then
