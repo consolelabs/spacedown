@@ -1,12 +1,14 @@
 name: CI
 
-# This repo is public, so GitHub-hosted macOS runners are free here. Never move
-# these jobs to a self-hosted runner: a fork PR would run on that machine.
-# What runs here and what stays local: docs/dev/testing.md.
+# This repo is public, so GitHub-hosted runners are free here. Never move these jobs to a
+# self-hosted runner: a fork PR would run on that machine.
 #
-# Every PR and every push to main starts the run, so the "CI summary" check always
-# reports and a ruleset can require it. A docs-only change skips the macOS jobs:
-# the `changes` job decides, and the summary counts a skipped job as passing.
+# Who runs the Mac checks (docs/dev/testing.md, "Merge checks"):
+#   a pull request from this repo   scripts/mac-check.sh, started by a maintainer; it posts the
+#                                   status "mac-check" and the hosted Mac jobs here are skipped
+#   a fork, main, a manual run      the hosted Mac jobs: test, build, intel
+# The Linux jobs run every time. "CI summary" is the one check the ruleset on main requires
+# from this file: it always reports, and scripts/ci-summary.sh knows what each case needs.
 on:
   pull_request:
   push:
@@ -22,52 +24,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Owners, the PR shape gate's tests, then the docs filter. The diff is HEAD^1..HEAD: the PR merge commit
-  # against main, or the squash commit on main. A manual run, or a commit with
-  # no parent, runs everything.
+  # The docs filter. The diff is HEAD^1..HEAD: the PR merge commit against main, or the squash
+  # commit on main. A manual run, or a commit with no parent, runs everything.
   changes:
-    name: Owners and changed paths
+    name: Changed paths
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      hosted_mac: ${{ steps.filter.outputs.hosted_mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Every script and workflow has an owner
-        run: bash scripts/check-owners.sh
-
-      # The PR's copy of the PR shape gate passes its tests before it becomes
-      # the base copy. Here, not in pr-shape.yml: that job runs no PR code.
-      - name: The PR shape gate passes its tests
-        run: bash scripts/pr-shape-test.sh
-
-      # Docs-only paths. README.md is NOT one: the MCP test reads it.
       - id: filter
         env:
           EVENT: ${{ github.event_name }}
+          OWN_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          set -euo pipefail
-          code=false
-          if [ "$EVENT" = workflow_dispatch ] || ! files="$(git diff --name-only HEAD^1 HEAD)"; then
-            code=true
-          else
-            while IFS= read -r f; do
-              case "$f" in
-              "" | docs/* | site/* | AGENTS.md | CLAUDE.md | CONTRIBUTING.md | LICENSE | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) ;;
-              *) code=true ;;
-              esac
-            done <<< "$files"
-          fi
-          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          set -o pipefail
+          bash scripts/ci-summary.sh --changed | tee -a "$GITHUB_OUTPUT"
 
   test:
     name: Tests (smoke suite and unit tests)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.hosted_mac == 'true'
     # Explicit image, never *-latest.
     runs-on: macos-26
     timeout-minutes: 20
@@ -76,13 +59,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # pandoc drives the `spacedown docx` checks, entr the --watch check. The image
-      # already has node, python3 and Google Chrome (the headless browser checks).
+      # The same pinned tools as the machine of scripts/mac-check.sh, so that both judge alike.
       - name: Install test tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: brew install pandoc entr
+        run: |
+          bash scripts/ci-tools.sh "$RUNNER_TEMP/tools" --all
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          printf '%s=%s\n' BROWSER "$RUNNER_TEMP/tools/bin/chrome" \
+            SPACEDOWN_TEST_BROWSER "$RUNNER_TEMP/tools/bin/chrome" >> "$GITHUB_ENV"
 
       - name: Tool versions
         run: |
@@ -91,28 +74,16 @@ jobs:
           python3 --version
           pandoc --version | head -1
 
-      # Stock /bin/bash (3.2) on purpose: it is what a fresh Mac runs. A parse error
-      # under 3.2 once ended the suite early with exit 0, so the step also requires
-      # the summary line that only a complete run prints.
-      - name: Smoke suite
-        run: |
-          set -o pipefail
-          for f in tests/*.sh; do /bin/bash -n "$f"; done
-          /bin/bash tests/smoke.sh | tee "$RUNNER_TEMP/smoke.log"
-          grep -Eq '^smoke: all [0-9]+ passed$' "$RUNNER_TEMP/smoke.log"
-
-      - name: Unit tests outside the smoke suite
-        run: |
-          /bin/bash tests/katex-one-test.sh
-          /bin/bash tests/size-budget-test.sh
-          /bin/bash tests/release-notes-test.sh
-          /bin/bash tests/safari-agent-test.sh
-          node tests/hljs-bundle-test.js
+      # The same list of tests as a push and scripts/mac-check.sh, under stock /bin/bash (3.2).
+      - name: Tests
+        env:
+          TEST_NO_SKIP: "1"
+        run: /bin/bash scripts/check.sh --tests
 
   build:
     name: Build the app (unsigned, not installed)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.hosted_mac == 'true'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -133,8 +104,9 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install xcodegen
 
-      # NO_INSTALL=1 stops after the ad hoc signature: nothing is installed,
-      # registered or launched.
+      # NO_INSTALL=1 stops after the ad hoc signature: nothing is installed, registered or
+      # launched. No size budget here: it is measured with the Xcode of the release, and the one
+      # of this image makes the same app 100 KB larger. scripts/mac-check.sh has the budget.
       - name: Build
         env:
           NO_INSTALL: "1"
@@ -150,7 +122,7 @@ jobs:
   intel:
     name: Intel Mac (x86_64 slice)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.hosted_mac == 'true'
     runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
@@ -168,7 +140,7 @@ jobs:
       # Not Homebrew: it has no Intel bottles any more and compiles from source here.
       - name: Install build and test tools
         run: |
-          bash scripts/ci-intel-tools.sh "$RUNNER_TEMP/tools"
+          bash scripts/ci-tools.sh "$RUNNER_TEMP/tools"
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
 
       - name: Tool versions
@@ -223,29 +195,32 @@ jobs:
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
-  # The one CI check a ruleset requires. It always runs and fails when the
-  # filter failed or any job failed or was cancelled; a skipped job (a docs-only
-  # change) passes. Without always() a red test would skip this job, and a
-  # skipped required check counts as passing.
+  # The one check of this file a ruleset requires. It always runs. Without always() a red test
+  # would skip this job, and a skipped required check counts as passing.
+  # On a pull request from this repo it is red until scripts/mac-check.sh has posted its status
+  # on the head; that script then starts this job again.
   summary:
     name: CI summary
     if: always()
     needs: [changes, test, build, actionlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      statuses: read
     steps:
-      - env:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What this change needs is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           CHANGES: ${{ needs.changes.result }}
           TEST: ${{ needs.test.result }}
           BUILD: ${{ needs.build.result }}
           ACTIONLINT: ${{ needs.actionlint.result }}
-        run: |
-          echo "changes=$CHANGES test=$TEST build=$BUILD actionlint=$ACTIONLINT"
-          [ "$CHANGES" = success ] || { echo "the owners and paths job did not succeed"; exit 1; }
-          for r in "$TEST" "$BUILD" "$ACTIONLINT"; do
-            case "$r" in
-            success | skipped) ;;
-            *) echo "a CI job ended $r"; exit 1 ;;
-            esac
-          done
-          echo "CI summary: pass"
+          CODE: ${{ needs.changes.outputs.code }}
+          OWN_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/ci-summary.sh

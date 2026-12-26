@@ -10,7 +10,7 @@ Run every command from the repo root of your worktree. The rules behind each ste
 ## 1. Size the work and check the doors
 
 - Tiny (a typo, a comment, a doc line), normal (one feature or fix) or full: `AGENTS.md`, "Size the work".
-- Read the "Doors" table in `AGENTS.md`. If your change touches a door (a frozen file, a release or signing script, a bundle id, LICENSE or TRADEMARKS, a CI workflow), stop and ask a maintainer before you edit. A full change posts its plan in the PR body first.
+- Read the "One-way doors" table in `AGENTS.md`. If your change touches a door (a frozen file, a release or signing script, a bundle id, LICENSE or TRADEMARKS, a CI workflow), stop and ask a maintainer before you edit. A full change posts its plan in the PR body first.
 
 ## 2. Branch in a worktree
 
@@ -25,7 +25,7 @@ cd .claude/worktrees/<slug>
 
 ## 3. Build
 
-- Make the change. Run the command for your area from `AGENTS.md`, "Commands". While you iterate, `bash scripts/check.sh --quick` runs the unit tests and the render core tests; the full run is step 5.
+- Make the change. Run the command for your area from `AGENTS.md`, "Commands". While you iterate, `bash scripts/tests.sh --quick` runs the unit tests and the render core tests; the full run is step 5.
 - One logical change per commit. Subject `type(scope): subject`, 72 characters or less. Stage explicit paths. Never stage `build/`, rendered `.html`, `.DS_Store`, keys or profiles.
 - No em or en dashes in code, comments or docs. Fix any doc your change makes wrong in the same PR.
 - A change to what the panel or a page shows: run the `ui-change` skill too.
@@ -46,7 +46,7 @@ no-proof: <why no behavior changes>
 bash scripts/check.sh
 ```
 
-It runs the syntax check, the smoke suite under `/bin/bash`, the unit tests, the agent harness tests and `actionlint` when installed. A red check prints `FAIL <reason>` and a `fix:` line: do what it says, rerun. Exit 0 is the bar. Then run what it says it did not run (the app build for Swift, Xcode project or Quick Look resource changes: `NO_INSTALL=1 integrations/build-safari.sh`).
+It runs the owner table, the leak scans, the PR shape and every test (`scripts/tests.sh`, under `/bin/bash`). Before the PR is open, put its body on the branch so that the PR shape can read it: `git config branch.<branch>.description "$(cat <file>)"`. A red part prints `FAIL` and a `fix:` line: do what it says, rerun. Exit 0 is the bar. Then run what it does not run (the app build and size for Swift, Xcode project or Quick Look resource changes: `bash scripts/tests.sh --app`).
 
 ## 6. Open the PR
 
@@ -55,8 +55,8 @@ git push -u origin <type>/<slug>
 gh pr create --title "<type(scope): subject>" --body-file <file>
 ```
 
-- Fill the body file from `.github/pull_request_template.md`: What, Demo, Proof, Notes, and the license checkbox. The title becomes the commit subject on `main`.
-- Say in Notes what you did not test and why. A change that needs a maintainer's yes (`AGENTS.md`, "Stop and ask") says so there.
+- Fill the body file from `.github/pull_request_template.md`: What, Demo, Proof, Bookkeeping (`Closes #<n>` or `no-board-row: <reason>`), and the license checkbox. The title becomes the commit subject on `main`.
+- Say in Bookkeeping what you did not test and why. A change that needs a maintainer's yes (`AGENTS.md`, "Stop and ask") says so there.
 
 ## 7. CI, then stop
 
@@ -64,8 +64,9 @@ gh pr create --title "<type(scope): subject>" --body-file <file>
 gh pr checks <n> --watch
 ```
 
+- A PR from a branch of this repo: `CI summary` stays red until a maintainer runs `bash scripts/mac-check.sh <n>` on the final head. It posts the status and starts `CI summary` again. A PR from a fork gets the hosted Mac jobs, nobody has to do anything.
 - Red: read `gh run view <run-id> --log-failed`, fix, push, watch again. A first-time contributor's run waits for a maintainer to approve it.
-- All green: a maintainer merges (squash). Do not merge your own PR unless a maintainer told you to. Never use `--admin`, never skip a check, never edit `tests/known-failures.txt` without a yes.
+- All green: a maintainer merges (squash). The command is `bash scripts/pr-merge.sh <n>`. Do not merge your own PR unless a maintainer told you to. Never use `--admin`, never skip a check, never edit `tests/known-failures.txt` without a yes.
 - After the merge, from the main checkout: `git worktree remove .claude/worktrees/<slug>` and `git branch -d <type>/<slug>`.
 
 ## Lessons

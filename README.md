@@ -62,7 +62,7 @@ The viewer is free: the Quick Look preview, the `spacedown` CLI and the MCP serv
 
 The CLI is a single bash script plus the `assets/` folder next to it. It renders HTML with the Quick Look JavaScript core under `osascript -l JavaScript`, so it needs macOS and nothing else: no `pandoc`, no `python3`. The Quick Look panel carries the same iA look as the default `ia` theme.
 
-**With the app.** From the next release, `Spacedown.app` carries the CLI at `Contents/Resources/cli/bin/spacedown`, with the assets it needs beside it, and the cask will link it. Until then, link a source checkout (below) or, with a build that has it, link it yourself: `ln -sfn /Applications/Spacedown.app/Contents/Resources/cli/bin/spacedown ~/.local/bin/spacedown`. Inside the app the CLI reads the render core from the app's own Quick Look extension, so it carries no second copy; the iA fonts are not embedded in that copy, so install them (`assets/fonts/ia` in the repo) or the page falls back to system fonts. The Mac App Store build does not carry the CLI. `pandoc` is optional (see `spacedown docx`).
+**With the app.** Since 1.3.0, `Spacedown.app` carries the CLI at `Contents/Resources/cli/bin/spacedown`, with the assets it needs beside it, and the Homebrew cask links it as `spacedown`. With the app from the release page, link it yourself: `ln -sfn /Applications/Spacedown.app/Contents/Resources/cli/bin/spacedown ~/.local/bin/spacedown`. Inside the app the CLI reads the render core from the app's own Quick Look extension, so it carries no second copy; the iA fonts are not embedded in that copy, so install them (`assets/fonts/ia` in the repo) or the page falls back to system fonts. The Mac App Store build does not carry the CLI. `pandoc` is optional (see `spacedown docx`).
 
 **From source.**
 
@@ -239,7 +239,7 @@ The Safari extension must be App-Sandboxed to load, and a sandboxed extension ca
 
 ## Contributing
 
-Bug reports, fixes and features are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) takes you from a fresh clone to a green test run (`bash tests/smoke.sh`) and covers commits, PRs and issues. The rules every change follows are in [AGENTS.md](AGENTS.md), and [docs/README.md](docs/README.md) indexes the developer docs: [development](docs/dev/development.md), [testing](docs/dev/testing.md) and [releasing](docs/dev/release.md).
+Bug reports, fixes and features are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) takes you from a fresh clone to a green test run (`bash tests/smoke.sh`) and covers commits, PRs and issues. The rules every change follows are in [AGENTS.md](AGENTS.md), and [docs/README.md](docs/README.md) indexes the developer docs: [development](docs/dev/development.md), [testing](docs/dev/testing.md) and [releasing](docs/team/release.md).
 
 ## Credits
 

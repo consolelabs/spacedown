@@ -10,7 +10,7 @@
 #   OP_VAULT               the 1Password vault that holds the App Store Connect API key item
 #   ASC_OP_ITEM            the API key item's title, or the end of it
 #   REVIEW_CONTACT_BUNDLE  bundle id of a team app whose latest review contact is copied
-import hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
+import hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 
 
 def need(name, what):
@@ -30,7 +30,8 @@ VAULT = need("OP_VAULT", "name the 1Password vault that holds the App Store Conn
 ASC_ITEM = need("ASC_OP_ITEM", "name the 1Password item (title or its end) that holds the API key")
 CONTACT_BUNDLE = need("REVIEW_CONTACT_BUNDLE", "give the bundle id of the team app whose review contact is copied")
 BUNDLE = "dfoundation.spacedown"
-VERSION = "1.2.0"
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../integrations/safari/quick-look/project.yml")) as f:
+    VERSION = re.search(r'MARKETING_VERSION: "([^"]+)"', f.read()).group(1)
 
 meta = json.load(open(args[0]))
 shots = args[1:]

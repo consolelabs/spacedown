@@ -5,32 +5,35 @@ Every test runs from the repo root on macOS. Setup and prerequisites: [CONTRIBUT
 ## One command
 
 ```bash
-bash scripts/check.sh          # every row marked "yes" below that needs no GUI, plus the agent harness tests; exit 0 is the bar
-bash scripts/check.sh --quick  # skips the smoke suite (runs the render core tests instead), for the inner loop
+bash scripts/check.sh            # Repokit's checks (owners, leak scans, PR shape), then every test; exit 0 is the bar
+bash scripts/check.sh --static   # the same without the tests: seconds; the pre-push hook runs it
+bash scripts/tests.sh --quick    # the tests without the smoke suite, for the inner loop
+bash scripts/tests.sh --app      # the app build and its size budget
 ```
 
-It runs the smoke suite under `/bin/bash`, the three unit tests, `/bin/bash -n` on every `tests/*.sh`, the agent guard and kit hook tests, and `actionlint` when it is installed. It does not build the app or open the Quick Look panel. Run the full form before you open a PR.
+`scripts/tests.sh` is the one list of tests. It runs the parts at the same time (`--list` names them, `--part <name>` runs one with its output, `TEST_JOBS=<n>` sets how many at once), under `/bin/bash`. A new test file needs a line there: `scripts/test-check.sh` fails without it. Run the full `check.sh` before you open a PR.
 
 ## Tiers
 
-| Tier | Command | What it covers | CI |
+| Tier | Command | What it covers | In the pull request check |
 |---|---|---|---|
 | Smoke suite | `bash tests/smoke.sh` | The CLI contract, the reading chrome, themes, fonts, `spacedown docx`, reading modes, the Skim parity check, the app bundle wiring, `--shot`, KaTeX, the plug-ins and the MCP server. It also runs the Quick Look render tests | yes |
 | KaTeX | `bash tests/katex-one-test.sh [<built Spacedown.app>]` | One pinned KaTeX for script, stylesheet and fonts; the panel page and the CLI page both typeset the math fixture with every font loaded | yes (without an app) |
-| Size budget | `bash tests/size-budget-test.sh` | `scripts/size-budget` passes a small app and fails an oversized one | yes |
+| Size budget | `bash tests/size-budget-test.sh` | `scripts/size-budget` passes a small app and fails an oversized one. The real app is measured by `scripts/tests.sh --app`, which keeps room for the signature a release adds | yes |
 | Release notes | `bash tests/release-notes-test.sh` | `scripts/release-notes.sh` prints one CHANGELOG section and fails on a missing or empty one; the CHANGELOG has notes for the version in `project.yml` | yes |
 | Safari LaunchAgent | `bash tests/safari-agent-test.sh` | `build-safari.sh --with-safari` on a temporary HOME with a fake `launchctl`: fresh install, upgrade from the old label, restore on a load failure, a foreign plist and a custom starter left in place (macOS) | yes |
-| Space bar status | `bash tests/space-bar-test.sh` | The decision behind "Spacedown opens your documents" in Settings: every state, every change, the times. Compiles the two window files, opens no window | no: `scripts/check.sh` runs it |
-| Reading tab | `bash tests/reading-tab-test.sh` | The rows of the Reading tab, what they store, Restore defaults, and the sample page on top. Opens no window | no: `scripts/check.sh` runs it |
+| Space bar status | `bash tests/space-bar-test.sh` | The decision behind "Spacedown opens your documents" in Settings: every state, every change, the times. Compiles the two window files, opens no window | yes |
+| Reading tab | `bash tests/reading-tab-test.sh` | The rows of the Reading tab, what they store, Restore defaults, and the sample page on top. Opens no window | yes |
 | highlight.js | `node tests/hljs-bundle-test.js` | The custom highlight.js build knows every language the preview promises and stays small | yes |
 | Render core | `node integrations/safari/quick-look/test-render.js` (and `test-contract.js`, `test-boxdraw.js`, `test-xray.js`, `test-present.js`, `test-reading-off.js`) | One part of the render core, fast; the smoke suite runs all of them | through smoke |
 | Preview host | `bash integrations/safari/quick-look/test-host.sh` | The two hosts of the core without a panel: the Swift side of the preview (facts, picture states, window height, what it remembers) and the facts of the browser page (needs `swiftc`, skips without) | through smoke |
-| App build | `NO_INSTALL=1 integrations/build-safari.sh --with-safari` | The app, both extensions and the render helper compile and sign ad hoc | yes |
-| Intel slice | `NO_INSTALL=1 integrations/build-safari.sh --with-safari`, then `bash tests/intel-slice-test.sh <built Spacedown.app>` | Every Mach-O in the app has arm64 and x86_64, and the bundled CLI renders under `arch -x86_64`; CI runs it, with the smoke suite, on a hosted Intel runner (`REQUIRE_INTEL=1` fails on any other host) | yes, the `Intel Mac (x86_64 slice)` job, not required: its build step took 6 to 12 minutes and hung once in four runs, so `CI summary` does not wait for it |
+| App build | `bash scripts/tests.sh --app` | The app, both extensions and the render helper compile and sign ad hoc, and the app and its dmg stay under the size budget of a release. The hosted Macs build only: their Xcode makes another size | yes |
+| Intel slice | `NO_INSTALL=1 integrations/build-safari.sh --with-safari`, then `bash tests/intel-slice-test.sh <built Spacedown.app>` | Every Mach-O in the app has arm64 and x86_64, and the bundled CLI renders under `arch -x86_64`; CI runs it, with the smoke suite, on a hosted Intel runner (`REQUIRE_INTEL=1` fails on any other host) | yes, the `Intel Mac (x86_64 slice)` job, on forks and on `main`, not required: its build step took 6 to 12 minutes and hung once in four runs, so `CI summary` does not wait for it |
 | Panel network | `node integrations/safari/quick-look/test-panel-network.js` | The Quick Look page, its policy taken out, asks a listener for nothing in a headless browser (needs `swiftc` and a Chromium browser, skips without) | through smoke |
 | Workflow lint | `actionlint` | `.github/workflows/` | yes |
-| Owners | `bash scripts/check-owners.sh` | Every script and workflow has its own line in `.github/CODEOWNERS` | yes |
-| PR shape | `bash scripts/pr-shape-test.sh`; one PR by hand: `PR_TITLE=... PR_BODY=... BASE_SHA=... HEAD_SHA=... bash scripts/pr-shape.sh` | The PR title, the proof file or `no-proof:` line, the issue link | yes, on every PR |
+| Owners | `bash scripts/check-owners.sh` | Every script, git hook and workflow has a row in [team/OWNERS.md](../team/OWNERS.md) | yes, and `pr-checks` |
+| PR shape | `PR_TITLE=... PR_BODY=... BASE_SHA=... HEAD_SHA=... bash scripts/pr-shape.sh` (from Repokit) | The PR title, the proof file or `no-proof:` line, the issue link, dashes, `shellcheck` on changed scripts, the changelog rule | yes, and `pr-checks` |
+| Agent guards and CI scripts | `bash scripts/tests.sh --static` | `repo-guard.sh` and the frozen list, `ci-summary.sh`, `mac-check.sh` and `release-all.sh` with stand-ins, the kit hook, the lesson index | yes |
 | Live panel | `integrations/build-safari.sh`, then press space on a `.md` file in Finder | What the real Quick Look panel shows | no: local only, in a macOS VM or a clean macOS user, never on a daily-use Mac |
 
 `bash tests/smoke.sh` ends with `smoke: all N passed` and exit 0. A failure prints `FAIL:` lines, then `smoke: N passed, M FAILED`, and exit 1.
@@ -55,11 +58,13 @@ A section skips (with a `skip:` line, not a failure) when its tool is missing:
 
 Two tools fail instead of skipping. Without pandoc the `docx` section fails, because the iA-look `.docx` needs pandoc. Without node the box-drawing, X-ray and Present plug-in checks fail. Install both.
 
-CI installs all of them, so nothing skips there. Check your own run for `skip:` lines before you call it green.
+The hosted Mac jobs and the check machine have all of them and set `TEST_NO_SKIP=1`: there a skipped check is a red one. On your own Mac look for the `note` lines before you call it green. `scripts/ci-tools.sh <dir> --all` puts every tool, pinned, in one folder.
+
+`--shot --offline` can be red with Helium on a Mac where Helium never ran: it holds back the picture of the page and writes no screenshot. Name another browser in `BROWSER` and `SPACEDOWN_TEST_BROWSER`.
 
 ## bash 3.2
 
-macOS ships bash 3.2 as `/bin/bash`, and CI runs the suite with it. Write test and build scripts that run under 3.2: no associative arrays, no `mapfile`, no `${var,,}`, and no heredoc inside `$( )` (3.2 misparses it; write the heredoc to a temp file first). CI runs `/bin/bash -n` on every `tests/*.sh`.
+macOS ships bash 3.2 as `/bin/bash`, and CI runs the suite with it. Write test and build scripts that run under 3.2: no associative arrays, no `mapfile`, no `${var,,}`, and no heredoc inside `$( )` (3.2 misparses it; write the heredoc to a temp file first). `scripts/tests.sh --static` runs `/bin/bash -n` on every script.
 
 ## Merge checks
 
@@ -67,12 +72,26 @@ A ruleset on `main` requires a PR, squash merge only, and two checks; it blocks 
 
 | Check | Workflow | Runs | Passes when |
 |---|---|---|---|
-| `PR shape` | `.github/workflows/pr-shape.yml` | every PR, again when the title or body is edited | the title is `type(scope): subject` (72 characters or less), the PR adds a proof file with a negative control or its body has a `no-proof: <reason>` line, and any `Closes #<n>` names a real number |
-| `CI summary` | `.github/workflows/ci.yml` | every PR and every push to `main` | the owner check passed and every CI job passed or was skipped |
+| `pr-checks` | `.github/workflows/repokit.yml` | every PR that is not a draft, again when the title or body is edited | the PR shape is right, every script has an owner, no secret and no private data. It runs the scripts of `main` and reads the PR as data |
+| `CI summary` | `.github/workflows/ci.yml` | every PR and every push to `main` | the workflow lint is green, and the Mac checks this change needs are green |
 
-A docs-only change (`docs/`, `site/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `LICENSE`, the issue and PR templates) skips the test and build jobs, and `CI summary` still reports. `README.md` is not docs-only here: the MCP test reads it.
+Who runs the Mac checks (`scripts/ci-summary.sh` decides, `scripts/test-ci-summary.sh` tests each case):
 
-`PR shape` runs `scripts/pr-shape.sh` from the base branch and runs no code from the PR, so a PR cannot change the script that judges it. A change to `scripts/pr-shape.sh` is tested in CI (`Owners and changed paths`) and takes effect for the PRs after it merges. The workflow file itself still comes from the PR; the maintainer reviews any change to it.
+```
+ documentation only ───────────────► nobody
+ a PR from a branch of this repo ──► a maintainer: bash scripts/mac-check.sh <n>
+                                     throwaway macOS machine ──► status "mac-check" on the head ──► CI summary
+ a PR from a fork ─────────────────► the hosted Mac jobs of GitHub: a fork never runs on a machine of ours
+ main after a merge, by hand ──────► the hosted Mac jobs, with the Intel one
+```
+
+Documentation here is `docs/`, `site/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `LICENSE` and the issue and PR templates. `README.md` is not: the MCP test reads it.
+
+The status counts only on the exact head of the PR, only from a person who may write to this repo, and only the newest one. A push needs a new run. The head must contain the newest `main`; the script stops otherwise. `CI summary` is red until it is there; `mac-check.sh` starts it again.
+
+### The check machine
+
+`scripts/mac-check.sh` needs `lume`, `gh`, `jq`, `repokit`, and a base machine: a macOS guest with Xcode, reached with an ssh key. Make it once with `bash scripts/mac-check.sh --setup <lume machine that has Xcode>`; the same after a new Xcode or a new pin in `scripts/ci-tools.sh`. Each run clones it, checks the clean head in the clone, and deletes the clone. macOS runs two guests at once: with both places taken the script tries the next Mac in `MAC_CHECK_HOSTS`, then stops and posts nothing. Start it from a checkout of `main` or of your own branch, never from a fork you checked out: the script itself runs on your Mac. `--help` lists the settings.
 
 ## Known failures
 

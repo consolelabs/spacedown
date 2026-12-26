@@ -11,6 +11,7 @@ The root [README.md](../README.md) is the user guide: install, use, the CLI, the
 | [implementation-notes/](implementation-notes/) | Maintainers | Per-change notes: only what differed from the brief |
 | [verification/](verification/) | Anyone tracing a change | Proof files, one per PR. Dated records: add, never rewrite |
 | [implementation-notes/](implementation-notes/) | Maintainers and contributors | Per change: the decisions the brief did not make, tradeoffs, open questions |
+| [team/](team/) | Maintainers | How to release, and who owns each script |
 | [images/](images/) | The README | Screenshots |
 | [app-store/](app-store/) | Maintainers | The App Store listing data and screenshots |
 
@@ -47,21 +48,23 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 
 | Doc | What it covers |
 |---|---|
-| [dev/release.md](dev/release.md) | The release flow, what it needs by role, the store scripts, what to do when it stops |
+| [team/TEAM-WORKFLOW.md](team/TEAM-WORKFLOW.md) | The reason behind each rule of AGENTS.md that carries an ID |
+| [team/release.md](team/release.md) | The release flow, what it needs by role, the store scripts, what to do when it stops |
 | [app-store/metadata.json](app-store/metadata.json) | The App Store listing text `scripts/asc_listing.py` uploads |
 
 ## Elsewhere in the repo
 
 | File | What it is |
 |---|---|
-| `../.github/workflows/ci.yml` | CI: the owner check, tests, the app build, the workflow lint, and the `CI summary` check a merge needs |
-| `../.github/workflows/pr-shape.yml` | The `PR shape` check on every PR: title, proof, issue link ([dev/testing.md](dev/testing.md#merge-checks)) |
-| `../.github/CODEOWNERS` | Who owns what; every script and workflow has its own line (`scripts/check-owners.sh`) |
-| `../.github/pull_request_template.md` | The PR body: What, Demo, Proof, Notes |
+| `../.github/workflows/ci.yml` | CI: tests and the app build for forks and `main`, the workflow lint, and the `CI summary` check a merge needs |
+| `../.github/workflows/repokit.yml` | The `pr-checks` job on every PR: title, proof, issue link, owners, leaks ([dev/testing.md](dev/testing.md#merge-checks)) |
+| [team/OWNERS.md](team/OWNERS.md) | Who owns each script, git hook and workflow (`scripts/check-owners.sh`) |
+| `../kit.toml`, `../.repokit/` | Settings of Repokit, where the harness of this repo comes from, and its record of the files it wrote |
+| `../.github/pull_request_template.md` | The PR body: What, Demo, Proof, Bookkeeping |
 | `../.github/dependabot.yml` | Weekly, grouped updates for the GitHub Actions the workflows use |
 | `../.github/ISSUE_TEMPLATE/` | The bug report and the feature or task forms |
 | `../tests/known-failures.txt` | Checks that are red on purpose, with the reason; empty means all must pass |
 | `../.kit.toml` | Settings for the optional agent kit |
-| `../scripts/check.sh` | The one local command before a push: syntax check, smoke suite, unit tests, agent harness tests, `actionlint` ([dev/testing.md](dev/testing.md)) |
+| `../scripts/check.sh` | The one local command before a push: owners, leak scans, PR shape, then every test (`../scripts/tests.sh`) ([dev/testing.md](dev/testing.md)) |
 | `../.claude/skills/` | Agent playbooks: `ship-pr` (issue to green PR) and `ui-change` (what the panel or a page shows) |
 | `../.claude/memory/MEMORY.md` | The lesson index agents read at session start; how to add one is in [AGENTS.md](../AGENTS.md), "Lessons" |

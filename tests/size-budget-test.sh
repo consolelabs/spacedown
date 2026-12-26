@@ -22,6 +22,11 @@ OUT="$("$BUDGET" "$T/big.app" 2>&1)"; rc=$?
 if [[ $rc -eq 1 && "$OUT" == *"FAIL app is"* && "$OUT" == *"oversized"* ]]; then ok "3.3 MB app fails and names the biggest file"; else no "3.3 MB app fails and names the biggest file (rc=$rc)"; fi
 OUT="$("$BUDGET" "$T/small.app" "$T/big.dmg" 2>&1)"; rc=$?
 if [[ $rc -eq 1 && "$OUT" == *"FAIL dmg is"* ]]; then ok "1.8 MB dmg fails"; else no "1.8 MB dmg fails (rc=$rc)"; fi
+# An ad hoc build one step under the limit: fine as a signed app, too big once a signature is added.
+export APP_BUDGET_BYTES=1550000
+if "$BUDGET" "$T/small.app" >/dev/null 2>&1; then ok "1.5 MB app fits a limit of 1.55 MB"; else no "1.5 MB app fits a limit of 1.55 MB"; fi
+if "$BUDGET" --unsigned "$T/small.app" >/dev/null 2>&1; then no "--unsigned keeps room for the signature"; else ok "--unsigned keeps room for the signature"; fi
+unset APP_BUDGET_BYTES
 "$BUDGET" "$T/missing.app" >/dev/null 2>&1; rc=$?
 if [[ $rc -eq 64 ]]; then ok "a missing app is a usage error"; else no "a missing app is a usage error (rc=$rc)"; fi
 
