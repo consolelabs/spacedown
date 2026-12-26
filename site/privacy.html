@@ -23,11 +23,11 @@
 <h1>Spacedown privacy policy</h1>
 <p><strong>Spacedown collects no data.</strong></p>
 <ul>
-<li>The Quick Look extension renders the file you preview on your Mac, in process. It makes no network requests; its content security policy blocks remote content.</li>
+<li>The Quick Look extension renders the file you preview on your Mac, in process, and asks nothing of the network. A picture with a web address is not loaded; a box with its address stands in its place.</li>
 <li>The app has no accounts, analytics, crash reporting, advertising or tracking.</li>
 <li>Nothing you preview leaves your Mac.</li>
 </ul>
-<p>The optional Safari drop extension and the command-line tool, available when you build from source, also run locally. The command-line tool's browser output loads KaTeX from a public CDN to render math; no document content is sent.</p>
+<p>The optional Safari drop extension and the command-line tool, available when you build from source, also run locally. The command-line tool writes an HTML page and makes no network requests itself. When you open that page, your browser loads the web pictures the document names. So does the private browser that takes a screenshot with <code>--shot</code>, unless you add <code>--offline</code>.</p>
 <p>Questions: open an issue at <a href="https://github.com/consolelabs/spacedown/issues">github.com/consolelabs/spacedown/issues</a>.</p>
 <p><a href="https://console.so">Console Labs</a>, 2026.</p>
 </main>

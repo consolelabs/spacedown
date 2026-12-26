@@ -8,6 +8,10 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+This version also brings everything under 1.2.0 below, which was not released on its own.
+
 ### Added
 
 - A line on top of the document says how long it takes to read, when it was last changed and how many tasks are open. A document under 50 words has the line only when it has new passages.
@@ -27,7 +31,18 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 - Long lines of code go on below, behind a small arrow. Copied text has no arrow and no extra line break. Drawings made of characters stay as they are.
 - A picture that cannot be shown leaves a box with its name and what you can do, not a broken icon.
 - The welcome window finds out by itself whether Spacedown opens your documents. It no longer asks you.
+- HTML written inside a document keeps text formatting, headings, lists, tables, links, images, `<details>` and task checkboxes. Other elements, inline styles and inline SVG are left out.
+- The Quick Look preview loads nothing from the web. A picture with a web address leaves a box with its address; the page in the browser still shows the picture.
 - `spacedown --shot` warns only about a table that has to scroll sideways. A wide table that takes the window and fits is no longer named.
+- After an update by hand, open the app once. Until then the space bar does not show your documents in Spacedown.
+
+### Security
+
+- HTML inside a document is cleaned before it is shown, in the Quick Look preview and in the page in your browser.
+
+### For developers
+
+- The size budget is 3.2 MB for the app and 1.7 MB for the dmg, measured again on the release build.
 
 ## [1.2.0] - 2026-11-21
 
@@ -96,6 +111,7 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 This release and every release before it are MIT licensed.
 
-[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.2.0...HEAD
-[1.2.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.2.0
+[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0
+[1.2.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0
 [1.1.0]: https://github.com/consolelabs/spacedown/releases/tag/v1.1.0

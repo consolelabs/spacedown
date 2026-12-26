@@ -111,6 +111,10 @@ check("over 8 MB: too-large, with its size", state(s, "big.png") == "too-large" 
 check("an address on the web: web", state(s, "https://example.com/a.png") == "web" && state(s, "//example.com/b.png") == "web")
 check("anything else: unsupported, and a pipe does not hold the preview",
       ["notes.pdf", "pipe.png", "file:///tmp/x.png", ""].allSatisfy { state(s, $0) == "unsupported" })
+check("an address on the web as a browser reads it: web", ["HTTP://h.example/a.png", "http:h.example/a.png", "https:/h.example/a.png", "\\\\h.example/a.png",
+      "/\\h.example/a.png", " \thttp://h.example/a.png", "ht\ntp://h.example/a.png", "/\t/h.example/a.png"].allSatisfy { state(pictureStates([$0], relativeTo: doc), $0) == "web" })
+check("a data: picture with a space before it, and a colon in a folder: as a browser reads them", state(pictureStates([" data:image/png;base64,AA"], relativeTo: doc), " data:image/png;base64,AA") == "ok"
+      && state(pictureStates(["sub/a:b.png"], relativeTo: doc), "sub/a:b.png") == "missing")
 check("a data: picture is ok", state(s, "data:image/png;base64,AA") == "ok")
 let seven = (1...4).map { "seven\($0).png" }
 let budget = pictureStates(seven, relativeTo: doc)
@@ -141,6 +145,8 @@ let entity = open("<img src=\"a&amp;b.png\">\n\n![](a&b.png)", doc)
 check("a picture whose address holds an entity is found and shown", !entity.pictures.isEmpty
       && entity.pictures.values.allSatisfy { ($0 as? [String: Any])?["state"] as? String == "ok" }
       && entity.page.components(separatedBy: "src=\"data:image/png").count == 3)
+let number = open("<img src=\"a&#38;b.png\"> <img src=\"a&#x26;b.png\">", doc)
+check("the same with number entities", number.pictures.count == 1 && number.page.components(separatedBy: "src=\"data:image/png").count == 3)
 check("top stands before the document", first.page.range(of: "probe-top")!.lowerBound < first.page.range(of: "<h1")!.lowerBound)
 check("no wish: height 0. A wish comes through", first.height == 0 && open("# Tall", doc).height == 700)
 check("no memory returned: nothing is written", kept().isEmpty && first.facts["memory"] is NSNull)

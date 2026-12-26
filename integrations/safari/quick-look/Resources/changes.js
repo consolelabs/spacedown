@@ -165,7 +165,7 @@
         if (PASSAGE[tag] || BOX[tag]) close(tag, null, at, from);
         continue;
       }
-      if (SKIP[tag] && (tag !== "a" || /\sclass="footnote-ref"/.test(attrs))) {
+      if (SKIP[tag] && (tag !== "a" || /\sclass="footnote-ref"/.test(attrs) && /^<sup>\d+<\/sup><\/a>/.test(html.slice(from, from + 40)))) {
         SKIP[tag].lastIndex = from;
         var stop = SKIP[tag].exec(html);
         TAG.lastIndex = from = stop ? stop.index : html.length;

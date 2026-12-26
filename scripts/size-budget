@@ -5,18 +5,18 @@
 #   --unsigned  the app is an ad hoc build: keep room for what the Developer ID signature adds
 #               (72,000 bytes in the app, 34,000 in the dmg; 1.3.0 measured 70,524 and 32,237), so
 #               a pull request goes red for the growth that would stop the release.
-#   App budget  2.8 MB: the sum of the byte sizes of every file inside the .app.
-#   DMG budget  1.5 MB: the byte size of the .dmg file (it compresses, so it is the smaller number).
+#   App budget  3.2 MB: the sum of the byte sizes of every file inside the .app.
+#   DMG budget  1.7 MB: the byte size of the .dmg file (it compresses, so it is the smaller number).
 # MB means 1,000,000 bytes (what Finder shows). Override with APP_BUDGET_BYTES / DMG_BUDGET_BYTES.
 # Set from the release build as scripts/release.sh ships it (universal arm64 + x86_64, Developer
 # ID signed, CLI bundled, stripped, DMG as release.sh makes it), rounded up to the next 0.1 MB:
-#   app 2,732,097 bytes, dmg 1,428,054 bytes (docs/verification/r2-platform.md). The rounding is
+#   app 3,187,797 bytes, dmg 1,623,367 bytes (docs/verification/release-join.md). The rounding is
 #   the room for the notarization ticket. scripts/release.sh runs this check.
 # Prints both sizes and the biggest files in the app, and exits 1 when a budget is blown.
 set -euo pipefail
 
-APP_BUDGET="${APP_BUDGET_BYTES:-2800000}"
-DMG_BUDGET="${DMG_BUDGET_BYTES:-1500000}"
+APP_BUDGET="${APP_BUDGET_BYTES:-3200000}"
+DMG_BUDGET="${DMG_BUDGET_BYTES:-1700000}"
 if [[ "${1:-}" == --unsigned ]]; then
   APP_BUDGET=$((APP_BUDGET - 72000))
   DMG_BUDGET=$((DMG_BUDGET - 34000))

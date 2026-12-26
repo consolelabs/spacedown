@@ -835,6 +835,54 @@ else
   no "boxdraw suite failed (run integrations/safari/quick-look/test-boxdraw.js for the detail)"
 fi
 
+# 39f. Document HTML is sanitized at render time: the Quick Look panel runs page scripts
+#      whatever the page CSP says, so no script, handler or javascript: URL may reach any
+#      page. The payload matrix is test-sanitize.js, run through the core and through the
+#      CLI page (which the MCP render uses); here also the core under osascript, and one
+#      CLI page end to end, footnote text included (it skips SD.render).
+echo "[39f] render-time sanitizer"
+if command -v node >/dev/null 2>&1; then
+  mkdir -p "${TMP}/san"
+  if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-sanitize.js" --cli "$SPACEDOWN" "${TMP}/san" >/dev/null 2>&1; then
+    ok "sanitize payload matrix passes (core and CLI page)"
+  else
+    no "sanitize suite failed (run integrations/safari/quick-look/test-sanitize.js for the detail)"
+  fi
+else
+  ok "node absent, sanitize suite skipped"
+fi
+cat > "${TMP}/san-osa.js" <<'JXA'
+ObjC.import("Foundation");
+function run(argv) {
+  function read(f) { return $.NSString.stringWithContentsOfFileEncodingError(argv[0] + "/" + f, $.NSUTF8StringEncoding, null).js; }
+  read("load-order.txt").split("\n").forEach(function (f) {
+    f = f.trim();
+    if (f && f.charAt(0) !== "#") (0, eval)(read(f));
+  });
+  var b = SD.render("<script>X()</script>\n\n<img src=x onerror=X()> [a](javascript:X())\n", {}).body;
+  return [/<script|onerror|javascript:/i.test(b), /<img src="x">/.test(b)].join(" ");
+}
+JXA
+san_osa=$(osascript -l JavaScript "${TMP}/san-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
+if [[ "$san_osa" == "false true" ]]; then ok "osascript core strips script, handler and javascript: URL"; else no "osascript sanitize: $san_osa"; fi
+printf '# Hostile\n\n<script>window.SDPWN=1</script>\n\n<img src=x onerror="window.SDPWN=2"> [a](javascript:window.SDPWN=3)\n\nNote[^1].\n\n[^1]: <img src=y onerror="window.SDPWN=4"> <a href="javascript:window.SDPWN=5">b</a>\n' > "${TMP}/hostile.md"
+if "$SPACEDOWN" "${TMP}/hostile.md" --out "${TMP}/hostile.html" --no-open >/dev/null 2>&1 \
+   && ! grep -q 'SDPWN=' "${TMP}/hostile.html" && grep -q '<img src="y">' "${TMP}/hostile.html"; then
+  ok "CLI page carries no document script, body and footnotes"
+else
+  no "CLI page kept a document script (grep SDPWN= ${TMP}/hostile.html)"
+fi
+
+# 39g. The panel loads web pictures and does not hold to the page CSP, so the page itself must
+#      name none. A headless browser opens it and a listener writes down what it asks for.
+echo "[39g] the Quick Look page asks the network for nothing"
+set +e; node "${SCRIPT_DIR}/integrations/safari/quick-look/test-panel-network.js" >/dev/null 2>&1; rc=$?; set -e
+case $rc in
+  0) ok "panel network suite passes" ;;
+  3|127) echo "  skip: needs node, swiftc and a Chromium browser" ;;
+  *) no "panel network suite failed (run integrations/safari/quick-look/test-panel-network.js for the detail)" ;;
+esac
+
 fi  # quicklook
 
 if want render; then

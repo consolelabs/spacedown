@@ -2,9 +2,15 @@
 
 Node 0 of release 1. The seven feature nodes code against this file only. A change to a frozen file goes through a contract PR first, never inside a feature PR.
 
-## Read this first: the Finder panel runs no scripts
+## Read this first: build nothing on page scripts in the Finder panel
 
-The Quick Look extension is data-based (`QLIsDataBasedPreview`). It hands Quick Look an HTML string, and Quick Look renders that HTML with JavaScript off. The page CSP (`default-src 'none'`) blocks scripts too. Third-party extensions report the same limit; this repo has not tested it in a live panel.
+The Quick Look extension is data-based (`QLIsDataBasedPreview`). It hands Quick Look an HTML string. A live check on macOS 27.2.1 found that the panel runs inline scripts and does not enforce the page CSP (`default-src 'none'`), which Safari does enforce on the same page. So:
+
+- Document HTML never reaches a page as written. `ql-render.js` sanitizes marked's output at render time with a strict allowlist (`SD.sanitize`): no script, style, iframe, object, embed, form, meta, base, svg or math from the document, no `on*` attribute, and `href`/`src` only with no scheme or `http`, `https`, `mailto`, `tel` (plus `data:image/` for `src`). KaTeX, highlight.js, frontmatter, callouts and plug-in output are added after it. A host that adds document HTML outside `SD.render` (the CLI's footnotes) calls `SD.sanitize` on it. Code that changes tags after the sanitizer (local image embedding in the CLI and in the panel) matches only the shape it writes: a space, the name, a double-quoted value, repeated, with `&`, `"`, `'`, `<` and `>` escaped in the value.
+- The names of our controls are ours alone. `SD.sanitize` drops an `id` or `class` that starts with `sd-`, the id `TOC` on the CLI surface (its page has an outline with that id) and the classes of KaTeX, so a document cannot write a second switch, a false mark or a false box. `sd-scroll` and `sd-eq` on a `div` and `sd-data` on a `table` pass: the CLI writes them into the Markdown. A new control takes a name with `sd-`; page scripts look a thing up by more than its id when a heading could have it (`script#sd-src`).
+- The Quick Look page asks no other machine for anything. The core draws a box in the place of a web picture (`page.pictures`, state `web`), and the provider takes out every picture that is still not local or `data:` (`withoutWebPictures`), because the panel does not hold to the page CSP; `test-panel-network.js` checks it with a listener. The CLI page keeps web pictures.
+- Apple offers no switch to turn scripts off in a data-based reply (`QLPreviewReply` in the macOS 27.2 SDK has data, content type, encoding, attachments and title only). The supported way is a view-based preview with its own `WKWebView` and `allowsContentJavaScript = false`, an architecture change and a human call.
+- Page-time hooks still count as not running in the Finder panel: keys go to Finder there, and the feature must work without them.
 
 | Hook kind | Where it runs |
 |---|---|
@@ -35,6 +41,7 @@ A new plug-in file goes into this list through a contract PR. An osascript host 
 |---|---|---|
 | `SD.render(src, settings)` | `{ body, css, chrome, attrs, config }`, all strings except `config` | DOM-free. `settings` is any partial object, validated by `SD.config`. |
 | `SD.config(partial)` | the full settings object | defaults, plus every valid key of `partial`. Unknown keys and wrong types are dropped, ints are clamped, `0`/`1` count as booleans. Adds `surface` (`quicklook` default, `cli`, `app`, `test`). |
+| `SD.sanitize(html)` | HTML string | DOM-free allowlist sanitizer for document HTML; `SD.render` already applies it to the body |
 | `SD.boot(document, settings)` | `config` | page time: calls every `init`, adds one `keydown` listener, runs every `print` on `beforeprint` |
 | `SD.reset(document, settings)` | none | calls every `reset` |
 | `SD.register(plugin)` | `plugin` | replaces an earlier plugin with the same `id`; throws on a missing `id` |

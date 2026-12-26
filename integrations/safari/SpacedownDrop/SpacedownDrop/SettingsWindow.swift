@@ -928,7 +928,7 @@ final class ReadingSample {
 
     \(newPassage)| Day | From | To | Leaves | Arrives | What we do there |
     |---|---|---|---|---|---|
-    | Thursday | Port Arrel | Olmeda | 08:40 | 09:27 | Castle walk, then a swim in the harbor |
+    | Thursday | Port Arrel | Olmeda | 08:40 | 09:27 | Castle walk, and a swim in the harbor |
 
     ```sh
     exiftool -r -d "arrel/%Y-%m-%d" "-Directory<DateTimeOriginal" -ext jpg -ext heic ~/Pictures/Import --quiet
