@@ -1063,14 +1063,15 @@ if grep -q '<li' "${TMP}/list.html" && [[ $(grep -c 'type="checkbox"' "${TMP}/li
 echo "[table] a table right under a line of text is a table; a fenced one stays code"
 printf '**Performance**\n| Date | Amount |\n|------|--------|\n| 2021-01-21 | 100 |\n\n```\nlead\n| x | y |\n|---|---|\n```\n' > "${TMP}/tbl.md"
 "$SPACEDOWN" "${TMP}/tbl.md" --out "${TMP}/tbl.html" --no-open >/dev/null 2>&1 || true
-if grep -q '<th>Date</th>' "${TMP}/tbl.html" && grep -q '<td>2021-01-21</td>' "${TMP}/tbl.html" \
-   && ! grep -q '<th>x</th>' "${TMP}/tbl.html" \
+# The words of a cell may stand in the mark of their line (<a data-l=...>).
+if grep -Eq '<th>(<a [^>]*>)?Date<' "${TMP}/tbl.html" && grep -Eq '<td>(<a [^>]*>)?2021-01-21<' "${TMP}/tbl.html" \
+   && ! grep -Eq '<th>(<a [^>]*>)?x<' "${TMP}/tbl.html" \
    && ! grep -q '| Date |' "${TMP}/tbl.html" && grep -q '|---|---|' "${TMP}/tbl.html"; then ok "table without a preceding blank line"; else no "table folded into the paragraph as literal pipes"; fi
 
 echo "[table-empty] a header-only table gets one blank row; empty cells keep a line of height"
 printf '| Company | Reason |\n|---------|--------|\n' > "${TMP}/tbe.md"
 "$SPACEDOWN" "${TMP}/tbe.md" --out "${TMP}/tbe.html" --no-open >/dev/null 2>&1 || true
-if grep -q '<th>Company</th>' "${TMP}/tbe.html" && [[ $(sed -n '/<tbody>/,/<\/tbody>/p' "${TMP}/tbe.html" | grep -c '<td') -eq 2 ]] \
+if grep -Eq '<th>(<a [^>]*>)?Company<' "${TMP}/tbe.html" && [[ $(sed -n '/<tbody>/,/<\/tbody>/p' "${TMP}/tbe.html" | grep -c '<td') -eq 2 ]] \
    && grep -q 'td:empty::after' "${TMP}/tbe.html"; then ok "blank fill-in row"; else no "header-only table has no row, or empty cells collapse"; fi
 
 fi  # render
@@ -1205,7 +1206,7 @@ else
 fi
 
 echo "[polish-4] a bare URL becomes a link; the ia theme styles links as links"
-if grep -q '<a href="https://example.com"' "${TMP}/polish.html" \
+if grep -Eq '<a [^>]*href="https://example.com"' "${TMP}/polish.html" \
    && grep -q -- '--ia-link: #1d5fd1' "${TMP}/polish.html" \
    && grep -q -- '--ia-link: #7aa7ff' "${TMP}/polish.html" \
    && grep -q 'a:focus-visible' "${TMP}/polish.html"; then
