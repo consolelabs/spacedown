@@ -8,6 +8,27 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Copy with place</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>copyWithPlace</string>
+			<key>NSPortName</key>
+			<string>Spacedown</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.utf8-plain-text</string>
+				<string>com.apple.webarchive</string>
+			</array>
+		</dict>
+	</array>
 	<key>SFSafariWebExtensionConverterVersion</key>
 	<string>26.5</string>
 	<!-- macOS knows .md and .markdown only. Without a type of its own a file ending in .mdx,

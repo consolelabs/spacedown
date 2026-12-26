@@ -31,7 +31,7 @@ full_parts() {
     done
     unit_parts
 }
-unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs place-lines; }
+unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs place-lines place-service; }
 static_parts() { printf '%s\n' repo-guard syntax ci-summary mac-check release-all kit-hook check-list actionlint; }
 
 run_smoke() { # run_smoke <section>: the section must reach its last line, not only exit 0
@@ -89,6 +89,7 @@ part() {
     release-notes) /bin/bash tests/release-notes-test.sh ;;
     hljs) node tests/hljs-bundle-test.js ;;
     place-lines) node tests/place-lines-test.js ;;
+    place-service) /bin/bash tests/place-service-test.sh ;;
     render-core)
         for t in $RENDER_CORE; do node "integrations/safari/quick-look/$t.js" || { echo "$t failed"; rc=1; }; done
         return "$rc"

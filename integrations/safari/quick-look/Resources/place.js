@@ -35,7 +35,7 @@
   function read(html) {
     var out = [], text = "", row = null, waits = 0, open = [], name = "", first, last;
     var here = { pre: false, mark: null, list: false }, formula = false;
-    var re = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g, m;
+    var re = /<!--[\s\S]*?-->|<![a-zA-Z][^>]*>|<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g, m;
 
     function flush() {
       if (/\S/.test(text)) out.push(text.replace(/\s+$/, ""));

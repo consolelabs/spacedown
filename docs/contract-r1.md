@@ -230,7 +230,7 @@ The smoke suite runs a `test-<plug-in>.js` of the four Reading plug-ins as soon 
 
 Build check for any Swift or bundle change: `NO_INSTALL=1 bash integrations/build-safari.sh`. It runs headless, leaves the installed app alone and prints the built app path.
 
-Each app node gets one Swift file, already in the Xcode project. Keep new types in that file: a second file means a `project.pbxproj` edit, which is frozen. `AppDelegate.applicationDidFinishLaunching` already calls `SettingsWindow.install()`, then `Onboarding.start()`. Add a menu item from inside your own file.
+Each app node gets one Swift file, already in the Xcode project. Keep new types in that file: a second file means a `project.pbxproj` edit, which is frozen. `AppDelegate.applicationDidFinishLaunching` already calls `SettingsWindow.install()`, then `Onboarding.start()`, or `PlaceService.startedForIt()` when macOS starts the app for the Service "Copy with place" (APP `PlaceService.swift`). Add a menu item from inside your own file.
 
 ### Shared and frozen (contract PR only)
 
