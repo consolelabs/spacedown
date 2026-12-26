@@ -487,7 +487,7 @@ do_render() {
   log "rendering ${FILE} (${size_in} bytes) via the Quick Look core..."
   run_renderer "$FILE" "$OUT" "$STANDALONE" \
     "title=${TITLE}" "fontMode=${FONT_MODE}" "themeOverride=${SPACEDOWN_THEME_CSS:-}" \
-    "livereload=${LIVERELOAD}" "embedImages=${EMBED_IMAGES}" "embedFonts=${EMBED_FONTS}" \
+    "livereload=${LIVERELOAD}" "offline=${OFFLINE}" "embedImages=${EMBED_IMAGES}" "embedFonts=${EMBED_FONTS}" \
     "vscodeSettings=$(vscode_settings_path)" ${LINT_JSON:+"lintOut=${LINT_JSON}"} || return 2
   size_out="$(wc -c < "$OUT" | tr -d ' ')"
   log "wrote ${OUT} (${size_out} bytes)"

@@ -7,7 +7,7 @@
 // Options, as key=value arguments (bin/spacedown builds them): root (the dir holding assets/),
 // resources (the Quick Look Resources dir: the repo copy, or the app's own extension), src,
 // out, title, fontMode (becomes the core's theme setting), themeOverride (a CSS file),
-// standalone, livereload, embedImages, embedFonts, absImages, mathAs ("tex" = plain TeX, for
+// standalone, livereload, offline (the page is for a browser with no network), embedImages, embedFonts, absImages, mathAs ("tex" = plain TeX, for
 // docx), settings (the JSON scripts/sd-settings prints), vscodeSettings (a settings.json),
 // lintOut (a path: also write the Writing X-ray findings there as JSON; see lintFindings).
 // Diagnostics go to stderr through console.log; the page is written to `out`.
@@ -480,9 +480,9 @@ function run(argv) {
   // Facts for the plug-ins (docs/contract-r1.md): no path, only what follows from it.
   var about = FM.attributesOfItemAtPathError(opt.src, null);
   var changed = about ? about.objectForKey("NSFileModificationDate").timeIntervalSince1970 * 1000 : null;
-  var documentId = SD.fingerprint(ObjC.unwrap($(opt.src).stringByStandardizingPath));
+  var documentId = SD.fingerprint($.NSURL.fileURLWithPath(opt.src).URLByResolvingSymlinksInPath.path.js);
   var page = SD.render(protectCode(prePasses(notes.src)), settings, {
-    now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, pictures: pictureStates
+    now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates
   });
   if (opt.lintOut) {
     var cfg = page.config || {};
