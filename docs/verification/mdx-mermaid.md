@@ -81,6 +81,13 @@ With the compiler of the script engine off, as in the preview, on this Mac.
 | ten diagrams, whole page | 14 ms |
 | 400 diagrams, whole page | 449 ms; the 4 MB limit leaves the last 76 as code |
 
+## What the first run on the check machine found
+
+`smoke:quicklook` was red on 6968ef5, for two reasons, both from the line marks:
+
+- A picture whose address starts with a control character, such as `&#1;//example.com/a.png`, lost its address, so its box was missing. Now the characters go at the start of an address and are `%01` to `%05` inside it, as a browser reads them. `test-marks.js` has the case.
+- `test-host.sh` said that the core never gets the name of the document. It does now, for the marks. The test asks for the name, and that the folder is nowhere.
+
 ## Known
 
 - 3 of 49,000 random `.mdx` texts lost a word. All three have a loose `$` or backtick, two of them in a block of HTML.

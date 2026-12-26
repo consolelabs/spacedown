@@ -139,7 +139,9 @@ let link = docs.appendingPathComponent("link.md")
 try fm.createSymbolicLink(at: link, withDestinationURL: doc)
 check("through a link, the last change is that of the document", open("x", link).facts["modified"] as? Double == 1_700_000_000_000)
 check("the core gets the state of each picture", ((first.pictures["gone.png"] as? [String: Any])?["state"] as? String) == "missing" && first.pictures.count == 2)
-check("the core never gets the path", !first.page.contains(docs.path) && !first.page.contains("doc.md"))
+// The name goes into the line marks (docs/contract-r1.md, "Line marks"); the folder goes nowhere.
+check("the core gets the name of the document and never its folder", first.facts["name"] as? String == "doc.md" &&
+      !first.page.contains(docs.path) && !"\(first.facts)".contains(docs.lastPathComponent))
 _ = put("a&b.png", "png")
 let entity = open("<img src=\"a&amp;b.png\">\n\n![](a&b.png)", doc)
 check("a picture whose address holds an entity is found and shown", !entity.pictures.isEmpty

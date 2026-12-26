@@ -725,12 +725,14 @@
       var v = sanDecode(attrs[j][1] || "");
       // The core's placeholders (SD...ENDSD) are swapped for KaTeX markup after this pass;
       // inside an attribute that markup would break out of the quotes, and so would a line mark.
-      // Drop the attribute.
-      if (v.indexOf("ENDSD") >= 0 || SIGNS.test(v)) continue;
+      // Drop the attribute. An address stays, as the browser reads it (below).
+      var signs = SIGNS.test(v);
+      if (v.indexOf("ENDSD") >= 0 || signs && name !== "href" && name !== "src") continue;
       if (name === "id" && (SAN_OURS.test(v) || v === "code-csp-warning" || v === "TOC" && !keepToc)) continue;
       if (name === "class" && !(v = sanClasses(v, tag))) continue;
       if (name === "href" && !sanUrl(v, false)) continue;
       if (name === "src" && !sanUrl(v, true)) continue;
+      if (signs) v = v.replace(/^[\x00-\x20]+/, "").replace(/[\x01-\x05]/g, function (c) { return "%0" + c.charCodeAt(0); });
       out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, name !== "href" && name !== "src") + '"';
     }
     return out + ">";

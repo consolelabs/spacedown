@@ -125,4 +125,7 @@ ok("a document with a sign in it gets no marks", !/data-l/.test(page("one \x01 t
   const body = page(`<div title="${value}">x</div>\n\ntwo`).body;
   ok(label + " leaves no mark in an attribute", !/<[^>]*[\x01-\x05]/.test(body) && !/title="[^"]*<a/.test(body), body);
 });
+// An address keeps its place, as a browser reads it: such characters go at its start, and are %01 in it.
+const signs = page('<img src="&#1;&#31;//e.example/a&#2;.png"> <a href="&#3;b.md">x</a> <a href="&#1;java&#2;script:alert(1)">y</a>').body;
+ok("an address with a sign in it stays an address", signs.includes("e.example/a%02.png") && signs.includes('href="b.md"') && !/script:/.test(signs) && !/[\x01-\x05]/.test(signs), signs);
 process.exit(failed ? 1 : 0);
