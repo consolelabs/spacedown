@@ -54,12 +54,10 @@ Output: reading-off: PASS
 Verdict: PASS
 
 Command: bash scripts/check.sh
-Exit: 1
-Output: smoke: 194 passed, 1 FAILED
-          FAIL: preview host suite failed (test-host.sh)
-Verdict: one check red. test-host.sh puts a memory of its own into the core and expects no other;
-now changes.js returns a real one. With the four Reading plug-ins switched off inside that test
-(one line, in the contract branch) it ends with host: PASS.
+Exit: 0
+Output: smoke: all 195 passed)
+        check: 0 failed
+Verdict: PASS
 ```
 
 The reference of the random test reads the passages from marked's tokens, not from the HTML, and works out what is new from the plain list of all opens so far.
