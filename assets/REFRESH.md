@@ -119,7 +119,7 @@ with the same lists: `node scripts/skim-parity.mjs --upstream <skimgram clone at
 
 ## Pele
 
-The Quick Look extension and CLI share the unmodified global build of Pele 1.13.0.
+The Quick Look extension and CLI share the global build of Pele 1.13.0. One thing differs from the published file: its two dashes, both in text, are written as escapes (`\u2014`, `\u2013`), because `pr-shape` allows none in added lines. `test-diagrams.js` turns them back and compares the sha256 with the published one.
 From the repo root, verify the npm archive before extracting the bundle and license.
 
 ```sh
@@ -129,7 +129,7 @@ From the repo root, verify the npm archive before extracting the bundle and lice
   archive="$dir/pele-1.13.0.tgz"
   npm pack --ignore-scripts --pack-destination "$dir" pele@1.13.0
   test "$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = 'Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw=='
-  tar -xOf "$archive" package/dist/pele.global.js > integrations/safari/quick-look/Resources/pele.global.js
+  tar -xOf "$archive" package/dist/pele.global.js | perl -CSD -pe 's/\x{2014}/\\u2014/g; s/\x{2013}/\\u2013/g' > integrations/safari/quick-look/Resources/pele.global.js
   tar -xOf "$archive" package/LICENSE > assets/pele-LICENSE
   node integrations/safari/quick-look/test-render.js
 )

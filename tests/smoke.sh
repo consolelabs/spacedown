@@ -1445,7 +1445,7 @@ fi
 # An optional tag and seed script: the seed runs first thing in <body>, so it can fill localStorage
 # before the chrome reads it. The result lands in ${TMP}/read/<fixture><tag>.json.
 drive_page() {
-  local fixture="$1" tag="${2:-}" seed="${3:-}" name="$1${2:-}"
+  local fixture="$1" seed="${3:-}" name="$1${2:-}"
   local html="${TMP}/read/${name}.html" drive="${TMP}/read/${name}.drive.html" prof="${TMP}/read/prof-${name}" pid i
   "$SPACEDOWN" "${SCRIPT_DIR}/tests/fixture/${fixture}.md" --out "$html" --no-open >/dev/null 2>&1 || true
   python3 - "$html" "${SCRIPT_DIR}/tests/reading-modes-driver.js" "$drive" "$seed" <<'PY'
@@ -1726,7 +1726,7 @@ if [[ "$got" == "notarytool submit z.zip --key /k/AuthKey.p8 --key-id KID --issu
 else
   no "api key argv: $got"
 fi
-got="$(NOTARY_KEY= NOTARIZE=prof notary_argv)"
+got="$(NOTARY_KEY='' NOTARIZE=prof notary_argv)"
 if [[ "$got" == "notarytool submit z.zip --keychain-profile prof --wait" ]]; then
   ok "NOTARY_KEY unset gives --keychain-profile <name>"
 else
