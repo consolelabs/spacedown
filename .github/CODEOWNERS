@@ -63,3 +63,4 @@
 /tests/safari-agent-test.sh @tieubao
 /tests/size-budget-test.sh @tieubao
 /tests/smoke.sh @tieubao
+/tests/space-bar-test.sh @tieubao
