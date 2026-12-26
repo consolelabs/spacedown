@@ -126,13 +126,6 @@ const facts = {
 const r = R.render("---\nk: v\n---\n\n# T\n\n![](a.png) ![](b.png) ![](c.png)", { surface: "cli", textSize: 20 }, facts);
 check("the facts reach the hooks as one object", same(got.facts, { surface: "cli", textSize: 20, now: 2000, modified: 1000,
   documentId: "abc", bodyOnly: false, offline: false, memory: { h: 5000 } }));
-R.render("x", { surface: "cli" }, { offline: true });
-const cliOffline = got.facts.offline;
-R.render("x", {});
-check("offline: always in the preview, in the page when the host says so", cliOffline === true && got.facts.offline === true);
-got = {};
-R.render("# T\n\n![](a.png) ![](b.png) ![](c.png)", {}, Object.assign({}, facts));
-asked = 1;
 check("a transform can pass values to css, controls and toolbar", got.css === "seen" && got.controls === "seen" && got.toolbar === "seen");
 check("picture states: asked once, unknown states dropped", asked === 1 &&
   same(got.pictures, { "a.png": { state: "missing", bytes: 0 }, "b.png": { state: "too-large", bytes: 9 } }));
@@ -143,6 +136,10 @@ check("the memory goes back as JSON", r.memory === '{"h":1}');
 const none = R.render("x", {}, { memory: "{broken", modified: "yesterday", pictures: 5 });
 check("wrong or broken facts read as not known", got.facts.memory === null && got.facts.modified === null &&
   got.facts.documentId === "" && typeof got.facts.now === "number" && none.height === 0 && none.memory === "" && same(got.pictures, {}));
+R.render("x", {});
+const inPreview = got.facts.offline;
+R.render("x", { surface: "cli" }, { offline: true });
+check("offline: always in the preview, in the page when the host says so", inPreview === true && got.facts.offline === true);
 let started = null;
 R.register({ id: "starter", init: (doc, cfg, known) => { started = known; } });
 R.boot(fakeDoc(), { surface: "cli" }, { modified: 7, documentId: "abc" });
