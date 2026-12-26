@@ -21,8 +21,11 @@ Consequences:
 `integrations/safari/quick-look/Resources/load-order.txt` is the only list. The appex (`MarkdownRenderer`), node (`load-core.js`) and the CLI under osascript read it.
 
 ```
-marked.min.js  katex.min.js  highlight.min.js  ql-render.js  boxdraw.js  xray.js  present.js
+marked.min.js  katex.min.js  highlight.min.js  ql-render.js  boxdraw.js
+outline.js  changes.js  reading.js  opening.js  xray.js  present.js
 ```
+
+The order of the plug-ins in the list is also their run order (`order`): boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
 
 A new plug-in file goes into this list through a contract PR. An osascript host loads each file with `(0, eval)(text)`, in order; smoke check 39c shows how.
 
@@ -71,6 +74,59 @@ SD.register({
 
 `key` never sees keys pressed with Cmd, Ctrl or Alt held, or keys typed into an input, textarea, select or editable element. The browser chrome (`assets/reading-chrome-foot.html`) already binds `s`/`S`, `[` and, in RSVP mode only, the arrows, Space, Esc, Home and End. P is free.
 
+## Facts, places and what a plug-in gives back (release 1.3)
+
+`SD.render(src, settings, facts)` and `SD.boot(document, settings, facts)` take a third argument, what the host knows about the document. Every field may be missing; the core cleans it, and a wrong type reads as not known. No host passes the path or the name of the document.
+
+| `page.facts` | Type | Preview | Page (CLI) |
+|---|---|---|---|
+| `surface`, `textSize` | string, int (px) | the core copies them from the settings | the same |
+| `now` | ms since 1970 | time of the render | time of the render; in `init`, the clock of the page |
+| `modified` | ms since 1970 or `null` | last change of the file | the same |
+| `documentId` | string | `""` | hash of the resolved path of the source, for a key in the store of the browser |
+| `bodyOnly` | bool | `false` | `true` for `--no-standalone` and `docx`: the body is used without the page and its CSS, so a plug-in adds nothing to it |
+| `offline` | bool | `true` | `true` with `--offline`: a picture on the web cannot show |
+| `memory` | object or `null` | what the `memory` hook returned at an earlier opening | `null`; the page keeps its own in `init` |
+
+Every render hook gets one more last argument, `page`. It lives for one render. `page.facts` is the table above. A plug-in passes values on under its own id. Keep nothing about a document in a file variable: one core renders many documents. All `transform` hooks run first, then `toolbar`, `css`, `controls`, `top`, `height` and `memory`.
+
+`page.pictures(html)` asks the host about every `<img src="...">` in `html` and returns `{ "<src as written>": { state, bytes } }`. The key is the text of the attribute, so escape it before you print it. A picture the host says nothing about is not in the object.
+
+| State | Meaning | Page (CLI) |
+|---|---|---|
+| `ok` | it shows | also for a large file or another type: the page links to it |
+| `missing` | no file at this place | the same |
+| `web` | an address on the web | the browser loads it unless `offline` |
+| `denied` | a file, but the host may not read it | the same |
+| `too-large` | over 8 MB, or over 24 MB in one document; `bytes` has the size | never |
+| `unsupported` | any other address or type | never for a file |
+
+New render hooks:
+
+| Hook | Returns | Where it goes |
+|---|---|---|
+| `top(cfg, page)` | HTML | above the title and the frontmatter, at body level, in `<div class="sd-top sd-aside">`; no element when every plug-in returns `""` |
+| `height(html, cfg, page)` | points | the wished height of the window. The first wish counts, kept within 320 to 1040. No wish: 1040, as before |
+| `memory(cfg, page)` | object or `null` | what to remember for this document. `null` writes nothing. Return it at every opening, so that the document stays among the last 500 |
+
+- The result of `SD.render` has three more fields: `top` (string), `height` (0 for no wish) and `memory` (JSON string, `""` for nothing). The body is `{chrome}{top}{body}`; the browser page puts its own outline between `chrome` and `top`.
+- Body level for an outline or a checkbox: `controls(cfg, page)`. It stands before the document and outside the sections `present.js` makes.
+- `init(doc, cfg, facts)` gets the facts too, without `memory` and pictures.
+- `sd-aside` marks words that Spacedown adds. The reading modes of the browser page skip them.
+- The browser page still reworks the body after `SD.render` (`assets/sd-cli-render.js`) and looks for bare `<h1>` to `<h6>`, `<table>` and `<pre><code class=`. A plug-in that puts an attribute on one of these also changes that pass, which is not frozen.
+
+Helpers:
+
+| Call | Returns | Notes |
+|---|---|---|
+| `SD.headings(html)` | `{ html, headings: [{ level, id, text }] }` | puts an id on each heading. `sd-h-` plus its words, `-2`, `-3` when taken; an id of the document stays. Only this call adds ids, so with `outlineInPreview` off no heading has one |
+| `SD.fingerprint(text)` | short string | the same text gives the same one. It hides nothing |
+| `SD.escape(text)` | HTML | for every name, address and text you print |
+
+The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. With `markChanges` off the provider deletes the folder at the next preview.
+
+Each time the extension has drawn a preview it posts the Darwin notification `SpacedownSettings.previewDrawnNotification`, `<App Group id>.previewDrawn`. It carries no data. A Debug build has its own group id, so its own name.
+
 ## Settings
 
 | Key | Type | Default | Allowed |
@@ -88,6 +144,21 @@ SD.register({
 | `xrayTicketIds` | bool | `true` | mark ticket and spec IDs; the pattern lives in `xray.js` |
 
 Source of truth: `SD.DEFAULTS` in `ql-render.js`. `integrations/safari/shared/SpacedownSettings.swift` mirrors it, and `test-contract.js` fails if they drift.
+
+### Reading settings (release 1.3)
+
+| Key | Type | Default | Meaning | Preview | Page |
+|---|---|---|---|---|---|
+| `topLine` | bool | `true` | reading time, last change and open tasks above the title | yes | yes |
+| `outlineInPreview` | bool | `true` | a toolbar button that lists the headings | yes | no, it has its own |
+| `markChanges` | bool | `true` | mark passages that are new since the last opening | yes | yes |
+| `wideTables` | bool | `true` | a wide table takes the whole window | yes | yes |
+| `wrapCode` | bool | `true` | long lines of code go on below | yes | yes |
+| `fitWindow` | bool | `true` | the window height follows the document | yes | no |
+| `resumeReading` | bool | `true` | go on where the reader stopped | no | yes |
+
+- `SD.READING_KEYS` and `SpacedownSettings.readingKeys` list exactly these seven. "Restore defaults" for Reading removes these keys from the store and no other.
+- With all seven off the body is the same bytes as without the four Reading plug-ins (`test-reading-off.js`). The one exception is around a picture: the box for a missing picture and the larger picture are always on.
 
 ### Storage and readers
 
@@ -109,8 +180,14 @@ Paths are relative to `integrations/safari/quick-look/` (QL), `integrations/safa
 | C1 CLI on the QL core | `bin/spacedown` (HTML path), `scripts/bundle-cli`, new CLI-side files under `scripts/` or `assets/` | full suite |
 | Q3 X-ray | QL `Resources/xray.js`, QL `test-xray.js` | `xray,quicklook` |
 | Q4 Present | QL `Resources/present.js`, QL `test-present.js` | `present,quicklook` |
+| Outline in the preview | QL `Resources/outline.js`, QL `test-outline.js` | `quicklook` |
+| What changed | QL `Resources/changes.js`, QL `test-changes.js` | `quicklook,reading` |
+| Reading: line on top, missing and larger pictures, tables, wrapped code, copy button | QL `Resources/reading.js`, QL `test-reading.js`, QL `test-reading-off.js` | full suite |
+| Opening: window height, go on reading | QL `Resources/opening.js`, QL `test-opening.js` | `quicklook,reading` |
 | A2 Settings window | APP `SettingsWindow.swift`, QL `Resources/ql-settings.css` | `quicklook,bundle`, plus a build |
 | A1 + A1b onboarding | APP `Onboarding.swift`, APP `Resources/Sample.md` | `quicklook,bundle`, plus a build |
+
+The smoke suite runs a `test-<plug-in>.js` of the four Reading plug-ins as soon as the file exists.
 
 Build check for any Swift or bundle change: `NO_INSTALL=1 bash integrations/build-safari.sh`. It runs headless, leaves the installed app alone and prints the built app path.
 
