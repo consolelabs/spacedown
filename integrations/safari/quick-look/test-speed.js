@@ -81,10 +81,7 @@ ok("quote marks in a fence: the answers of 1.3.0", marks && !answers(marks, "^((
 
 // The rule for plain text tried every space after a sign: 19 seconds for the first in the preview.
 [["a sign and spaces", "<A" + " ".repeat(1e5) + "!"], ["signs of a comment", "{/*".repeat(33000)]].forEach(function (one) {
-  var ctx = core(false), done = true;
-  ctx.SRC = one[1];
-  try { vm.runInContext("SD.render(SRC)", ctx, { timeout: 2000 }); } catch (e) { done = false; }
-  ok("0.1 MB of " + one[0] + " ends in time", done);
+  ok("0.1 MB of " + one[0] + " ends in time", require("./time-core").msToRender(one[1], "a.md", 2000) < 2000);
 });
 
 console.log("test-speed: " + (failed ? failed + " FAILED" : "all passed"));

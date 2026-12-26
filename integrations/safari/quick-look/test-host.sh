@@ -133,9 +133,9 @@ check("a dictionary or another file that is no text gives the error back", ["a.m
 check("the same bytes as .md: an empty page, as before", read("e.md", dictionary) == "none" && read("f.markdown", latin) == "none")
 check("text is text, whatever the ending", ["g.mdx", "h.mkd", "i.md"].allSatisfy { read($0, Data("# café".utf8)) == "# café" } && read("j.mdx", Data()) == "")
 let huge = docs.appendingPathComponent("huge.mdx"), before = Date()
-try dictionary.write(to: huge)
-truncate(huge.path, 4 << 30)
-check("a dictionary of 4 GB is not read to its end", (try? documentText(huge)) == nil && Date().timeIntervalSince(before) < 1)
+try Data("# a".utf8).write(to: huge)   // zeros are UTF-8: reading all of it would give a text
+truncate(huge.path, 1 << 30)
+check("a dictionary of 1 GB is not read to its end", (try? documentText(huge)) == nil && Date().timeIntervalSince(before) < 1)
 try fm.removeItem(at: huge)
 
 // The whole way through the core
