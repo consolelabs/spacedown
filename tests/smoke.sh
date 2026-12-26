@@ -1777,8 +1777,9 @@ else
 | Prefill token/giây ở cùng các cỡ | 797.5, 720.8, 534.4 | đo |
 | Cấu hình server | `OLLAMA_NUM_PARALLEL` 1, kiểu KV chưa đặt | đo |
 MD
+  # A narrow window: the table does not fit there even when it may take the whole window.
   set +e
-  shot_out=$("$SPACEDOWN" "${TMP}/shot-cell.md" --out "${TMP}/shot-cell.html" --shot "${TMP}/shot-cell.png" 2>&1); shot_rc=$?
+  shot_out=$("$SPACEDOWN" "${TMP}/shot-cell.md" --out "${TMP}/shot-cell.html" --shot "${TMP}/shot-cell.png" --shot-width 420 2>&1); shot_rc=$?
   set -e
   if [[ $shot_rc -eq 0 && "$shot_out" == *'WARN wide table #1: '*'widest unbreakable cell row 10 col 2: "OLLAMA_NUM_PARALLEL 1'*'(inline code)'* ]]; then
     ok "the wide-table WARN names the cell with the widest unbreakable run (row 10 col 2, inline code)"
