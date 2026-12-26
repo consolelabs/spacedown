@@ -32,7 +32,7 @@ if grep -q "| KaTeX (script, stylesheet and woff2 fonts, one version) | $PIN |" 
 fonts_in_css="$(grep -o 'url(fonts/[^)]*\.woff2)' "$QL/Resources/katex.min.css" | sed 's/url(fonts\///; s/)//' | sort -u)"
 missing=0; for f in $fonts_in_css; do [[ -f "$ROOT/assets/katex/fonts/$f" ]] || missing=$((missing + 1)); done
 n_css="$(printf '%s\n' "$fonts_in_css" | wc -l | tr -d ' ')"
-n_dir="$(ls "$ROOT/assets/katex/fonts" | grep -c '\.woff2$')"
+n_dir="$(find "$ROOT/assets/katex/fonts" -name '*.woff2' | wc -l | tr -d ' ')"
 [[ $missing -eq 0 && "$n_css" == "$n_dir" ]] && ok "the stylesheet names $n_css woff2 fonts, all in assets/katex/fonts, none extra" || no "stylesheet fonts $n_css vs directory $n_dir, $missing missing"
 
 echo "[2] build-ql-katex"
@@ -82,16 +82,16 @@ else
     prof="$(mktemp -d "$T/prof.XXXXXX")"
     "$BROWSER_BIN" --headless=new "--user-data-dir=$prof" --disable-gpu --virtual-time-budget=8000 --host-resolver-rules="MAP * ~NOTFOUND" \
       --dump-dom "file://${f%.html}-p.html" >| "${f%.html}.dom" 2>/dev/null &
-    local pid=$! i
-    for i in $(seq 1 60); do grep -q '</html>' "${f%.html}.dom" 2>/dev/null && break; sleep 0.5; done
+    local pid=$!
+    for _ in $(seq 1 60); do grep -q '</html>' "${f%.html}.dom" 2>/dev/null && break; sleep 0.5; done
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
     grep -o 'data-fonts="[^"]*"' "${f%.html}.dom" | head -1 | sed 's/data-fonts="//; s/"$//'
   }
   verdict() { # <label> <probe value>
-    local label="$1" v="$2" loaded err used typeset red chk
-    IFS='|' read -r loaded err used typeset red chk <<<"$v"
-    if [[ -n "$v" && "${loaded:-0}" -ge 10 && "$err" == "0" && "$red" == "0" && "${typeset:-0}" -ge 8 && "$chk" == "true" ]]; then
-      ok "$label: $typeset formulas typeset, $loaded KaTeX font faces loaded ($used families used), 0 failed, 0 KaTeX errors"
+    local label="$1" v="$2" loaded err used drawn red chk
+    IFS='|' read -r loaded err used drawn red chk <<<"$v"
+    if [[ -n "$v" && "${loaded:-0}" -ge 10 && "$err" == "0" && "$red" == "0" && "${drawn:-0}" -ge 8 && "$chk" == "true" ]]; then
+      ok "$label: $drawn formulas typeset, $loaded KaTeX font faces loaded ($used families used), 0 failed, 0 KaTeX errors"
     else
       no "$label: fonts loaded|failed|families|formulas|errors|Main-ok = '${v:-no DOM}'"
     fi
@@ -110,7 +110,7 @@ else
   "$BROWSER_BIN" --headless=new "--user-data-dir=$prof" --disable-gpu --hide-scrollbars --window-size=900,900 --virtual-time-budget=8000 \
     --enable-logging=stderr --v=0 "--screenshot=$OUT/panel-math.png" "file://$T/panel.html" >/dev/null 2>"$T/panel.log" &
   pid=$!
-  for i in $(seq 1 60); do [[ -s "$OUT/panel-math.png" ]] && { sleep 1; break; }; sleep 0.5; done
+  for _ in $(seq 1 60); do [[ -s "$OUT/panel-math.png" ]] && { sleep 1; break; }; sleep 0.5; done
   kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
   [[ -s "$OUT/panel-math.png" ]] && ok "panel screenshot: $OUT/panel-math.png" || no "panel screenshot not written"
   blocked="$(grep -ac 'Loading the font' "$T/panel.log")"
