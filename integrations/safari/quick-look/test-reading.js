@@ -257,12 +257,14 @@ check("wrap off: the code is the one of 1.2", !flat.includes("sd-cl") && !SD.ren
 check("no copy button in the preview", !/sd-copy-code|Copy/.test(SD.render(src).body + SD.render(src).css + SD.render(src).chrome));
 
 // ---- The browser page: --shot warns about a table that has to scroll, not about one that fits ----
+const browser = spawnSync("/bin/bash", [path.join(__dirname, "../../../tests/browser-ok.sh")], { encoding: "utf8" });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-reading-"));
 fs.writeFileSync(path.join(dir, "shot.md"), table(5, (i) => "Column " + i, (i) => i < 4 ? "Hotel Miralta" : prose) + "\n\n" + many + "\n\n" + small);
-const shot = spawnSync("bash", [path.join(__dirname, "..", "..", "..", "bin", "spacedown"), path.join(dir, "shot.md"), "--out", path.join(dir, "shot.html"),
+const shot = browser.status === 0 && spawnSync("bash", [path.join(__dirname, "..", "..", "..", "bin", "spacedown"), path.join(dir, "shot.md"), "--out", path.join(dir, "shot.html"),
   "--shot", path.join(dir, "shot.png")], { encoding: "utf8" });
 fs.rmSync(dir, { recursive: true, force: true });
-if (process.platform !== "darwin" || shot.status === 4) console.log("  skip: no headless Chromium-family browser found");
+if (!shot) console.log("  " + browser.stdout.trim());
+else if (process.platform !== "darwin" || shot.status === 4) console.log("  skip: no headless Chromium-family browser found");
 else check("--shot: no warning for a wide table that fits the window, one for the table that scrolls",
   (shot.stderr.match(/WARN wide table #\d+/g) || []).join() === "WARN wide table #2", shot.stderr);
 

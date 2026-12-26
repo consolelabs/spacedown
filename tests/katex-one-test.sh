@@ -10,7 +10,7 @@
 # and the CLI page (spacedown --offline --shot) both typeset the math fixture, with every
 # KaTeX font the page uses loaded and none failed. The panel page keeps its CSP; a font the CSP
 # blocks shows in the browser console and fails check 3. Needs node and a Chromium-family
-# browser (SPACEDOWN_TEST_BROWSER, Helium, Chrome or Chromium); check 3 is skipped without one.
+# browser (SPACEDOWN_TEST_BROWSER, Helium, Chrome or Chromium); check 3 is skipped without one, and on a real Mac (tests/browser-ok.sh).
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${1:-}"
@@ -51,11 +51,12 @@ fi
 
 echo "[3] the panel page and the CLI page draw the math with the fonts"
 BROWSER_BIN="${SPACEDOWN_TEST_BROWSER:-}"
-for c in "$BROWSER_BIN" "/Applications/Helium.app/Contents/MacOS/Helium" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
+NO_BROWSER="$(/bin/bash "$ROOT/tests/browser-ok.sh")"
+[[ -n "$NO_BROWSER" ]] || for c in "$BROWSER_BIN" "/Applications/Helium.app/Contents/MacOS/Helium" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
   [[ -n "$c" && -x "$c" ]] && { BROWSER_BIN="$c"; break; }
 done
 if [[ -z "$BROWSER_BIN" || ! -x "$BROWSER_BIN" ]] || ! command -v node >/dev/null 2>&1; then
-  echo "  skip: no node or no Chromium-family browser"
+  echo "  ${NO_BROWSER:-skip: no node or no Chromium-family browser}"
 else
   # Panel page: SD.render, then the head in buildPreviewHTML's order, with its CSP.
   node -e '

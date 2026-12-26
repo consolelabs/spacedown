@@ -55,6 +55,7 @@ A section skips (with a `skip:` line, not a failure) when its tool is missing:
 |---|---|
 | node | the render core suites, the Skim parity check and the MCP session (but see below) |
 | a Chromium-family browser | the headless checks: reading-mode behavior, `--shot`, the KaTeX font load. `SPACEDOWN_TEST_BROWSER=<binary>` picks one |
+| a test machine or CI | the same headless checks. On a real Mac no test opens a browser, hidden or not, because it can show on the desktop: `tests/browser-ok.sh` decides. `scripts/mac-check.sh` runs these checks in a test machine; `SPACEDOWN_TEST_BROWSER=<binary>` runs them on your own Mac |
 | entr or python3 | the `--watch` check |
 
 Two tools fail instead of skipping. Without pandoc the `docx` section fails, because the iA-look `.docx` needs pandoc. Without node the box-drawing, X-ray and Present plug-in checks fail. Install both.
