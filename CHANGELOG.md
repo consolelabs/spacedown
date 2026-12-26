@@ -8,6 +8,16 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- Copy with place: take words out of a document together with the name of the file and the line, ready to paste into a chat with your agent. In the preview select them, right click and choose Services, "Copy with place". On the page in your browser press the button under the selection. The folder of the file is never in it.
+- Settings, General, says where "Copy with place" is and opens the place in System Settings that turns it on.
+- Mermaid diagrams are drawn, in the colours of the theme, light and dark. Click one to see it large. One that cannot be drawn stays code and says why. Thanks to Rade Martinović, who brought them (#108).
+- Files that end in `.mdx`, `.mdown` and `.mkd` open in the preview. In an `.mdx` file nothing is run: a component shows as a box with its name.
+- The page in your browser draws the same diagrams, with a button that copies their code, and reads `.mdx` files the same way.
+
 ## [1.3.1] - 2026-12-26
 
 ### Changed

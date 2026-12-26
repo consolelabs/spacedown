@@ -100,7 +100,7 @@ enum SettingsTab: String, CaseIterable {
     /// Fixed content size per tab: NSTabViewController resizes the window to it.
     var contentSize: NSSize {
         switch self {
-        case .general: return NSSize(width: 540, height: 582)
+        case .general: return NSSize(width: 540, height: 710)
         case .reading: return NSSize(width: 540, height: 624)
         case .xray: return NSSize(width: 540, height: 368)
         }
@@ -756,6 +756,17 @@ struct GeneralSettingsView: View {
 
             Divider()
 
+            SettingRow("Copy with place") {
+                Text("Select words in the preview, right click, then Services, Copy with place.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Caption("Paste it into a chat: file, line and words. Not in the menu? Turn it on in Keyboard Shortcuts, Services, Text.")
+                Button("Open Keyboard Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")!)
+                }
+            }
+
+            Divider()
+
             SettingRow("Theme") {
                 Picker("Theme", selection: $model.theme) {
                     ForEach(ThemeOption.all) { Text($0.name).tag($0.id) }
@@ -807,7 +818,7 @@ struct GeneralSettingsView: View {
             RestoreBar { model.restoreDefaults(keys: SettingsModel.generalKeys) }
         }
         .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 540, height: 604, alignment: .topLeading)
+        .frame(width: 540, height: 732, alignment: .topLeading)
     }
 }
 

@@ -19,7 +19,7 @@ function page(src, settings, name = NAME) { return core.SD.render(src, settings 
 function split(html) {
   const marks = [], open = [];
   let nested = 0;
-  const out = html.replace(/<a data-l="([^"]*):(\d+)"([^>]*)>|<a\b[^>]*>|<\/a>|<[^>]*>|[^<]+|</g, (all, name, line, rest) => {
+  const out = html.replace(/<a data-l="([^"]*):(\d+)(?:-(\d+))?"([^>]*)>|<a\b[^>]*>|<\/a>|<[^>]*>|[^<]+|</g, (all, name, line, last, rest) => {
     if (all === "</a>") { const m = open.pop(); return m && m.ours ? "" : all; }
     if (line === undefined) {
       if (/^<a\b/.test(all)) open.push({});
@@ -27,7 +27,7 @@ function split(html) {
       return all;
     }
     if (open.length) nested++;
-    const m = { name, line: +line, text: "", ours: !rest };
+    const m = { name, line: +line, last: +(last || line), text: "", ours: !rest };
     marks.push(m);
     open.push(m);
     return rest ? "<a" + rest + ">" : "";
@@ -50,7 +50,8 @@ for (const [label, settings] of SETTINGS) {
     const got = split(now.body);
     total += got.marks.length;
     if (got.html !== old.body || now.chrome !== old.chrome || now.top !== old.top || now.height !== old.height || now.memory !== old.memory || now.attrs !== old.attrs) differ.push(path.relative(ROOT, f));
-    if (now.css.replace(/\n?a\[data-l\][^\n]*$/, "") !== old.css) differ.push(path.relative(ROOT, f) + " (css)");
+    // The look of the marks, and in the browser that of the button (place.js).
+    if (now.css.replace(/\n?a\[data-l\][^\n]*$/, "").replace(/\n?\.sd-place\{[^\n]*$/, "") !== old.css) differ.push(path.relative(ROOT, f) + " (css)");
     if (got.nested || got.open) nests.push(path.relative(ROOT, f));
   }
   ok(`${docs.length} documents, ${label}: without the marks the page of before`, docs.length > 50 && !differ.length, differ.join(", "));
@@ -87,19 +88,20 @@ for (let i = 0; i < 8000; i++) {
   const now = split(page(src).body), at = src.split(/\r\n|\n|\r/);
   if (now.html !== before.SD.render(src, {}, { now: NOW }).body) off.push("page: " + JSON.stringify(src));
   for (const m of now.marks) {
-    const w = /w\d+w/.exec(plain(m.text));
-    if (w && !(at[m.line - 1] || "").includes(w[0])) { off.push(`line ${m.line} for ${w[0]}: ${JSON.stringify(src)}`); break; }
+    const words = plain(m.text).match(/w\d+w/g) || [], over = at.slice(m.line - 1, m.last).join("\n");
+    const w = words.find((x) => !over.includes(x)) || (words[0] && !(at[m.line - 1] || "").includes(words[0]) && words[0]);
+    if (w) { off.push(`lines ${m.line} to ${m.last} for ${w}: ${JSON.stringify(src)}`); break; }
   }
 }
-ok("8000 random texts: the page of before, and each mark on the line of its first word", !off.length, off.sort((a, b) => a.length - b.length).slice(0, 6).join("\n       ") + `\n       ${off.length} in all`);
+ok("8000 random texts: the page of before, and each mark on the lines of its words", !off.length, off.sort((a, b) => a.length - b.length).slice(0, 6).join("\n       ") + `\n       ${off.length} in all`);
 
-function lines(src, settings) { return split(page(src, settings).body).marks.map((m) => m.line + " " + plain(m.text).trim()).join(" / "); }
+function lines(src, settings) { return split(page(src, settings).body).marks.map((m) => m.line + (m.last > m.line ? "-" + m.last : "") + " " + plain(m.text).trim()).join(" / "); }
 [
   ["a paragraph of three lines", "one\ntwo\n**three\nfour** five", "1 one / 2 two / 3 three / 4 four / 4 five"],
   ["front matter", "---\ntitle: x\n---\n\nwords", "5 words"],
   ["front matter that is no table", "---\n- odd\n---\nwords", "4 words"],
   ["Windows line ends", "one\r\n\r\ntwo\r\n", "1 one / 3 two"],
-  ["a formula of four lines", "one\n\n$$\na\n$$\n\ntwo", "1 one / 3 aaa / 7 two"],
+  ["a formula of four lines", "one\n\n$$\na\n$$\n\ntwo", "1 one / 3-5 aaa / 7 two"],
   ["a list in a list", "- one\n\n  two\n- three\n  - four\n  - five", "1 one / 3 two / 4 three / 5 four / 6 five"],
   ["open tasks", "- [ ] one\n- [x] two\n\n- [ ] three", "1 one / 2 two / 4 three"],
   ["a table", "a\n\n| b | c |\n|---|---|\n| d | e |\n| f |  |", "1 a / 3 b / 3 c / 5 d / 5 e / 6 f"],
@@ -107,7 +109,8 @@ function lines(src, settings) { return split(page(src, settings).body).marks.map
   ["code in a quote in a list", "- a\n\n  > ```\n  > b\n  > ```", "1 a / 4 b"],
   ["indented code", "a\n\n    b\n    c", "1 a / 3 b / 4 c"],
   ["a callout", "> [!note] Title\n> one\n> two", "1 Note · Title / 2 one / 3 two"],
-  ["a link keeps its address and gets the place", "see [this\npage](https://a.example) now", "1 see / 1 thispage / 2 now"],
+  ["a link keeps its address and gets the place", "see [this\npage](https://a.example) now", "1 see / 1-2 thispage / 2 now"],
+  ["code words over two lines", "one `two\nthree` four", "1-2 one two three / 2 four"],
   ["a definition and a comment take their lines", "[a]: https://b.example\n<!-- x\ny -->\n\none", "5 one"],
   ["words beside a picture", "![a](b.png) one\ntwo", "2 two"],
   ["words in a link written as HTML", "<a href=\"x\">one</a> two", "1 two"],
@@ -117,6 +120,24 @@ function lines(src, settings) { return split(page(src, settings).body).marks.map
 ok("no name, no marks", !/data-l/.test(page("words", {}, "").body + page("words", {}, "").css));
 const long = "word ".repeat(39999);
 ok("marks up to 200,000 characters, none above", /data-l/.test(page(long + "12345").body) && !/data-l/.test(page(long + "123456").body));
+// The browser page changes some lines before the core gets them, so it says which line each one was.
+function told(src, list) { return split(core.SD.render(src, {}, { now: NOW, name: NAME, lines: list }).body).marks.map((m) => m.line + (m.last > m.line ? "-" + m.last : "") + " " + m.text).join(" / "); }
+[
+  ["the lines the host tells", "one\n\ntwo\nthree\n\n```\na\n\nb\n```", [1, 2, 7, 8, 9, 10, 11, 12, 13, 14], "1 one / 7 two / 8 three / 11 a / 13 b"],
+  ["with front matter", "---\ntitle: x\n---\n\nwords", [1, 2, 3, 4, 9], "9 words"],
+  ["a link over told lines", "[a\nb](c)", [4, 6], "4-6 a<br>b"],
+  ["a line the host does not name gets no number", "one\n\ntwo", [5], "5 one / 0 two"],
+  ["a list that is none", "one\n\ntwo", "no list", "1 one / 3 two"],
+  ["a list with other things in it", "one\n\ntwo", [1, "2", 3], "1 one / 3 two"]
+].forEach(([label, src, list, want]) => { const got = told(src, list); ok(label, got === want, `${JSON.stringify(got)}\n       ${JSON.stringify(want)}`); });
+
+{
+  // Both at once: the page changed the lines, and the .mdx rewrite takes some out.
+  const body = core.SD.render("import A from 'a'\n\n<Note>\nwords\n</Note>\n\nend", {}, { now: NOW, name: "n.mdx", lines: [4, 5, 6, 17, 18, 19, 20] }).body;
+  const got = [...body.matchAll(/data-l="n\.mdx:(\d+)">([^<]*)/g)].map((m) => m[1] + " " + m[2]).join(" / ");
+  ok("told lines in an .mdx file", got === "6 Note / 17 words / 20 end", got);
+}
+
 ok("a bare body has none", !/data-l/.test(core.SD.render("words", {}, { name: NAME, bodyOnly: true }).body));
 ok("only the last part of a path", /data-l="n\.md:1"/.test(page("words", {}, "/Volumes/Disk/Secret folder/n.md").body) && !/Secret/.test(JSON.stringify(page("words", {}, "/Volumes/Disk/Secret folder/n.md"))));
 ok("a name with signs of HTML stays a name", page("words", {}, 'a" onclick="x<b>&.md').body.includes('<a data-l="a&quot; onclick=&quot;x&lt;b&gt;&amp;.md:1">words</a>'));

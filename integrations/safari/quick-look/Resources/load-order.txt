@@ -11,3 +11,4 @@ reading.js
 opening.js
 xray.js
 present.js
+place.js

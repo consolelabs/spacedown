@@ -143,7 +143,7 @@ function run(argv) {
   // Footnotes, [^id] with a [^id]: text definition (marked has none): the reference becomes a
   // superscript link in order of first use, the notes close the page in a section.footnotes.
   function footnotes(src) {
-    var lines = src.split("\n"), kept = [], fence = null, defs = {}, i = 0, m;
+    var lines = src.split("\n"), kept = [], at = [], fence = null, defs = {}, i = 0, m; // at: the line in the file of each kept line
     var DEF = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)$/;
     function fenceLine(line) {
       var f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
@@ -153,7 +153,7 @@ function run(argv) {
       return true;
     }
     while (i < lines.length) {
-      if (fenceLine(lines[i])) { kept.push(lines[i++]); continue; }
+      if (fenceLine(lines[i])) { kept.push(lines[i++]); at.push(i); continue; }
       if (fence === null && (m = DEF.exec(lines[i]))) {
         var text = [m[2]];
         i++;
@@ -162,6 +162,7 @@ function run(argv) {
         continue;
       }
       kept.push(lines[i++]);
+      at.push(i);
     }
     var numbers = {}, order = [];
     fence = null;
@@ -190,13 +191,19 @@ function run(argv) {
       });
       html += "</ol>\n</section>";
     }
-    return { src: out.join("\n"), html: html };
+    return { src: out.join("\n"), html: html, at: at };
   }
 
   var EQ_RE = /^(\s*)\$\$(?!\$)(.+?)\$\$[ \t]*\{#([A-Za-z][A-Za-z0-9_:.-]*)\}[ \t]*$/;
-  function prePasses(src) {
-    var lines = src.split("\n"), out = [], fence = null, tsv = null, number = 0;
-    lines.forEach(function (line) {
+  // at: the line in the file of each line of src. Gives the new text and the same list for it.
+  function prePasses(src, at) {
+    var lines = src.split("\n"), out = [], told = [], fence = null, tsv = null, number = 0;
+    lines.forEach(function (line, i) {
+      // What comes in place of a line stands on that line.
+      function put(text) {
+        out.push(text);
+        text.split("\n").forEach(function () { told.push(at[i]); });
+      }
       var body = line.replace(/\r$/, "");
       var m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(body);
       if (m) {
@@ -209,23 +216,22 @@ function run(argv) {
           fence = null;
           if (tsv) {
             var html = dataTable(tsv.rows.join("\n"), tsv.kind === "tsv" ? "\t" : ",");
-            if (html) out.push("", html, "");
-            else out.push("```" + tsv.kind, tsv.rows.join("\n"), "```");
+            (html ? ["", html, ""] : ["```" + tsv.kind, tsv.rows.join("\n"), "```"]).forEach(put);
             tsv = null;
             return;
           }
         }
-        out.push(line);
+        put(line);
         return;
       }
       if (tsv) { tsv.rows.push(body); return; }
       var eq = fence === null ? EQ_RE.exec(body) : null;
-      if (!eq) { out.push(line); return; }
+      if (!eq) { put(line); return; }
       var formula = eq[2].trim();
       if (formula.indexOf("\\tag") < 0) { number++; formula += " \\tag{" + number + "}"; }
-      out.push(eq[1] + '<div class="sd-eq" id="' + eq[3] + '">', "", "$$ " + formula + " $$", "", "</div>");
+      [eq[1] + '<div class="sd-eq" id="' + eq[3] + '">', "", "$$ " + formula + " $$", "", "</div>"].forEach(put);
     });
-    return out.join("\n");
+    return { src: out.join("\n"), at: told };
   }
 
   // ---- body post-passes ----
@@ -517,9 +523,9 @@ function run(argv) {
   var about = FM.attributesOfItemAtPathError(real, null);
   var changed = about ? about.objectForKey("NSFileModificationDate").timeIntervalSince1970 * 1000 : null;
   var documentId = SD.fingerprint(real);
-  var page = SD.render(protectCode(prePasses(notes.src)), settings, {
-    now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates,
-    mdx: /\.mdx$/i.test(opt.src)
+  var text = prePasses(notes.src, notes.at), fileName = opt.src.replace(/^[\s\S]*\//, "");
+  var page = SD.render(protectCode(text.src), settings, {
+    name: fileName, lines: text.at, now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates
   });
   if (opt.lintOut) {
     var cfg = page.config || {};
@@ -671,7 +677,7 @@ function run(argv) {
   function inScript(value) { return JSON.stringify(value).replace(/</g, "\\u003c"); }
   foot.push("<script>\n" + pageScripts.join("\n").replace(/<\/script/gi, "<\\/script") +
     "\nSD.boot(document, " + inScript(page.config) + ", " +
-    inScript({ modified: changed, documentId: documentId }) + ");\n</script>");
+    inScript({ name: fileName, modified: changed, documentId: documentId }) + ");\n</script>");
   if (opt.livereload) {
     var lr = readText(ASSETS + "/livereload-foot.html");
     if (lr !== null) foot.push(lr);

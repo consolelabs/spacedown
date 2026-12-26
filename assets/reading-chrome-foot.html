@@ -221,7 +221,8 @@
   var HARD = "script, style, noscript, textarea";
   // .math as well as .katex: a saved mode can start before KaTeX typesets, and wrapping the raw
   // TeX inside a .math span breaks pandoc's KaTeX loop for every formula after it.
-  var SKIP = "code, pre, a, .math, .katex, table.sd-frontmatter, nav, .sd-aside, .sd-toolbar, .sd-toc-toggle, " +
+  // A link without an address with data-l is the mark of a line (docs/contract-r1.md), not a link.
+  var SKIP = "code, pre, a[href], a:not([data-l]), .math, .katex, table.sd-frontmatter, nav, .sd-aside, .sd-toolbar, .sd-toc-toggle, " +
     "strong, b, h1, h2, h3, h4, h5, h6, th, td:first-child, button, svg";
 
   // ---- the prose modes: Skim, Bionic, BeeLine, RSVP ----

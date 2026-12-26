@@ -794,7 +794,7 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,xray,present,place true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"
@@ -1063,14 +1063,15 @@ if grep -q '<li' "${TMP}/list.html" && [[ $(grep -c 'type="checkbox"' "${TMP}/li
 echo "[table] a table right under a line of text is a table; a fenced one stays code"
 printf '**Performance**\n| Date | Amount |\n|------|--------|\n| 2021-01-21 | 100 |\n\n```\nlead\n| x | y |\n|---|---|\n```\n' > "${TMP}/tbl.md"
 "$SPACEDOWN" "${TMP}/tbl.md" --out "${TMP}/tbl.html" --no-open >/dev/null 2>&1 || true
-if grep -q '<th>Date</th>' "${TMP}/tbl.html" && grep -q '<td>2021-01-21</td>' "${TMP}/tbl.html" \
-   && ! grep -q '<th>x</th>' "${TMP}/tbl.html" \
+# The words of a cell may stand in the mark of their line (<a data-l=...>).
+if grep -Eq '<th>(<a [^>]*>)?Date<' "${TMP}/tbl.html" && grep -Eq '<td>(<a [^>]*>)?2021-01-21<' "${TMP}/tbl.html" \
+   && ! grep -Eq '<th>(<a [^>]*>)?x<' "${TMP}/tbl.html" \
    && ! grep -q '| Date |' "${TMP}/tbl.html" && grep -q '|---|---|' "${TMP}/tbl.html"; then ok "table without a preceding blank line"; else no "table folded into the paragraph as literal pipes"; fi
 
 echo "[table-empty] a header-only table gets one blank row; empty cells keep a line of height"
 printf '| Company | Reason |\n|---------|--------|\n' > "${TMP}/tbe.md"
 "$SPACEDOWN" "${TMP}/tbe.md" --out "${TMP}/tbe.html" --no-open >/dev/null 2>&1 || true
-if grep -q '<th>Company</th>' "${TMP}/tbe.html" && [[ $(sed -n '/<tbody>/,/<\/tbody>/p' "${TMP}/tbe.html" | grep -c '<td') -eq 2 ]] \
+if grep -Eq '<th>(<a [^>]*>)?Company<' "${TMP}/tbe.html" && [[ $(sed -n '/<tbody>/,/<\/tbody>/p' "${TMP}/tbe.html" | grep -c '<td') -eq 2 ]] \
    && grep -q 'td:empty::after' "${TMP}/tbe.html"; then ok "blank fill-in row"; else no "header-only table has no row, or empty cells collapse"; fi
 
 fi  # render
@@ -1205,7 +1206,7 @@ else
 fi
 
 echo "[polish-4] a bare URL becomes a link; the ia theme styles links as links"
-if grep -q '<a href="https://example.com"' "${TMP}/polish.html" \
+if grep -Eq '<a [^>]*href="https://example.com"' "${TMP}/polish.html" \
    && grep -q -- '--ia-link: #1d5fd1' "${TMP}/polish.html" \
    && grep -q -- '--ia-link: #7aa7ff' "${TMP}/polish.html" \
    && grep -q 'a:focus-visible' "${TMP}/polish.html"; then
@@ -2049,8 +2050,8 @@ else
   boot_pid=$!
   for _ in $(seq 1 60); do grep -q '</html>' "${TMP}/boot-probe.dom" 2>/dev/null && break; sleep 0.5; done
   kill "$boot_pid" 2>/dev/null || true; wait "$boot_pid" 2>/dev/null || true
-  if grep -q 'data-sd-boot="boxdraw,outline,changes,reading,opening,xray,present|0|undefined"' "${TMP}/boot-probe.dom"; then
-    ok "SD.plugins() = boxdraw,outline,changes,reading,opening,xray,present, SD.errors empty, no marked in the page"
+  if grep -q 'data-sd-boot="boxdraw,outline,changes,reading,opening,xray,present,place|0|undefined"' "${TMP}/boot-probe.dom"; then
+    ok "SD.plugins() = boxdraw,outline,changes,reading,opening,xray,present,place, SD.errors empty, no marked in the page"
   else
     no "page-time boot: $(grep -o 'data-sd-boot="[^"]*"' "${TMP}/boot-probe.dom" | head -1)"
   fi

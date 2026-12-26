@@ -97,7 +97,7 @@ const isErr = (r) => !!r && r.isError === true && r.content && r.content[0] && r
   const outHtml = path.join(TMP, "mcp-render.html");
   res = await call("render", { path: path.join(FIX, "mcp-lint.md"), out: outHtml });
   check("render writes the HTML and returns its path (the CLI's stdout line)",
-    !!res && res.isError === false && res.structuredContent.html_path === outHtml && res.structuredContent.stdout[0] === outHtml && fs.existsSync(outHtml) && /<h1[^>]*>Lint fixture/.test(fs.readFileSync(outHtml, "utf8")), JSON.stringify(res));
+    !!res && res.isError === false && res.structuredContent.html_path === outHtml && res.structuredContent.stdout[0] === outHtml && fs.existsSync(outHtml) && /<h1[^>]*>(<a [^>]*>)?Lint fixture/.test(fs.readFileSync(outHtml, "utf8")), JSON.stringify(res));
   res = await call("render", { text: "# From text\n\nBody.", title: "T", font_mode: "paper" });
   const tp = res && res.structuredContent && res.structuredContent.html_path;
   check("render takes text and a font mode", !!tp && fs.existsSync(tp) && /From text/.test(fs.readFileSync(tp, "utf8")), JSON.stringify(res));

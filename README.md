@@ -41,6 +41,20 @@ Files that end in `.mdx`, `.mdown` and `.mkd` open too. In an `.mdx` file nothin
 
 Themes, text size and a switch for most of these are in the Settings of the app.
 
+## Say which line you mean
+
+You read what your agent wrote, and one sentence is wrong. Select it, right click and choose **Services**, **Copy with place**. Paste it into the chat and type on:
+
+```
+export-timeout.md, line 9
+> The export asked the database once per row.
+
+```
+
+On the page in your browser a button under the selection does the same. The folder of the file is never in the text. File and line are there in documents up to 200,000 characters. In a longer one you get the words alone from the preview, and the words with the file from the browser page.
+
+**Not in the menu?** The Settings of the app open the place in System Settings that turns it on.
+
 ## Install
 
 ```sh
