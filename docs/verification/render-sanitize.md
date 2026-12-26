@@ -276,3 +276,51 @@ Each row is the same test command in an export of this commit with one part put 
 Verdict: RED, as expected. With this commit as it is: exit 0.
 
 Not verified in this round: the live Quick Look panel with this build.
+
+## Second round: the panel asks no other machine for anything
+
+A live check on macOS 27.2.1 with a listener on another machine found that the panel loads a picture with a web address, so the sender of a document can learn when it is opened. The sanitizer had closed the other ways (poster, source set, style sheet, background). The provider now takes every picture that is not local or `data:` out of the page and puts its address there as small text (`withoutWebPictures`). It reads the `src` the sanitizer wrote, as bytes and as the URL parser reads it. A scheme the sanitizer does not know never reaches this step: its `src` is already gone, so no address is shown for it. The CLI page still loads web pictures.
+
+![A local picture shows, web pictures stand there as their address](render-sanitize/web-picture-as-text.png)
+
+(Headless Chromium on the page of the compiled provider, not the live panel.)
+
+### Green run
+
+```
+Command: node integrations/safari/quick-look/test-panel-network.js
+Exit: 0
+Output: panel network: controls
+          ok: without the provider's step the browser asks for all 32 picture rows, and for no other
+          ok: without the cleaner the browser asks for all 18 other rows
+        panel network: the page of the panel, its policy taken out
+          ok: the browser asks nobody for any of the 57 rows
+          ok: the same when the place of the document is not known
+        panel network: what the reader sees   (6 ok)
+        panel network: PASS
+Verdict: PASS
+```
+
+```
+Command: bash scripts/check.sh
+Exit: 0
+Output: ok    smoke suite (/bin/bash tests/smoke.sh) (smoke: all 196 passed)
+        check: 0 failed
+Command: NO_INSTALL=1 bash integrations/build-safari.sh
+Exit: 0
+Output: .../Build/Products/Release/Spacedown.app
+Verdict: PASS (built, not installed)
+```
+
+### Negative control
+
+The same test in an export of this change with one part broken.
+
+| Broken part | Exit | Red checks |
+|---|---|---|
+| the call to `withoutWebPictures` taken out | 1 | 5: the browser asks for all 32 picture rows, with and without a document place; no address as text |
+| the address test reduced to "starts with http" | 1 | 4: 13 rows are asked for (two slashes, upper case, entities, spaces, tabs, backslashes, a joining character) |
+
+Verdict: RED, as expected. With this change as it is: exit 0.
+
+Not verified in this round: the live panel with a listener on macOS 27.2.1. The test uses Chromium; the panel is WebKit.
