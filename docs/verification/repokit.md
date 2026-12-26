@@ -1,0 +1,96 @@
+# The harness comes from Repokit, and our own pull requests are checked on our own Mac
+
+The checks of a pull request waited 5 to 40 minutes for a hosted Mac. Now a maintainer runs `scripts/mac-check.sh <number>`: a throwaway macOS machine gets the clean head, runs `scripts/check.sh` and the app build with its size budget, and the result lands on that exact head as the status `mac-check`. `CI summary` asks for it. Forks, `main` and manual runs keep the hosted Macs. The rules, guards and PR checks come from Repokit (profile `public-app`) where it has them; the old scripts for the same thing are gone.
+
+## Repokit, before and after
+
+| | Before | After |
+|---|---|---|
+| `repokit check --profile public-app` | M0, 18 of 35 | M2, 31 of 33 and 2 waived (DSN-01, DSN-02) |
+
+33 and not 35: `affected_only` and `logic_target` are off in `kit.toml`, each with its reason.
+
+## Green run
+
+The runs on this pull request follow in the next commit.
+
+## What was red on a clean Mac, and why
+
+| Check | Cause | Cure |
+|---|---|---|
+| `test-agent-guard.sh`, 2 checks | with `IFS=/`, bash 3.2 joins the slice `"${out[@]:0:n}"` into one word, so `new-dir/../<frozen file>` was not seen as frozen | `unset` of the last part in `repo-guard.sh` |
+| `reading-tab-test.sh`, 3 widths | the sample table was 791 wide and the room is 790.3. The same with the iA Writer fonts installed, so not a font of the machine | one letter less in the table, in 1.3.0: 782, all 54 checks green |
+| `--shot --offline`, the online half | Helium on a Mac where it never ran holds the picture back: the local server gets no request, and no screenshot is written. A server with threads changes nothing. The same page without a picture works, and so does Chrome | the check machine has a pinned Chrome for Testing (`scripts/ci-tools.sh --all`) |
+
+Found on the way: `test-changes.js`, `test-opening.js`, `test-outline.js` and `test-reading.js` ran only with `check.sh --quick`, so never in CI. They are in the full run now, and `scripts/test-check.sh` fails for a test file that no list names.
+
+## Negative control
+
+The guard, with the old slice back, under bash 3.2:
+
+```
+Command: /bin/bash scripts/test-repo-guard.sh
+Exit: 1
+Output:
+failures: 2
+Verdict: RED, as expected
+```
+
+`CI summary` that lets a missing status pass:
+
+```
+Command: bash scripts/test-ci-summary.sh | grep -v ^PASS; exit ${PIPESTATUS[0]}
+Exit: 1
+Output:
+FAIL  own pull request, no status: expected fail, got pass: changes=success actionlint=success test=skipped build=skipped code=true own_pr=true
+CI summary: pass (no status)
+FAIL  own pull request, green under another name: expected fail, got pass: changes=success actionlint=success test=skipped build=skipped code=true own_pr=true
+CI summary: pass (no status)
+FAIL  own pull request, hosted jobs green do not replace the status: expected fail, got pass: changes=success actionlint=success test=success build=success code=true own_pr=true
+CI summary: pass (no status)
+failures: 3
+Verdict: RED, as expected
+```
+
+`mac-check.sh` that does not look for the last line of the guest:
+
+```
+Command: bash scripts/test-mac-check.sh | grep '^FAIL\|^failures'; exit ${PIPESTATUS[0]}
+Exit: 1
+Output:
+FAIL  red checks post red: exit 0 (want 1), posted success (want failure) 
+FAIL  smoke:cli
+FAIL  CI summary ran again after red
+FAIL  a guest that stops without its last line is red: exit 0 (want 1), posted success (want failure) 
+FAIL  a guest that names another commit is red: exit 0 (want 1), posted success (want failure) 
+failures: 4
+Verdict: RED, as expected
+```
+
+Each was made by `scripts/negative-control.sh`: green, broken, red, restored, green.
+
+## A pull request from a fork, read through
+
+No fork pull request was opened for this. `actionlint` is clean, and each case of the verdict is in `scripts/test-ci-summary.sh`.
+
+| Step | Fork | Why |
+|---|---|---|
+| `Changed paths` | `hosted_mac=code` | `head.repo.full_name` is the fork, so `OWN_PR` is false. A deleted fork gives an empty name: not ours either |
+| `test`, `build`, `intel` | run on hosted Macs | `hosted_mac == 'true'` |
+| `CI summary` | needs `test` and `build` to be `success`; a skipped one is a fail | `OWN_PR` is false |
+| `scripts/mac-check.sh <n>` | stops with exit 2 before a machine starts | `isCrossRepository` |
+| A status `mac-check` by the fork | cannot be posted, and would not count | its token only reads; the script does not look at statuses for a fork |
+| `pr-checks` | runs the scripts of `main`; the fork is read as data | `pull_request_target`, no secret, read-only token |
+
+## Not proven
+
+- `pr-checks` on GitHub: GitHub reads a `pull_request_target` workflow from `main`, so it runs for the first pull request after this one. Its scripts ran here as part of `scripts/check.sh`.
+- `scripts/release-all.sh` without `--dry-run`: tested with stand-ins only, no release was made.
+
+## Reproduce
+
+```bash
+bash scripts/check.sh
+bash scripts/tests.sh --app
+bash scripts/mac-check.sh --dry-run <number>
+```
