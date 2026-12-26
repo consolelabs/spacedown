@@ -68,9 +68,11 @@
       SD.escape(step) + "</span></span></samp>";
   }
 
-  var TAG_RE = /<!--[\s\S]*?-->|<(\/?)([a-z][a-z0-9-]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
   // A click on a picture in one of these already does something, or the picture must stay a child.
   var KEEPS_CLICK = { a: 1, summary: 1, label: 1, button: 1, picture: 1 };
+  // These and the pictures. No attribute holds a "<" (SD.sanitize, test-sanitize.js), so none of
+  // them is part of another tag.
+  var TAG_RE = /<!--[\s\S]*?-->|<(\/?)(a|summary|label|button|picture|img)(?![a-z0-9-])((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
 
   // Words that go on in the paragraph of a picture, after a line break or not.
   var TEXT_NEXT = /^(?:\s|<br\s*\/?>)*(?:[^\s<]|<(?:a|b|em|i|strong|code|mark|del|span|sub|sup|kbd)\b(?!><img))/i;
@@ -162,11 +164,13 @@
   // Width of a text in letters of the usual width. The Quattro face of ia and paper has four widths.
   function widthOf(text, theme) {
     if (tableScale(theme) !== 0.875) return text.length;
-    var thin = /[iljI|!']/, small = /[rtf ]/, broad = /[mwMW]/;
-    return text.split("").reduce(function (sum, c) {
-      return sum + (thin.test(c) ? 0.5 : small.test(c) ? 0.75 : broad.test(c) ? 1.5 : 1);
-    }, 0);
+    for (var sum = 0, i = 0; i < text.length; i++) sum += WIDTHS.get(text.charAt(i)) || 1;
+    return sum;
   }
+  var WIDTHS = new Map();
+  [["iljI|!'", 0.5], ["rtf ", 0.75], ["mwMW", 1.5]].forEach(function (w) {
+    w[0].split("").forEach(function (c) { WIDTHS.set(c, w[1]); });
+  });
 
   // Give each piece from a start tag to its end tag to fn(match of the start, text between). The
   // end is looked up, not matched, and one that is missing is looked for once: many start
@@ -358,9 +362,9 @@
   // spaces: two characters count as a word.
   function countText(html) {
     var parts = withoutCode(html);
-    var text = (parts[0].replace(/<\/?(?:a|b|em|i|strong|span|sup|sub|mark|del)\b[^>]*>/g, "").replace(/<[^>]*>/g, " ") + parts[1])
-      .replace(/&[a-z0-9#]+;/gi, "'").replace(/[\u3040-\u30FF\u3400-\u9FFF]{1,2}/g, " x ");
-    var words = (text.match(/[\p{L}\p{N}]\S*/gu) || []).length, tasks = 0, open = 0;
+    var text = parts[0].replace(/<\/?(?:a|b|em|i|strong|span|sup|sub|mark|del)\b[^>]*>/g, "").replace(/<[^>]*>/g, " ") + parts[1];
+    if (text.indexOf("&") >= 0) text = text.replace(/&[a-z0-9#]+;/gi, "'");
+    var words = (text.match(/[\u3040-\u30FF\u3400-\u9FFF]{1,2}|[\p{L}\p{N}][^\s\u3040-\u30FF\u3400-\u9FFF]*/gu) || []).length, tasks = 0, open = 0;
     if (html.indexOf("task-list-item") >= 0) html.replace(/<li class="task-list-item"[^>]*>(?:\s|<(?:div|p)\b[^>]*>)*<input\b[^>]*>/g, function (li) {
       tasks++;
       if (!/<input\b[^>]*\bchecked\b/.test(li)) open++;

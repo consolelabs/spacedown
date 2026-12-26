@@ -162,6 +162,7 @@
     // One line in pieces: code spans that close on the line, escaped dollars, plain text,
     // and backtick runs left open ("tick").
     function linePieces(line) {
+      if (line.indexOf("`") < 0 && line.indexOf("\\") < 0) return line ? [{ type: "text", s: line }] : [];
       var pieces = [], plain = "", i = 0;
       function push(type, s) {
         if (plain) pieces.push({ type: "text", s: plain });
@@ -200,6 +201,7 @@
     // breaks, so the math pass ($...$ within one line) cannot pair a $ before the span with
     // one after it.
     function spans(text) {
+      if (text.indexOf("`") < 0 && text.indexOf("\\") < 0) return text;
       var pieces = [];
       text.split("\n").forEach(function (line, n) {
         if (n) pieces.push({ type: "nl", s: "\n" });
@@ -366,6 +368,7 @@
   // Obsidian wikilinks, [[target]] and [[target|title]], as a marked inline extension so
   // code spans and fences keep their brackets. The panel has nowhere to navigate, so a
   // wikilink renders as marked-up text rather than a dead link.
+  var hasOwn = Object.prototype.hasOwnProperty;
   function escapeText(s) {
     return s.replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -386,6 +389,96 @@
         renderer: function (token) { return '<span class="wikilink">' + escapeText(token.text) + "</span>"; }
       }]
     });
+  }
+
+  // The rules of marked, with the same answers in less time. The preview runs without the
+  // compiler of its script engine, and there two things made a document of 0.5 MB slow:
+  //   - every rule starts with ^, and the engine before macOS 27.3 still tries it at each place
+  //     of the text that is left (25 seconds). A sticky copy tries the first place only;
+  //   - a few rules read a text letter by letter to find out that they have no match. A quick
+  //     look for the characters they need answers that first.
+  // Set from outside, so marked.min.js stays as published. A rule of a shape this does not know
+  // keeps its own exec. test-speed.js compares both ways on the documents of the repo.
+  function quickRules(rules) {
+    var exec = RegExp.prototype.exec;
+    // Before a rule runs: null when it cannot match, a match when it is known, else undefined.
+    function first(rule, look) {
+      if (!(rule instanceof RegExp)) return;
+      var own = rule.exec;
+      rule.exec = function (s) {
+        var known = look(s);
+        if (known === null) this.lastIndex = 0;
+        return known === undefined ? own.call(this, s) : known;
+      };
+    }
+    function anchored(rule) {
+      var sticky = new RegExp(rule.source, rule.flags + "y");
+      rule.exec = function (s) { sticky.lastIndex = 0; return exec.call(sticky, s); };
+    }
+    ["block", "inline"].forEach(function (level) {
+      Object.keys(rules[level]).forEach(function (kind) {
+        var set = rules[level][kind];
+        Object.keys(set).forEach(function (name) {
+          var rule = set[name];
+          if (rule instanceof RegExp && !hasOwn.call(rule, "exec") && /^[iu]*$/.test(rule.flags) && startsAtStart(rule.source)) anchored(rule);
+        });
+      });
+    });
+    first(rules.block.gfm.lheading, function (s) { return underlined(s) ? undefined : null; });
+    first(rules.inline.breaks.text, plainText);
+    first(rules.inline.normal.blockSkip, function (s) {
+      return s.indexOf("[") < 0 && s.indexOf("`") < 0 && s.indexOf("<") < 0 ? null : undefined;
+    });
+    first(rules.inline.normal.anyPunctuation, function (s) { return s.indexOf("\\") < 0 ? null : undefined; });
+  }
+
+  // Does every alternative of a pattern start with ^?
+  function startsAtStart(source) {
+    for (var i = 0, depth = 0, set = false, begins = true; i < source.length; i++) {
+      var c = source.charAt(i);
+      if (begins && c !== "^") return false;
+      begins = false;
+      if (c === "\\") i++;
+      else if (set) set = c !== "]";
+      else if (c === "[") set = true;
+      else if (c === "(") depth++;
+      else if (c === ")") depth--;
+      else if (c === "|" && !depth) begins = true;
+    }
+    return !begins;
+  }
+
+  // Can the first paragraph of s have a line of === or --- below it? No line of that kind before
+  // the first empty line: no.
+  var LINE_START = /[^\S\n]*(\S?)/y;
+  function underlined(s) {
+    for (var at = s.indexOf("\n"); at >= 0; at = s.indexOf("\n", at + 1)) {
+      LINE_START.lastIndex = at + 1;
+      var c = LINE_START.exec(s)[1];
+      if (c === "" || c === "=" || c === "-") return c !== "";
+    }
+    return false;
+  }
+
+  // The plain text at the start of s, up to the first character that can start something or to
+  // the spaces before a line break. An address (www, ://, @) needs the rule itself.
+  var STOPS = /[\\<!\[`*~_\n@]|:\/\/|www\./g, MAIL = /[a-zA-Z0-9.!#$%&'*+\/=?_`{|}~-]+@/y;
+  function plainText(s) {
+    STOPS.lastIndex = 0;
+    var m = STOPS.exec(s);
+    if (!m) return s ? [s] : undefined;
+    if (!m.index || !/[\\<!\[`*~_\n]/.test(m[0])) return undefined;
+    if (m[0] === "\n") {
+      for (var end = m.index; end > 1 && s.charAt(end - 1) === " "; end--);
+      return [s.slice(0, end)];
+    }
+    MAIL.lastIndex = m.index;
+    return MAIL.test(s) ? undefined : [s.slice(0, m.index)];
+  }
+
+  if (global.marked && global.marked.Lexer && !global.__sdQuickRules) {
+    global.__sdQuickRules = true;
+    try { quickRules(global.marked.Lexer.rules); } catch (e) { /* another marked: its own rules */ }
   }
 
   // Syntax highlighting. The pandoc path highlights via `--syntax-highlighting tango`,

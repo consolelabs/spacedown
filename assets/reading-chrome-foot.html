@@ -884,19 +884,31 @@
       if (top < toc.scrollTop + TOC_HEAD + 8) toc.scrollTop = Math.max(0, top - TOC_HEAD - 8);
       else if (bottom > toc.scrollTop + toc.clientHeight - 12) toc.scrollTop = bottom - toc.clientHeight + 12;
     }
-    if ("IntersectionObserver" in window && heads.length) {
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          var a = links[en.target.id];
-          if (!a) return;
-          for (var k in links) links[k].classList.remove("sd-active");
-          a.classList.add("sd-active");
-          revealInOutline(a);
-        });
-      }, { rootMargin: "0px 0px -75% 0px", threshold: 0 });
-      heads.forEach(function (h) { io.observe(h); });
+    // The part in view is the one of the last heading above a quarter of the window. It is read
+    // from the page each time: a page that opens at the kept place passes headings unseen.
+    var active = null, spyQueued = false;
+    function spy() {
+      spyQueued = false;
+      var line = window.innerHeight / 4, now = null;
+      heads.forEach(function (h) {
+        if (h.getClientRects().length && h.getBoundingClientRect().top <= line) now = links[h.id];
+      });
+      if (now === active) return;
+      if (active) active.classList.remove("sd-active");
+      active = now;
+      if (!active) return;
+      active.classList.add("sd-active");
+      revealInOutline(active);
     }
+    function queueSpy() {
+      if (spyQueued) return;
+      spyQueued = true;
+      requestAnimationFrame(spy);
+    }
+    window.addEventListener("scroll", queueSpy, { passive: true });
+    window.addEventListener("resize", queueSpy);
+    window.addEventListener("load", queueSpy);
+    spy();
   }
 
   // ---- frontmatter "Show more": clamp long values, reveal on demand ----

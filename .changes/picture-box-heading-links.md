@@ -1,2 +1,0 @@
-- app: a link inside a document to one of its headings works in the preview, while "Outline" is on in Settings.
-- app: the box for a missing picture is as clear below another picture as anywhere else, and so is a second picture.

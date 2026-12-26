@@ -8,6 +8,19 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-26
+
+### Changed
+
+- Long documents open faster. One of half a megabyte took about 25 seconds in the Quick Look preview on macOS 27.2, and every other document waited for it.
+
+### Fixed
+
+- A link inside a document to one of its headings works in the preview, while "Outline" is on in Settings.
+- The box for a missing picture is as clear below another picture as anywhere else, and so is a second picture.
+- The outline of the page in your browser marks the right part as soon as the page opens where you stopped reading.
+- VoiceOver says what the arrows of "Text size" and of the length of a long sentence change.
+
 ## [1.3.0] - 2026-12-26
 
 This version also brings everything under 1.2.0 below, which was not released on its own.
@@ -111,7 +124,8 @@ This version also brings everything under 1.2.0 below, which was not released on
 
 This release and every release before it are MIT licensed.
 
-[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/consolelabs/spacedown/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0
 [1.2.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0
 [1.1.0]: https://github.com/consolelabs/spacedown/releases/tag/v1.1.0

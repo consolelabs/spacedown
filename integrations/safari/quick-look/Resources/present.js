@@ -25,11 +25,15 @@
   ("div section article aside blockquote details ul ol li table figure header footer " +
     "main nav form dl fieldset pre").split(" ").forEach(function (n) { CONTAINERS[n] = true; });
   var RAW_TEXT = { script: true, style: true, textarea: true };
+  // Only the tags that count: each of the many others would cost a step. No attribute holds a
+  // "<" (SD.sanitize, test-sanitize.js), so none of these is part of another tag.
+  var CUT_TAG = new RegExp("<!--[\\s\\S]*?-->|<(\\/?)(" + Object.keys(CONTAINERS).concat(Object.keys(RAW_TEXT), "h2", "hr").join("|") +
+    ")(?![A-Za-z0-9-])((?:\"[^\"]*\"|'[^']*'|[^'\">])*)>", "gi");
 
   // Offsets where a new slide starts: before each top-level H2, after each top-level HR.
   function cutPoints(html) {
-    var re = /<!--[\s\S]*?-->|<(\/?)([A-Za-z][A-Za-z0-9-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
-    var cuts = [], depth = 0, m;
+    var re = CUT_TAG, cuts = [], depth = 0, m;
+    re.lastIndex = 0;
     while ((m = re.exec(html))) {
       if (m[2] === undefined) continue; // a comment
       var name = m[2].toLowerCase(), closing = m[1] === "/";
@@ -53,8 +57,10 @@
   }
 
   // A piece with nothing to show: only whitespace and rules.
+  var RULES_ONLY = /(?:\s|<hr\b[^>]*>)*/iy;
   function isBlank(piece) {
-    return piece.replace(/<hr\b[^>]*>/gi, "").replace(/\s+/g, "") === "";
+    RULES_ONLY.lastIndex = 0;
+    return RULES_ONLY.exec(piece)[0].length === piece.length;
   }
 
   // Slide HTML strings, in order, and whether the first is a title slide. Joining the

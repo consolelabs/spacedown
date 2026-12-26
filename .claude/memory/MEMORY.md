@@ -7,3 +7,4 @@ Each line is one lesson that cost time once. Read the note before you do the wor
 - [build-safari.sh installs unless NO_INSTALL=1](build-safari-installs-by-default.md): without the flag it installs and registers the app on the Mac you work on; use the flag, and check the live panel in a VM or a clean user.
 - [Guards match command text](guards-match-command-text.md): the agent hook sees command text only; do not hide a command from it, review and CI are the second line.
 - [Passes after the sanitizer read its exact shape](passes-after-sanitize.md): a loose tag pattern after `SD.sanitize` can match text inside an attribute value; walk the attributes, decode what you read, escape what you write.
+- [A pattern with ^ still walks the whole text](anchored-patterns-scan.md): the preview runs scripts without a compiler, and before macOS 27.3 an anchored pattern tries every place; use sticky patterns on long text and measure with `jsc --useJIT=false`.

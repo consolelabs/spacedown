@@ -779,9 +779,10 @@ struct GeneralSettingsView: View {
 
             SettingRow("Text size") {
                 HStack(spacing: 8) {
-                    Stepper(value: $model.textSize, in: 12...32) {
-                        Text("\(model.textSize) px").monospacedDigit().frame(width: 52, alignment: .leading)
-                    }
+                    // The name goes on the arrows: a label inside a Stepper is a text beside them.
+                    Text("\(model.textSize) px").monospacedDigit().frame(width: 52, alignment: .leading)
+                    Stepper("Text size", value: $model.textSize, in: 12...32)
+                        .labelsHidden()
                 }
             }
 
@@ -1038,9 +1039,9 @@ struct XraySettingsView: View {
                 Toggle("Long sentences", isOn: $model.xrayLongSentences)
                 HStack(spacing: 8) {
                     Text("Longer than").foregroundColor(.secondary)
-                    Stepper(value: $model.xraySentenceWords, in: 8...80) {
-                        Text("\(model.xraySentenceWords) words").monospacedDigit().frame(width: 76, alignment: .leading)
-                    }
+                    Text("\(model.xraySentenceWords) words").monospacedDigit().frame(width: 76, alignment: .leading)
+                    Stepper("Words in a long sentence", value: $model.xraySentenceWords, in: 8...80)
+                        .labelsHidden()
                 }
                 .disabled(!model.xrayLongSentences)
                 .padding(.leading, 20)
