@@ -55,8 +55,8 @@ Verdict: PASS (the app and the extension build and sign; nothing was installed)
 
 ```
 Command: bash scripts/check.sh
-Exit: CHECK_EXIT
-Output: CHECK_OUT
+Exit: 0
+Output: smoke: all 192 passed; space-bar-test: all 45 passed; check: 0 failed
 Verdict: PASS
 ```
 
