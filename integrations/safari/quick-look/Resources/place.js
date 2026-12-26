@@ -28,17 +28,20 @@
   // "notes.md:12" or "notes.md:12-14". A 0 is a line that is not known.
   function readMark(value) {
     var m = /^([\s\S]*):(\d+)(?:-(\d+))?$/.exec(decode(value));
-    return m && { name: m[1], first: +m[2], last: +(m[3] || m[2]) };
+    // A page of someone else can write such a mark: no folder, and all of it on one line, as facts().
+    return m && { name: m[1].replace(/^[\s\S]*\//, "").replace(/[\x00-\x1f\x7f\u2028\u2029]/g, " ").trim(), first: +m[2], last: +(m[3] || m[2]) };
   }
 
   // The lines of the quote, the name of the file, and the marks of the first and the last words.
   function read(html) {
-    var out = [], text = "", row = null, waits = 0, open = [], name = "", first, last;
+    var out = [], text = "", ends = "", row = null, waits = 0, open = [], count = Object.create(null), name = "", first, last;
     var here = { pre: false, mark: null, list: false }, formula = false;
-    var re = /<!--[\s\S]*?-->|<![a-zA-Z][^>]*>|<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g, m;
+    // Another app may hand over anything: no pattern walks over a "<" outside of quotes, and a comment
+    // without an end takes the rest, so that broken markup is read once and not again from each "<".
+    var re = /<!--(?:[\s\S]*?-->|[\s\S]*)|<![a-zA-Z][^<>]*>|<(\/?)([a-zA-Z][\w:-]*)((?:[^<>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g, m;
 
     function flush() {
-      if (/\S/.test(text)) out.push(text.replace(/\s+$/, ""));
+      if (/\S/.test(text)) out.push(text.trimEnd());
       text = "";
     }
     // 1: a new line. 2: a new passage. It counts when more words come.
@@ -60,9 +63,10 @@
       }
       if (!exact && !here.pre) {
         words = words.replace(/\s+/g, " ");
-        if (!text || / $/.test(text)) words = words.replace(/^ /, "");
+        if (!text || ends === " ") words = words.replace(/^ /, "");
       }
       text += words;
+      if (words) ends = words.slice(-1);
     }
     function words(s) {
       if (/\S/.test(s)) {
@@ -72,13 +76,13 @@
       if (row) { row[row.length - 1] += s; return; }
       if (!here.pre) { say(s); return; }
       s.split("\n").forEach(function (line, i) {
-        if (i) { if (!waits) { out.push(text.replace(/\s+$/, "")); text = ""; } }
+        if (i) { if (!waits) { out.push(text.trimEnd()); text = ""; } }
         say(line);
       });
     }
     // Behind the element that starts at the match m.
     function skip(tag) {
-      var depth = 1, ends = new RegExp("<(/?)" + tag + "\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", "gi"), e;
+      var depth = 1, ends = new RegExp("<(/?)" + tag + "\\b(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>", "gi"), e;
       ends.lastIndex = re.lastIndex;
       while (depth && (e = ends.exec(html))) depth += e[1] ? -1 : 1;
       var end = depth ? html.length : ends.lastIndex, inside = html.slice(re.lastIndex, end);
@@ -93,7 +97,11 @@
         continue;
       }
       if (m[1]) {
-        for (var at = open.length; at--;) if (open[at].tag === tag) { here = open[at].before; open.length = at; break; }
+        // The last open element of this name ends, and all that stand open in it.
+        if (count[tag]) {
+          do { var ended = open.pop(); count[ended.tag]--; } while (ended.tag !== tag);
+          here = ended.before;
+        }
         if (tag === "tr" || tag === "table") { if (row) endRow(); }
         if (PASSAGE[tag]) pause(here.list ? 1 : 2);
         else if (LINE[tag]) pause(1);
@@ -103,8 +111,8 @@
       if (tag === "span" && formula && /\sclass="katex-html"/.test(attrs)) { formula = false; skip(tag); continue; }
       if (UNSEEN.test(tag) || OURS.test(attrs)) {
         if (EMPTY.test(tag) || /\/$/.test(attrs)) continue;
-        var inside = skip(tag), tex = tag === "math" && /<annotation\b[^>]*>([\s\S]*?)<\/annotation>/.exec(inside);
-        if (tex) { formula = true; words(decode(tex[1]).trim().replace(/\s*\n\s*/g, " ")); }
+        var inside = skip(tag), tex = tag === "math" && /<annotation\b[^<>]*>([\s\S]*?)<\/annotation>/.exec(inside.slice(0, inside.lastIndexOf("</annotation>") + 13));
+        if (tex) { formula = true; words(decode(tex[1]).split("\n").map(function (line) { return line.trim(); }).filter(Boolean).join(" ")); }
         continue;
       }
       if (PASSAGE[tag]) pause(here.list ? 1 : 2);
@@ -123,10 +131,11 @@
       else if (space) next.pre = /^(?:pre|break-spaces)/.test(space[1]);
       if (place) { next.mark = readMark(place[1]); if (next.mark) name = name || next.mark.name; }
       open.push({ tag: tag, before: here });
+      count[tag] = (count[tag] || 0) + 1;
       here = next;
     }
     if (row) endRow();
-    if (/\S/.test(text)) out.push(text.replace(/\s+$/, ""));
+    if (/\S/.test(text)) out.push(text.trimEnd());
     return { lines: out, name: name, first: first, last: last };
   }
 

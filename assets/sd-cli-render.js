@@ -523,7 +523,7 @@ function run(argv) {
   var about = FM.attributesOfItemAtPathError(real, null);
   var changed = about ? about.objectForKey("NSFileModificationDate").timeIntervalSince1970 * 1000 : null;
   var documentId = SD.fingerprint(real);
-  var text = prePasses(notes.src, notes.at), fileName = opt.src.replace(/^.*\//, "");
+  var text = prePasses(notes.src, notes.at), fileName = opt.src.replace(/^[\s\S]*\//, "");
   var page = SD.render(protectCode(text.src), settings, {
     name: fileName, lines: text.at, now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates
   });

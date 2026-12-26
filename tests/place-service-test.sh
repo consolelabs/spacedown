@@ -51,6 +51,8 @@ let core = URL(fileURLWithPath: CommandLine.arguments[1]), folder = "zebra-folde
 func board(_ name: String) -> NSPasteboard { NSPasteboard(name: NSPasteboard.Name("place-service-test-\(getpid())-\(name)")) }
 let selection = board("selection"), result = board("result")
 let archive = NSPasteboard.PasteboardType("com.apple.webarchive")
+// The app asks for the types that stand in its Info.plist.
+let entry = (NSDictionary(contentsOfFile: CommandLine.arguments[3])?["NSServices"] as? [[String: Any]])?.first
 
 func copied() -> String {
     result.clearContents()
@@ -67,13 +69,15 @@ final class Runner: NSObject, WKNavigationDelegate {
         ("code keeps its spaces and line breaks", "one   two", "three", "coast.md, lines 7 to 8\n> one   two\n>   three\n\n"),
         ("cells of a table", "Port", "Olmeda", "coast.md, line 13\n> Port Arrel | Olmeda\n\n"),
         ("a diagram between words", "long.", "The end", "coast.md, lines 15 to 22\n> long.\n>\n> Flow chart: Pick a day, Dry?\n>\n> The end\n\n"),
-        ("several passages","Arrel coast", "We sleep", "coast.md, lines 1 to 3\n> Arrel coast\n>\n> We sleep\n\n"),
+        ("several passages", "Arrel coast", "We sleep", "coast.md, lines 1 to 3\n> Arrel coast\n>\n> We sleep\n\n"),
+        ("words of a web page that is not ours", "foreign", "page", "> foreign words of a page\n\n"),
     ]
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { next(0) }
     func next(_ i: Int) {
         guard i < cases.count else { finish() }
         let (what, first, last, want) = cases[i]
-        let script = """
+        // The last case: a page without our marks.
+        let script = (i < cases.count - 1 ? "" : "document.body.innerHTML = '<p>foreign <b>words</b> of a page</p>';") + """
         (function (first, last) {
           var walker = document.createTreeWalker(document.body, 4), n, a, z;
           while ((n = walker.nextNode())) {
@@ -86,7 +90,7 @@ final class Runner: NSObject, WKNavigationDelegate {
         view.evaluateJavaScript(script) { said, error in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                 selection.clearContents()
-                _ = self.view.perform(Selector(("writeSelectionToPasteboard:types:")), with: selection, with: [NSPasteboard.PasteboardType.string, archive])
+                _ = self.view.perform(Selector(("writeSelectionToPasteboard:types:")), with: selection, with: (entry?["NSSendTypes"] as? [String] ?? []).map { NSPasteboard.PasteboardType($0) })
                 let got = copied()
                 check(got == want, what, error.map { "\($0)" } ?? got)
                 self.next(i + 1)
@@ -114,8 +118,17 @@ func finish() -> Never {
     PlaceService.copy(selection, to: result, core: core)
     check(result.string(forType: .string) == "from before", "nothing selected: the clipboard stays as it was")
 
-    let plist = NSDictionary(contentsOfFile: CommandLine.arguments[3])
-    let entry = (plist?["NSServices"] as? [[String: Any]])?.first
+    let small = "<a data-l=\"/Users/x/\(folder)/odd.md\n\nmore:7\">words</a>"
+    func offer(_ html: String) -> String {
+        let page = ["WebMainResource": ["WebResourceData": Data(html.utf8)]]
+        selection.clearContents()
+        selection.setData(try! PropertyListSerialization.data(fromPropertyList: page, format: .binary, options: 0), forType: archive)
+        selection.setString("plain words", forType: .string)
+        return copied()
+    }
+    check(offer(small) == "odd.md  more, line 7\n> words\n\n", "a mark of someone else: no folder, one line", offer(small))
+    check(offer(small + String(repeating: " ", count: PlaceService.largest)) == "> plain words\n\n", "an archive over the limit: the plain quote")
+
     check(PlaceService.shared.responds(to: Selector("\(entry?["NSMessage"] ?? ""):userData:error:")), "Info.plist names the method")
     [selection, result].forEach { $0.releaseGlobally() }
     print(failures == 0 ? "place-service: PASS (\(passed) checks)" : "place-service: \(failures) FAILED")

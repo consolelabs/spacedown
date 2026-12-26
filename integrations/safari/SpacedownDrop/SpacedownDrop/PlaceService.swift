@@ -34,16 +34,20 @@ final class PlaceService: NSObject {
         for name in ["ql-render.js", "place.js"] {
             context.evaluateScript(try? String(contentsOf: core.appendingPathComponent(name), encoding: .utf8))
         }
-        let words = [markup(selection), selection.string(forType: .string) ?? ""]
+        // Web pages fill the old name of the plain text only, and leave the new one empty.
+        let plain = [.string, NSPasteboard.PasteboardType("NSStringPboardType")].compactMap { selection.string(forType: $0) }
+        let words = [markup(selection), plain.first { !$0.isEmpty } ?? ""]
         guard let text = context.objectForKeyedSubscript("SD")?.invokeMethod("placeText", withArguments: words),
               text.isString, let quote = text.toString(), !quote.isEmpty else { return }
         clipboard.clearContents()
         clipboard.setString(quote, forType: .string)
     }
 
-    /// The marks with the file and the lines are in the page part of the web archive.
+    /// The marks with the file and the lines are in the page part of the web archive. All of a document
+    /// at the limit of the marks came to 8 MB at most (nothing but tables); what is larger is not ours.
+    static let largest = 10_000_000
     private static func markup(_ selection: NSPasteboard) -> String {
-        guard let data = selection.data(forType: NSPasteboard.PasteboardType("com.apple.webarchive")),
+        guard let data = selection.data(forType: NSPasteboard.PasteboardType("com.apple.webarchive")), data.count <= largest,
               let archive = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let page = archive["WebMainResource"] as? [String: Any],
               let html = page["WebResourceData"] as? Data else { return "" }

@@ -41,6 +41,11 @@ ok("each mark has the name of the file", marks.length > 6 && marks.every((m) => 
 ok("no mark names the folder", !/data-l="[^"]*secret-folder/.test(page));
 ok("the page can make the button", /SD\.boot\([^\n]*"name":"a \$note\$\.md"/.test(page) && /\.sd-place\{/.test(page));
 ok("a bare body has no marks", !/data-l="/.test(await render(ROOT, src, "0")));
+const broken = path.join(dir, "walrus\nfolder");
+fs.mkdirSync(broken);
+fs.writeFileSync(path.join(broken, "n.md"), "words");
+const odd = await render(ROOT, path.join(broken, "n.md"));
+ok("a folder with a line break in its name stays out", /"name":"n\.md"/.test(odd) && !/walrus/.test(odd.replace(/<base href="[^"]*">/, "")));
 
 const before = process.argv[2] && path.resolve(process.argv[2]);
 if (before) {
@@ -48,7 +53,8 @@ if (before) {
     .filter((f) => !/^```mermaid/m.test(fs.readFileSync(f, "utf8"))); // a diagram was code before 1.4
   const bare = (html) => {
     const open = [];
-    return html.replace(/<a data-l="[^"]*"([^>]*)>|<a\b[^>]*>|<\/a>/g, (all, rest) => {
+    // The line on top goes with the clock: "changed 4 min ago".
+    return html.replace(/(<span class="sd-line-changed">)[^<]*/g, "$1").replace(/<a data-l="[^"]*"([^>]*)>|<a\b[^>]*>|<\/a>/g, (all, rest) => {
       if (all === "</a>") return open.pop() ? "" : all;
       open.push(rest === "");
       return rest === undefined ? all : rest ? "<a" + rest + ">" : "";
@@ -60,7 +66,7 @@ if (before) {
     for (let f; (f = queue.pop());) {
       const [now, old] = [body(await render(ROOT, f)), body(await render(before, f))];
       total += now.split("<a data-l=").length - 1;
-      if (bare(now) !== old) differ.push(path.relative(ROOT, f));
+      if (bare(now) !== bare(old)) differ.push(path.relative(ROOT, f));
     }
   }));
   ok(`${docs.length} documents, ${total} marks: without them the page of before`, docs.length > 50 && total > 5000 && !differ.length, `${differ.length}: ${differ.slice(0, 5).join(", ")}`);

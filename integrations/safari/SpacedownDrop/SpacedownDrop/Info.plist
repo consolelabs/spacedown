@@ -25,6 +25,7 @@
 			<key>NSSendTypes</key>
 			<array>
 				<string>public.utf8-plain-text</string>
+				<string>NSStringPboardType</string>
 				<string>com.apple.webarchive</string>
 			</array>
 		</dict>
