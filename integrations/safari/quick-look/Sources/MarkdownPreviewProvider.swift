@@ -115,66 +115,6 @@ final class MarkdownRenderer {
     }
 }
 
-private let imageMIME: [String: String] = [
-    "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
-    "webp": "image/webp", "svg": "image/svg+xml", "avif": "image/avif",
-    "heic": "image/heic", "bmp": "image/bmp", "tiff": "image/tiff", "tif": "image/tiff",
-]
-
-/// Total bytes of image data allowed into one preview, and the per-image cap. The page
-/// is built in memory and handed to Quick Look whole, so an image-heavy document must
-/// not turn a spacebar tap into a 200 MB string.
-private let imageBudget = 24 * 1024 * 1024
-private let imageMaxSingle = 8 * 1024 * 1024
-
-/// An attribute value as the sanitizer escaped it, back to the text it stands for.
-private func unescapeAttribute(_ s: String) -> String {
-    s.replacingOccurrences(of: "&#39;", with: "'")
-     .replacingOccurrences(of: "&quot;", with: "\"")
-     .replacingOccurrences(of: "&lt;", with: "<")
-     .replacingOccurrences(of: "&gt;", with: ">")
-     .replacingOccurrences(of: "&amp;", with: "&")
-}
-
-/// Rewrite local `<img src>` to `data:` URIs, resolving relative paths against the
-/// document's own directory. Quick Look hands the panel raw HTML with no base URL, so a
-/// relative src otherwise resolves against nothing and draws a broken placeholder. An
-/// address that is not local is left for withoutWebPictures.
-/// This runs after SD.sanitize, so the pattern takes a tag only in the one shape the
-/// sanitizer writes (a space, the name, a double-quoted value, repeated): src= inside
-/// another attribute's text never matches.
-func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
-    guard html.contains("<img"),
-          let re = try? NSRegularExpression(pattern: "<img(?: [a-z-]+=\"[^\"]*\")*? src=\"([^\"]*)\"") else { return html }
-    let dir = docURL.deletingLastPathComponent()
-    var out = html
-    var spent = 0
-    var inlined = 0
-    let matches = re.matches(in: html, range: NSRange(html.startIndex..., in: html))
-    // Reverse: replacing from the end keeps the earlier ranges valid.
-    for m in matches.reversed() {
-        guard let srcRange = Range(m.range(at: 1), in: html) else { continue }
-        let raw = unescapeAttribute(String(html[srcRange]))
-        guard !raw.isEmpty, !raw.contains("://"), !raw.hasPrefix("data:"), !raw.hasPrefix("#") else { continue }
-        let path = raw.removingPercentEncoding ?? raw
-        let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path, relativeTo: dir)
-        guard let mime = imageMIME[url.pathExtension.lowercased()] else { continue }
-        guard let data = try? Data(contentsOf: url.standardizedFileURL) else {
-            // Almost always a sandbox denial on a sibling file, which reads in the
-            // panel as a broken image with no other clue. Say so in the log.
-            NSLog("SpacedownQL: cannot read image %@", url.path)
-            continue
-        }
-        guard data.count <= imageMaxSingle, spent + data.count <= imageBudget else { continue }
-        spent += data.count
-        let uri = "data:\(mime);base64,\(data.base64EncodedString())"
-        if let r = Range(m.range(at: 1), in: out) { out.replaceSubrange(r, with: uri) }
-        inlined += 1
-    }
-    NSLog("SpacedownQL: inlined %d/%d images, %d bytes", inlined, matches.count, spent)
-    return out
-}
-
 /// Take every picture that is not local or `data:` out of the page and put its address there
 /// as text. The panel does load web pictures and does not hold to the page CSP (seen live on
 /// macOS 27.2.1), so without this the sender of a document learns when it is opened.
@@ -213,6 +153,66 @@ private func isWebAddress(_ value: Data) -> Bool {
     let head = Array(address.prefix { !ends.contains($0) })
     guard address.dropFirst(head.count).first == UInt8(ascii: ":") else { return false }
     return String(decoding: head, as: UTF8.self).lowercased() != "data"
+}
+
+/// An attribute value as the sanitizer escaped it, back to the text it stands for.
+private func unescapeAttribute(_ s: String) -> String {
+    s.replacingOccurrences(of: "&#39;", with: "'")
+     .replacingOccurrences(of: "&quot;", with: "\"")
+     .replacingOccurrences(of: "&lt;", with: "<")
+     .replacingOccurrences(of: "&gt;", with: ">")
+     .replacingOccurrences(of: "&amp;", with: "&")
+}
+
+private let imageMIME: [String: String] = [
+    "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
+    "webp": "image/webp", "svg": "image/svg+xml", "avif": "image/avif",
+    "heic": "image/heic", "bmp": "image/bmp", "tiff": "image/tiff", "tif": "image/tiff",
+]
+
+/// Total bytes of image data allowed into one preview, and the per-image cap. The page
+/// is built in memory and handed to Quick Look whole, so an image-heavy document must
+/// not turn a spacebar tap into a 200 MB string.
+private let imageBudget = 24 * 1024 * 1024
+private let imageMaxSingle = 8 * 1024 * 1024
+
+/// Rewrite local `<img src>` to `data:` URIs, resolving relative paths against the
+/// document's own directory. Quick Look hands the panel raw HTML with no base URL, so a
+/// relative src otherwise resolves against nothing and draws a broken placeholder. An
+/// address that is not local is left for withoutWebPictures.
+/// This runs after SD.sanitize, so the pattern takes a tag only in the one shape the
+/// sanitizer writes (a space, the name, a double-quoted value, repeated): src= inside
+/// another attribute's text never matches.
+func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
+    guard html.contains("<img"),
+          let re = try? NSRegularExpression(pattern: "<img(?: [a-z-]+=\"[^\"]*\")*? src=\"([^\"]*)\"") else { return html }
+    let dir = docURL.deletingLastPathComponent()
+    var out = html
+    var spent = 0
+    var inlined = 0
+    let matches = re.matches(in: html, range: NSRange(html.startIndex..., in: html))
+    // Reverse: replacing from the end keeps the earlier ranges valid.
+    for m in matches.reversed() {
+        guard let srcRange = Range(m.range(at: 1), in: html) else { continue }
+        let raw = unescapeAttribute(String(html[srcRange]))
+        guard !raw.isEmpty, !raw.contains("://"), !raw.hasPrefix("data:"), !raw.hasPrefix("#") else { continue }
+        let path = raw.removingPercentEncoding ?? raw
+        let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path, relativeTo: dir)
+        guard let mime = imageMIME[url.pathExtension.lowercased()] else { continue }
+        guard let data = try? Data(contentsOf: url.standardizedFileURL) else {
+            // Almost always a sandbox denial on a sibling file, which reads in the
+            // panel as a broken image with no other clue. Say so in the log.
+            NSLog("SpacedownQL: cannot read image %@", url.path)
+            continue
+        }
+        guard data.count <= imageMaxSingle, spent + data.count <= imageBudget else { continue }
+        spent += data.count
+        let uri = "data:\(mime);base64,\(data.base64EncodedString())"
+        if let r = Range(m.range(at: 1), in: out) { out.replaceSubrange(r, with: uri) }
+        inlined += 1
+    }
+    NSLog("SpacedownQL: inlined %d/%d images, %d bytes", inlined, matches.count, spent)
+    return out
 }
 
 /// Wrap rendered body + shared CSS into a self-contained HTML page.
