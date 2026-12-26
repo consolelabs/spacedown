@@ -142,6 +142,9 @@ check("the host gets the decoded address of a picture, the key stays as written"
 const none = R.render("x", {}, { memory: "{broken", modified: "yesterday", pictures: 5 });
 check("wrong or broken facts read as not known", got.facts.memory === null && got.facts.modified === null &&
   got.facts.documentId === "" && typeof got.facts.now === "number" && none.height === 0 && none.memory === "" && same(got.pictures, {}));
+R.render("x", {}, { now: 5, modified: 9 });
+check("a last change after now reads as now, one before 1970 stays", got.facts.modified === 5 &&
+  (R.render("x", {}, { now: 5, modified: -9 }), got.facts.modified === -9));
 R.render("x", {});
 const inPreview = got.facts.offline;
 R.render("x", { surface: "cli" }, { offline: true });
@@ -165,9 +168,18 @@ check("a heading cannot take the id of a control", hs("<h1>sd-xray</h1>").headin
 check("other scripts keep their letters", hs("<h1>Đọc tiếp</h1>").headings[0].id === "sd-h-đọc-tiếp");
 check("a comment holds no heading, an unclosed heading is skipped", hs("<!-- <h1>a</h1> --><h2>b<h3>c</h3>").headings.length === 1);
 check("a formula in a heading is read once", hs(R.render("# Mass $m$", {}).body).headings[0].text === "Mass m");
-const t0 = Date.now();
-hs("<h1>".repeat(100000)); hs("<!--".repeat(100000)); hs("<h1>a</h1>".repeat(20000));
-check("many headings take no long time", Date.now() - t0 < 3000);
+check("a tag in a quoted value, an open formula and a stray < do not hide the words",
+  hs('<h1 title="a>b">x <math y</h1>').headings[0].text === "x <math y" &&
+  hs("<h2>a <math> b</h2><h2>c</h2>").headings.map((x) => x.text).join() === "a b,c" && hs("<h1>1 < 2</h1>").headings[0].text === "1 < 2");
+// About 600 KB each. Quadratic work takes minutes here, one pass a few milliseconds.
+for (const [name, html] of [["open headings", "<h1>".repeat(150000)], ["open heading tags", "<h1 ".repeat(150000) + '"'],
+  ["open comments", "<!--".repeat(150000)], ["short headings", "<h1>a</h1>".repeat(60000)], ["same id", '<h1 id="a">a</h1>'.repeat(30000)],
+  ["open formulas", "<h1>" + "<math ".repeat(100000) + "</h1>"], ["formulas without an end", "<h1>" + "<math>".repeat(100000) + "</h1>"],
+  ["one closed formula, then open ones", "<h1><math></math>" + "<math> ".repeat(90000) + "</h1>"], ["quotes", "<h1 '\"".repeat(100000)]]) {
+  const t0 = Date.now();
+  hs(html);
+  check("headings take one pass: " + name, Date.now() - t0 < 2000);
+}
 check("fingerprints are short, stable and tell texts apart", R.fingerprint("a") === R.fingerprint("a") &&
   R.fingerprint("a") !== R.fingerprint("b") && /^[0-9a-z]{1,11}$/.test(R.fingerprint("some text")));
 

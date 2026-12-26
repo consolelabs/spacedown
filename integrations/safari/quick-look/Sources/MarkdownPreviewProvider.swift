@@ -229,16 +229,19 @@ struct DocumentMemory {
 
     func write(_ json: String, for document: URL) {
         let data = Data(json.utf8), name = Name(document), fm = FileManager.default
-        guard let folder = folder, data.count <= Self.maxBytes else { return }
+        guard let folder = folder else { return }
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard (try? data.write(to: folder.appendingPathComponent(name.full), options: .atomic)) != nil else { return }
+        // Too large to keep: then the old memory goes too, it is about a text that is gone.
+        let fits = data.count <= Self.maxBytes
+        if fits, (try? data.write(to: folder.appendingPathComponent(name.full), options: .atomic)) == nil { return }
         // Older names of the same document: another file at this place, or this file elsewhere.
-        for old in files() where old.lastPathComponent != name.full && (name.samePlace(old) || name.sameFile(old)) {
+        for old in files() where (!fits || old.lastPathComponent != name.full) && (name.samePlace(old) || name.sameFile(old)) {
             try? fm.removeItem(at: old)
         }
-        let kept = files()
-        guard kept.count > Self.limit else { return }
-        for old in Self.newestFirst(kept).dropFirst(Self.limit) { try? fm.removeItem(at: old) }
+        // The file just written stays, also when a wrong clock has dated the others ahead of it.
+        let others = files().filter { $0.lastPathComponent != name.full }
+        guard others.count >= Self.limit else { return }
+        for old in Self.newestFirst(others).dropFirst(Self.limit - 1) { try? fm.removeItem(at: old) }
     }
 
     /// Forget every document (the reader turned "Mark what changed" off).
@@ -323,7 +326,8 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil, memory: DocumentMemory?
     var pictures: MarkdownRenderer.PictureStates?
     if let fileURL = fileURL {
         // The core gets no path, only what follows from it.
-        let about = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
+        // The date of the document itself, when a link leads to it.
+        let about = try? FileManager.default.attributesOfItem(atPath: fileURL.resolvingSymlinksInPath().path)
         if let changed = about?[.modificationDate] as? Date { facts["modified"] = changed.timeIntervalSince1970 * 1000 }
         if let known = memory?.read(fileURL) { facts["memory"] = known }
         pictures = { pictureStates($0, relativeTo: fileURL) }
@@ -361,6 +365,14 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil, memory: DocumentMemory?
     return (Data(html.utf8), page.height)
 }
 
+/// The height of the preview window: as before without a wish, and never more than the screen
+/// holds. The panel adds a title bar and a frame, about 44 points.
+func previewHeight(wished: Int, screen: Double?) -> Double {
+    guard wished > 0 else { return 1040 }
+    guard let screen = screen else { return Double(wished) }
+    return min(Double(wished), max(320, screen - 44))
+}
+
 // QLPreviewingController conformance is load-bearing: Quick Look's host checks the
 // principal object for it and rejects the extension without it (Apple's data-based
 // sample declares both). QLIsDataBasedPreview must also be true in Info.plist.
@@ -372,14 +384,8 @@ class MarkdownPreviewProvider: QLPreviewProvider, QLPreviewingController {
                                               memory: md == nil ? nil : DocumentMemory())
         NSLog("SpacedownQL: rendered %@ -> %d bytes HTML",
               request.fileURL.lastPathComponent, data.count)
-        var height = 1040.0
-        if wished > 0 {
-            height = Double(wished)
-            // The panel adds a title bar and a frame, about 44 points.
-            if let screen = await MainActor.run(body: { NSScreen.main?.visibleFrame.height }) {
-                height = min(height, max(320, screen - 44))
-            }
-        }
+        let screen = wished > 0 ? await MainActor.run { (NSScreen.main?.visibleFrame.height).map { Double($0) } } : nil
+        let height = previewHeight(wished: wished, screen: screen)
         Self.tellPreviewDrawn()
         return QLPreviewReply(dataOfContentType: .html,
                               contentSize: CGSize(width: 820, height: height)) { _ in
