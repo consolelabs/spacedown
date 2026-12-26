@@ -683,7 +683,8 @@
 
   // ---- copy-source (raw markdown, base64-embedded for UTF-8 + file:// safety) ----
   function decodeSrc() {
-    var el = document.getElementById("sd-src");
+    // A heading "sd-src" has the same id and comes first.
+    var el = document.querySelector("script#sd-src");
     if (!el) return "";
     var b64 = el.textContent.replace(/\s+/g, "");
     try {

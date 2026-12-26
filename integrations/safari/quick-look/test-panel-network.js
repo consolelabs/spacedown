@@ -192,13 +192,19 @@ async function asked(html) {
   const gone = rows.filter((r) => r.kind === "picture" || r.kind === "silent");
   check("each address stands there as text", gone.every((r) => text(page).includes(r.id + ".probe.test")),
     gone.filter((r) => !text(page).includes(r.id + ".probe.test")).map((r) => r.id + " " + r.name).join("; "));
-  const esc = panelPage("<img alt=\"x\" src=\"https://e.example/a.png?a=1&b='2'&c=<b>\">\n");
+  // The core draws the box when the place of the document is known. Without it (how "no-file") the
+  // provider's own step is the net: the address as plain text.
+  const WEB = "<img alt=\"x\" src=\"https://e.example/a.png?a=1&b='2'&c=<b>\">\n", esc = panelPage(WEB, "no-file"), boxed = panelPage(WEB);
   check("no picture tag in the page has an address that is not data:", !/<img[^>]*\ssrc="(?!data:|web\.svg)/.test(page));
-  check("the address is escaped, small, and the picture tag is gone",
+  check("a web picture leaves the box of a picture that cannot be shown, its address escaped", !/<img/.test(boxed) &&
+    /<samp class="sd-gone sd-aside">[^\n]*<b>This picture is on the web<\/b><span>e\.example\/a\.png\?a=1&amp;b=&#39;2&#39;&amp;c=&lt;b&gt;\. /.test(boxed));
+  check("every web picture has its box, whatever the spelling of its address", (page.match(/<b>This picture is on the web<\/b>/g) || []).length === gone.length,
+    (page.match(/<b>This picture is on the web<\/b>/g) || []).length + " of " + gone.length);
+  check("with no box the address stands there small and escaped, and the picture tag is gone",
     /<small[^>]*>https:\/\/e\.example\/a\.png\?a=1&amp;b=&#39;2&#39;&amp;c=&lt;b&gt;<\/small>/.test(esc) && !/<img/.test(esc));
   const local = panelPage("![a](pic.png)\n\n![b](data:image/png;base64," + PNG + ")\n\n![c](gone.png)\n\n![d](sub/a:b.png)\n");
   check("a picture beside the document and a data: picture still show", local.split('src="data:image/png;base64,' + PNG + '"').length === 3);
-  check("a local picture that is not there stays a picture tag", /<img src="gone\.png" alt="c">/.test(local) && /<img src="sub\/a:b\.png" alt="d">/.test(local));
+  check("a local picture that is not there leaves its own box", /<b>gone\.png is not here yet<\/b>/.test(local) && /<b>a:b\.png is not here yet<\/b>/.test(local));
 
   const out = path.join(work, "cli.html");
   fs.writeFileSync(path.join(docs, "cli.md"), "![a](https://e.example/a.png) ![b](//e.example/b.png)\n");

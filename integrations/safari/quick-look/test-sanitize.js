@@ -145,6 +145,32 @@ check("<constructor> in prose drops only the tag", proto.includes("a  b") && pro
 check("an attribute named constructor or __proto__ is dropped",
   ctx.SD.sanitize('<p constructor="1" __proto__="2" class="k">t</p>') === '<p class="k">t</p>');
 
+// Our controls are found by id and class, so a document can write none of those names. The list
+// is read from our own files: a new name is covered on the day it is added.
+console.log("sanitize: the names of our controls");
+{
+  const fs = require("fs"), path = require("path"), assets = path.join(__dirname, "../../../assets"), res = path.join(__dirname, "Resources");
+  const ours = fs.readdirSync(res).filter((f) => /^(?!.*\.min\.).*\.(js|css|html)$/.test(f)).map((f) => path.join(res, f))
+    .concat(fs.readdirSync(assets).filter((f) => /\.(js|css|html)$/.test(f)).map((f) => path.join(assets, f)));
+  const found = new Set(["sd-m5", "sd-w820", "sd-o900", "sd-ol-2"]);
+  for (const f of ours) for (const m of fs.readFileSync(f, "utf8").matchAll(/\bsd-[a-z][a-z0-9-]*/g)) found.add(m[0].replace(/-$/, ""));
+  const names = [...found], write = (tag, n) => ctx.SD.sanitize("<" + tag + ' id="' + n + '" class="a ' + n + '\tb">t</' + tag + ">");
+  // What the CLI writes into the Markdown itself, each on its one element.
+  const kept = { "sd-scroll": "div", "sd-eq": "div", "sd-data": "table" };
+  for (const tag of ["p", "div", "table", "input type=checkbox", "section", "li", "pre"]) {
+    const bad = names.filter((n) => kept[n] !== tag && write(tag, n) !== write(tag, "sd-any"));
+    check("<" + tag + "> takes none of our " + names.length + " names as id or class", names.length > 100 && bad.length === 0 &&
+      /class="a b"/.test(write(tag, "sd-any")) && !/ id=/.test(write(tag, "sd-any")), bad.join(" "));
+  }
+  check("nor the outline, nor the classes of a formula", ctx.SD.sanitize('<nav id="TOC"><b class="katex">a</b><b class="katex-display x">b</b></nav>') === '<nav><b>a</b><b class="x">b</b></nav>');
+  check("not in another spelling", ["&#115;d-gone", "sd&#45;gone", "sd-gone&Tab;x", "\u00a0x\fsd-gone", "x&#12;sd-gone"].every((v) =>
+    !/sd-gone/.test(ctx.SD.sanitize('<p class="' + v + '">t</p>'))) && !/id=/.test(ctx.SD.sanitize('<p id="&#x73;d-xray">t</p><p id=&#84;OC>t</p>')));
+  check("a class with nothing left is not written", ctx.SD.sanitize('<p class="sd-gone sd-aside">t</p>') === "<p>t</p>");
+  check("other ids and classes stay", ctx.SD.sanitize('<p id="notes" class="lead sdk toc">t</p>') === '<p id="notes" class="lead sdk toc">t</p>');
+  check("a checkbox of a document is only a checkbox", ctx.SD.sanitize('<label class="sd-pic" for="sd-xray"><input type="checkbox" id="sd-xray" checked hidden style="x"></label>') ===
+    '<input type="checkbox" checked="">');
+}
+
 // What documents legitimately use survives, in the shapes the later passes match.
 console.log("sanitize: legitimate markup kept");
 const ok = body([
@@ -173,6 +199,10 @@ check("data table wrapper classes", ok.includes('<div class="sd-scroll"><table c
 check("code fence is highlighted and escaped", /<code class="hljs language-js">/.test(ok) && ok.includes("&lt;"));
 check("display math still typesets (KaTeX after the sanitizer)", /class="katex-display"/.test(ok) && /<math/.test(ok));
 check("no live script in the legitimate page", liveScript(ok).length === 0, liveScript(ok).join("; "));
+// As in a browser: in an attribute a name with no semicolon is an entity only for the old ones,
+// and not before a letter, a digit or "=". Without that, "&num=10" of a search address is "#=10".
+check("the parameters of an address stay", ctx.SD.sanitize('<a href="https://e.example/?q=1&num=10&period=2&lt=3&amp=4">a</a>') ===
+  '<a href="https://e.example/?q=1&amp;num=10&amp;period=2&amp;lt=3&amp;amp=4">a</a>');
 check("an entity the sanitizer does not decode stays an entity in a text attribute",
   body('<abbr title="caf&eacute; &amp; bar">x</abbr>\n').includes('title="caf&eacute; &amp; bar"'));
 
@@ -258,6 +288,13 @@ if (cliAt > 0) {
   check("text that looks like an attribute does not hide the real one", im.src === DATA && im.width === "100" && im.alt === "the src=", JSON.stringify(im));
   im = image("embed-name", "![x](<it's a & b.svg>)\n");
   check("a file name with ' and & is found", im.src === DATA, JSON.stringify(im));
+
+  // A heading makes an id of its own words, so the page must not find its source by the id alone.
+  fs.writeFileSync(path.join(tmp, "src.md"), "# sd-src\n\ntext\n");
+  execFileSync(bin, [path.join(tmp, "src.md"), "--out", path.join(tmp, "src.html"), "--no-open"], { stdio: "ignore" });
+  const srcPage = fs.readFileSync(path.join(tmp, "src.html"), "utf8");
+  check("Copy source reads the script of the page, not a heading with its name", /<h1 id="sd-src">/.test(srcPage) &&
+    srcPage.includes('querySelector("script#sd-src")') && !srcPage.includes('getElementById("sd-src")'));
 
   // The folder index prints file and folder names, which can hold markup too.
   console.log("sanitize: folder index page");

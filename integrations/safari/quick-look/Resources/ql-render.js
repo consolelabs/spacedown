@@ -371,7 +371,8 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  if (global.marked && !global.__sdWikilinks) {
+  // In the browser page `marked` can be an element: a heading "Marked" has that id.
+  if (global.marked && typeof global.marked.use === "function" && !global.__sdWikilinks) {
     global.__sdWikilinks = true;
     global.marked.use({
       extensions: [{
@@ -531,8 +532,22 @@
     colon: ":", Tab: "\t", NewLine: "\n", sol: "/", lpar: "(", rpar: ")", period: ".",
     comma: ",", num: "#", semi: ";", excl: "!" };
 
+  // Our controls and marks are found by id and class (sd-*, the outline TOC, formulas), so a
+  // document may write none of these names. Three classes pass, each on one element: the CLI
+  // writes them into the Markdown itself.
+  var SAN_OURS = /^sd-/, SAN_FROM_CLI = sanTable({ "sd-scroll": "div", "sd-eq": "div", "sd-data": "table" });
+
+  function sanClasses(v, tag) {
+    return v.split(/\s+/).filter(function (c) {
+      return c && !/^katex/.test(c) && (!SAN_OURS.test(c) || SAN_FROM_CLI[c] === tag);
+    }).join(" ");
+  }
+
+  // Of an attribute value. Without its semicolon a named entity counts only when it is one of
+  // the old ones and no letter, digit or "=" follows: "&num=10" in an address is a parameter.
   function sanDecode(s) {
-    return s.replace(/&(#[xX][0-9a-fA-F]+|#\d+|[A-Za-z]+);?/g, function (whole, ent) {
+    return s.replace(/&(?:(#[xX][0-9a-fA-F]+|#\d+);?|([A-Za-z]+);|(amp|lt|gt|quot|nbsp)(?![A-Za-z0-9=]))/g, function (whole, number, name, old) {
+      var ent = number || name || old;
       if (ent.charAt(0) === "#") {
         var n = /^#[xX]/.test(ent) ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
         return n > 0 && n < 0x110000 && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : "�";
@@ -610,6 +625,8 @@
       // The core's placeholders (SD...ENDSD) are swapped for KaTeX markup after this pass;
       // inside an attribute that markup would break out of the quotes. Drop the attribute.
       if (v.indexOf("ENDSD") >= 0) continue;
+      if (name === "id" && (SAN_OURS.test(v) || v === "TOC")) continue;
+      if (name === "class" && !(v = sanClasses(v, tag))) continue;
       if (name === "href" && !sanUrl(v, false)) continue;
       if (name === "src" && !sanUrl(v, true)) continue;
       out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, name !== "href" && name !== "src") + '"';
@@ -875,7 +892,8 @@
       // The host gets the addresses with their entities decoded, as a browser reads them; the
       // keys stay as written. Empty when the host cannot tell.
       pictures: function (html) {
-        var srcs = [], out = {}, m, re = /<img\b[^>]*?\bsrc="([^"]*)"/g;
+        // The one shape SD.sanitize writes, so src= in the text of another attribute is not one.
+        var srcs = [], out = {}, m, re = /<img(?: [a-z-]+="[^"]*")*? src="([^"]*)"/g;
         while ((m = re.exec(html))) srcs.push(m[1]);
         var told = ask && srcs.length ? ask(srcs.map(unescapeHTML)) || {} : {};
         srcs.forEach(function (src) {
@@ -917,12 +935,14 @@
     return unescapeHTML(out + html.slice(at)).replace(/\s+/g, " ").trim();
   }
 
-  // The index of the ">" that ends the tag at i, past any quoted value, or -1.
+  // The index of the ">" that ends the tag at i, past any quoted value, or -1. As in a browser,
+  // a quote opens a value only straight after "=".
   function tagEnd(html, i) {
-    for (; i < html.length; i++) {
+    for (var before = ""; i < html.length; i++) {
       var c = html.charAt(i);
       if (c === ">") return i;
-      if ((c === '"' || c === "'") && (i = html.indexOf(c, i + 1)) < 0) return -1;
+      if (before === "=" && (c === '"' || c === "'") && (i = html.indexOf(c, i + 1)) < 0) return -1;
+      if (!/\s/.test(c)) before = c;
     }
     return -1;
   }

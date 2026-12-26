@@ -2,7 +2,7 @@
 
 Spacedown collects no data.
 
-- The Quick Look extension renders the file you preview on your Mac, in process, and asks nothing of the network. It removes scripts, event handlers and script links from the document before showing it. A picture with a web address is not loaded; its address stands there as text.
+- The Quick Look extension renders the file you preview on your Mac, in process, and asks nothing of the network. It removes scripts, event handlers and script links from the document before showing it. A picture with a web address is not loaded; a box with its address stands in its place.
 - The app has no accounts, analytics, crash reporting, advertising or tracking.
 - Nothing you preview leaves your Mac.
 - From version 1.3, Spacedown marks what is new in a document since you last opened it. For that the Quick Look extension keeps, in its own cache on this Mac, fingerprints of the passages and the times it first showed them, for the 500 documents opened last. The files hold no text and no names; a document is known by a hash of its place and of its file. Turn off **Mark what changed** in Settings, Reading, and they are deleted the next time you preview a document.

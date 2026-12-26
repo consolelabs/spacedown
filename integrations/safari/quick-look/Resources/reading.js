@@ -83,7 +83,7 @@
       name = name.toLowerCase();
       if (KEEPS_CLICK[name]) { depth = closing ? Math.max(0, depth - 1) : depth + 1; return tag; }
       if (name !== "img") return tag;
-      var src = /\bsrc="([^"]*)"/.exec(attrs);
+      var src = /^(?: [a-z-]+="[^"]*")*? src="([^"]*)"/.exec(attrs);
       var known = src && Object.prototype.hasOwnProperty.call(states, src[1]) ? states[src[1]] : null;
       // The browser loads a web picture, unless the page is for a reader with no network.
       if (known && known.state !== "ok" && (known.state !== "web" || page.facts.offline)) {
