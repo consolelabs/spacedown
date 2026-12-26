@@ -78,6 +78,16 @@ The real page of the CLI (its renderer in node, with a stand-in for the macOS br
 
 The outline of the browser page is the same to the byte for all 138 documents of this repository, before and after.
 
+## Size
+
+```
+Command: scripts/size-budget on the notarized release app, old budget
+Exit: 1
+Output: size-budget: app 3187797 bytes (budget 2800000)
+  size-budget: FAIL app is 387797 bytes over budget
+Verdict: over; the maintainer raised the budget to 3.2 MB for the app and 1.7 MB for the dmg (a trial dmg had 1,623,367 bytes)
+```
+
 ## Negative controls
 
 ```

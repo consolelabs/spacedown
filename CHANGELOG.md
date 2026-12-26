@@ -40,6 +40,10 @@ This version also brings everything under 1.2.0 below, which was not released on
 
 - HTML inside a document is cleaned before it is shown, in the Quick Look preview and in the page in your browser.
 
+### For developers
+
+- The size budget is 3.2 MB for the app and 1.7 MB for the dmg, measured again on the release build.
+
 ## [1.2.0] - 2026-11-21
 
 ### Added
