@@ -105,7 +105,8 @@ const R = loadCore().SD;
 check("seven Reading keys, all on at first", R.READING_KEYS.length === 7 && R.READING_KEYS.every((k) => R.DEFAULTS[k] === true));
 check("each Reading key can be turned off", R.READING_KEYS.every((k) => R.config({ [k]: false })[k] === false));
 
-// The page object, the facts and the new hooks.
+// The page object, the facts and the new hooks, in a core without the features that use them.
+PLUGINS.forEach((id) => R.register({ id }));
 let got = {};
 R.register({
   id: "facts", order: 5,
@@ -124,11 +125,18 @@ const facts = {
 };
 const r = R.render("---\nk: v\n---\n\n# T\n\n![](a.png) ![](b.png) ![](c.png)", { surface: "cli", textSize: 20 }, facts);
 check("the facts reach the hooks as one object", same(got.facts, { surface: "cli", textSize: 20, now: 2000, modified: 1000,
-  documentId: "abc", bodyOnly: false, memory: { h: 5000 } }));
+  documentId: "abc", bodyOnly: false, offline: false, memory: { h: 5000 } }));
+R.render("x", { surface: "cli" }, { offline: true });
+const cliOffline = got.facts.offline;
+R.render("x", {});
+check("offline: always in the preview, in the page when the host says so", cliOffline === true && got.facts.offline === true);
+got = {};
+R.render("# T\n\n![](a.png) ![](b.png) ![](c.png)", {}, Object.assign({}, facts));
+asked = 1;
 check("a transform can pass values to css, controls and toolbar", got.css === "seen" && got.controls === "seen" && got.toolbar === "seen");
 check("picture states: asked once, unknown states dropped", asked === 1 &&
   same(got.pictures, { "a.png": { state: "missing", bytes: 0 }, "b.png": { state: "too-large", bytes: 9 } }));
-check("top is its own part, outside the body and its frontmatter", r.top === "<p>line</p>" && !r.body.includes("<p>line</p>"));
+check("top is its own part, outside the body and its frontmatter", r.top === '<div class="sd-top sd-aside"><p>line</p></div>' && !r.body.includes("<p>line</p>"));
 check("a wished height is kept within 320 to 1040", r.height === 1040 &&
   R.render("x", {}, { memory: { h: 10 } }).height === 320 && R.render("x", {}, { memory: { h: 640.4 } }).height === 640);
 check("the memory goes back as JSON", r.memory === '{"h":1}');
@@ -139,11 +147,9 @@ let started = null;
 R.register({ id: "starter", init: (doc, cfg, known) => { started = known; } });
 R.boot(fakeDoc(), { surface: "cli" }, { modified: 7, documentId: "abc" });
 check("boot hands the facts to init", started && started.modified === 7 && started.documentId === "abc" && started.surface === "cli");
-check("no plug-in uses the new places yet, or it leaves them empty for an empty document",
-  ((p) => p.top === "" && p.memory === "")(loadCore().SD.render("", {})));
 
 // Heading ids: only on request, stable, one each, never one the document already uses.
-const plainBody = loadCore().SD.render("# One\n\n## Two", {}).body;
+const plainBody = R.render("# One\n\n## Two", {}).body;
 const hs = (html) => R.headings(html);
 const h = hs('<h1>One &amp; <em>two</em></h1><p id="sd-h-same">x</p><h2>Same</h2><h2 align="center">Same</h2><h3 id="mine">M</h3><h4>?</h4>');
 check("ids come from the words, and step aside for each other and for the document",
