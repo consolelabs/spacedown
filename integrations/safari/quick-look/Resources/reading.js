@@ -95,7 +95,8 @@
   }
 
   // The label takes the place of a picture that was alone in its paragraph, so the skin's rules
-  // for such a picture and the caption below it are repeated for the label.
+  // for such a picture and the caption below it are repeated for the label. A box or another
+  // picture below it is no caption.
   var CAPTIONS = {
     panel: [".7em", "font-size:.82em;line-height:1.5;opacity:.72"],
     ia: [".7em", "font-size:.82em;line-height:1.5;opacity:.72;text-align:center"],
@@ -120,7 +121,7 @@
       ".sd-pic{cursor:zoom-in}" +
       ".sd-pic>input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}" +
       ".sd-pic>input:focus-visible+img{outline:2px solid var(--ql-accent);outline-offset:3px}" +
-      (cap ? alone + "{margin-bottom:" + cap[0] + "}" + alone + "+p{" + cap[1] + "}" : "") +
+      (cap ? alone + "{margin-bottom:" + cap[0] + "}" + alone + "+p:not(:has(>.sd-gone,>.sd-pic:only-child)){" + cap[1] + "}" : "") +
       (cli && cfg.theme === "ia" ? 'p>.sd-pic:only-child>img[src^="data:image/svg+xml"]:not([width]),' +
         'p>.sd-pic:only-child>img[src$=".svg"]:not([width]){width:100%}' : "") +
       // The picture itself fills the window, no second copy of its data. The space below the page

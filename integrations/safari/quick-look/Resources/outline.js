@@ -1,5 +1,7 @@
 // outline.js: the outline of the Quick Look preview, a toolbar button that opens a list of
 // the headings. Setting: outlineInPreview. The browser page has its own outline.
+// With the setting on, a link in the document to one of its headings also finds it. With it off
+// no heading has an id and the body is the one of 1.2, so such a link goes nowhere, as in 1.2.
 // Render time runs everywhere, page time only in the browser page. Keep nothing about a
 // document in a file variable: pass it on through `page`. Hooks: docs/contract-r1.md.
 //
@@ -22,6 +24,9 @@
     "--sd-ol-ground:#2a2a2c;--sd-ol-ink:#d2d2d6;--sd-ol-hover:rgba(255,255,255,.1);" +
     "--sd-ol-shadow:0 0 0 .5px #000,inset 0 0 0 .5px rgba(255,255,255,.2),0 10px 30px rgba(0,0,0,.5);";
 
+  // A heading that was jumped to stands clear of the toolbar.
+  var CLEAR = "h1,h2,h3,h4,h5,h6{scroll-margin-top:44px}";
+
   var CSS = [
     ":root{" + LIGHT + "}",
     "@media (prefers-color-scheme:dark){:root:not([data-sd-appearance=\"light\"]){" + DARK + "}}",
@@ -42,8 +47,7 @@
     OURS + "#sd-outline ~ .sd-ol .sd-ol-2{padding-left:22px}",
     OURS + "#sd-outline ~ .sd-ol .sd-ol-3{padding-left:34px}",
     OURS + "#sd-outline ~ .sd-ol .sd-ol-title{font-weight:600}",
-    // A heading that was jumped to stands clear of the toolbar.
-    "h1,h2,h3{scroll-margin-top:44px}",
+    CLEAR,
     "@media print{" + OPEN + ".sd-ol-away," + OPEN + ".sd-ol{display:none}}"
   ].join("\n");
 
@@ -51,15 +55,68 @@
   // an id from SD.headings like one without.
   var TAKEN = /(<h[1-6]\b[^<>]*?)\sid\s*=\s*(["']?)sd-(?:outline|xray|present)\2(?=[\s\/>])/gi;
 
+  function decode(s) {
+    return s.replace(/&(amp|lt|gt|quot|#39);/g, function (w, n) {
+      return { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" }[n];
+    });
+  }
+
+  // { name: id } for the names a writer uses for a heading. GitHub: each space is a hyphen, only
+  // letters, digits, - and _ stay. Our browser page: pandoc's rule. Repeats get -1, -2.
+  function names(headings) {
+    var all = Object.create(null);
+    [function (t) { return t.replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, "").replace(/ /g, "-"); },
+      function (t) {
+        return t.replace(/[^\p{L}\p{N}_\-. ]/gu, "").trim().replace(/ +/g, "-").replace(/^[^\p{L}]+/u, "") || "section";
+      }].forEach(function (rule) {
+      var seen = Object.create(null);
+      headings.forEach(function (h) {
+        var base = rule(h.text.toLowerCase()), n = seen[base] || 0;
+        while (n && seen[base + "-" + n]) n++;
+        var name = n ? base + "-" + n : base;
+        seen[base] = n + 1;
+        seen[name] = seen[name] || 1;
+        if (name && !all[name]) all[name] = h.id;
+      });
+    });
+    return all;
+  }
+
+  // The tags as the cleaner of the core writes them: names in small letters, values in "".
+  var TAG = /<!--[\s\S]*?-->|<[a-z][a-z0-9-]*((?: [a-z-]+="[^"]*")*)[^<>]*>/g;
+
+  // html with each link to a heading pointed at the id the heading has here, or null when there
+  // is none. An id or a name the document wrote itself comes first.
+  function jumps(html, headings) {
+    if (html.indexOf(' href="#') < 0) return null;
+    var own = Object.create(null), all = names(headings), found = false;
+    html.replace(TAG, function (tag, attrs) {
+      (attrs || "").replace(/ (?:id|name)="([^"]*)"/g, function (w, id) { own["#" + decode(id)] = 1; });
+    });
+    html = html.replace(TAG, function (tag, attrs) {
+      var at = /^<a(?: [a-z-]+="[^"]*")*? href="#([^"]+)"/.exec(tag), name;
+      if (!at) return tag;
+      name = decode(at[1]);
+      try { name = decodeURIComponent(name); } catch (e) { /* as written */ }
+      var id = own["#" + name] ? null : all[name] || all[name.toLowerCase()];
+      if (!id) return tag;
+      found = true;
+      return tag.slice(0, at[0].length - at[1].length - 1) + address(id) + tag.slice(at[0].length - 1);
+    });
+    return found ? html : null;
+  }
+
   // The CLI builds nav#TOC for its own page, and a bare body gets nothing added.
   function wanted(cfg, page) {
     return cfg.outlineInPreview && cfg.surface !== "cli" && !page.facts.bodyOnly;
   }
 
+  // The browser encodes the rest of the address itself; only a "%" would read as a code.
+  function address(id) { return SD.escape(id.replace(/%/g, "%25")); }
+
   function link(heading, top) {
-    // The browser encodes the rest of the address itself; only a "%" would read as a code.
     return '<a class="sd-ol-' + (heading.level - top + 1) + (heading.level === 1 ? " sd-ol-title" : "") +
-      '" href="#' + SD.escape(heading.id.replace(/%/g, "%25")) + '">' + SD.escape(heading.text) + "</a>";
+      '" href="#' + address(heading.id) + '">' + SD.escape(heading.text) + "</a>";
   }
 
   SD.register({
@@ -70,9 +127,10 @@
       if (!wanted(cfg, page)) return html;
       var found = SD.headings(html.replace(TAKEN, "$1"));
       var list = found.headings.filter(function (h) { return h.level <= DEEPEST && h.text.trim() !== ""; });
-      if (list.length < FEWEST) return html;
-      page.outline = list;
-      return found.html;
+      var linked = jumps(found.html, found.headings);
+      page.jumps = linked !== null;
+      if (list.length >= FEWEST) page.outline = list;
+      return linked || (page.outline ? found.html : html);
     },
 
     controls: function (cfg, page) {
@@ -89,6 +147,6 @@
         ? '<label class="sd-ol-btn" for="sd-outline" title="Outline: the headings of this document">Outline</label>' : "";
     },
 
-    css: function (cfg, page) { return page.outline ? CSS : ""; }
+    css: function (cfg, page) { return page.outline ? CSS : page.jumps ? CLEAR : ""; }
   });
 })(typeof globalThis !== "undefined" ? globalThis : this);
