@@ -22,7 +22,7 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ### Changed
 
-- A table that is wider than the text takes the whole window. When that is not enough, it scrolls in its own box. A wide table inside a list, a quote or a fold always scrolls in its own box.
+- A table that is wider than the text takes the whole window. When that is not enough, it scrolls in its own box. A table inside a list, a quote or a fold does not take the window.
 - The header of a table stays in view while you scroll through its rows, in a window wider than 600 points.
 - Long lines of code go on below, behind a small arrow. Copied text has no arrow and no extra line break. Drawings made of characters stay as they are.
 - A picture that cannot be shown leaves a box with its name and what you can do, not a broken icon.
