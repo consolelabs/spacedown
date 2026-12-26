@@ -21,9 +21,19 @@ On macOS 27.2 the library alone took about 23 seconds. Each of its rules starts 
 
 From the press of the space bar to the finished page, middle value of 5 presses, in virtual machines. Builds in one row took turns on the same machine.
 
-TIMES
+| System | Document | 1.1.0 | 1.3.0 | 1.3.1 |
+|---|---|---|---|---|
+| macOS 27.2.1 | 0.5 MB, prose | 25.8 s (earlier check) | 22.9 to 25.1 s | 1.4 s |
+| macOS 27.2.1 | 0.5 MB, tables, code and links | not measured | not measured | 2.8 s |
+| macOS 27.2.1 | normal | about 1,260 ms (earlier check) | about 1,204 ms (earlier check) | 1,230 ms |
+| macOS 27.3.1, round 1 | 0.5 MB, prose | 1,246 ms | 1,837 ms | 1,441 ms |
+| macOS 27.3.1, round 2 | 0.5 MB, prose | 1,316 ms | 1,516 ms | 1,326 ms |
+| macOS 27.3.1 | 0.5 MB, tables, code and links | 1,852 ms | 2,252 ms | 2,096 ms |
+| macOS 27.3.1 | normal | 1,291 ms | 1,184 ms | 1,153 ms |
 
-- The goal for 27.2 (under 3 seconds) is met. On 27.3 this build is faster than 1.3.0 and still slower than 1.1.0. The core is level with 1.1.0 (139 ms against 129), so what is left is outside of it: the page of 1.3 has more to draw.
+"Earlier check" is the live check of 1.3.0 on the same machine, the same day.
+
+- The goal for 27.2 (under 3 seconds) is met. On 27.3 this build is faster than 1.3.0 and still slower than 1.1.0, by 195 and 10 ms in the two rounds. The core is level with 1.1.0 (139 ms against 129), so what is left is outside of it: the page of 1.3 has more to draw.
 
 ## The page stays the same
 
