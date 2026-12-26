@@ -196,3 +196,83 @@ Inline <script>document.getElementById('st').append(' R2')</script> script.
 
 - Click-only vectors (`javascript:` links) were not clicked live; the matrix test asserts no such URL survives.
 - Other docs that still say the panel runs no scripts (`docs/decisions/0001-agpl-and-paid-feature-gate.md`, a dated record, and the `xray.js` header comment) were left as written.
+
+## Review round: passes that run after the sanitizer
+
+A review of the branch found that the sanitizer held but a later pass did not: local image embedding in the CLI page matched `src=` written inside another attribute's text, and the quote it wrote there turned the rest of that text into attributes. It also found unescaped file names in the folder index page and allowlist tables that found the word `constructor`. Changes:
+
+- `embedImages` (`assets/sd-cli-render.js`) and `inlineLocalImages` (the Quick Look provider) match a tag only in the shape the sanitizer writes and touch only the real `src`. They decode the value before they use it as a path, so a file name with `&` or `'` is found; the CLI escapes the value it puts back.
+- `sanAttrEsc` also escapes `'` as `&#39;`, a second layer.
+- The frontmatter line breaks for `(1) (2)` runs change text only, never a tag.
+- The folder index escapes file and folder names; so does the title of the `docx` fallback page.
+- The allowlist tables have no prototype.
+
+### Places checked for the same mistake
+
+| Code that runs after the sanitizer | Result |
+|---|---|
+| CLI `embedImages` | fixed |
+| CLI `frontmatterExtras` | fixed: it could put a `<br>` inside an attribute value; no script ran |
+| Quick Look `inlineLocalImages` (Swift) | tightened: the old pattern could not add an attribute, but it missed the real `src` in some tags and names with `&` |
+| `docx` fallback: `absTarget` path, page title | fixed: both went in unescaped; `textutil` reads that page, no browser does |
+| CLI `wrapCode`, `tableAttrs`, `blankRows`, `calloutBreak`, `headingIds`, `tocNav`, task list class | no change: they match double-quoted text or bare tags, which an escaped value cannot hold |
+| Core: highlight.js, KaTeX swap-back, `calloutHTML`, `tightColumns`, task list class | no change: same reason; a placeholder in an attribute is dropped by the sanitizer |
+| Plug-ins `xray.js`, `boxdraw.js`, `present.js` | no change: they wrap text nodes or whole blocks and copy tags as they are |
+| `assets/sd-mcp.js` | no change: it calls the CLI and returns JSON, it edits no HTML |
+| `preview-skin.sh`, `scripts/qlwrap.js`, `render-file.js` | no change: they place the body as it is |
+| Page scripts (`reading-chrome-foot.html`, `skim-surprise.html`, live reload) | no change: `innerHTML` takes only the built-in icons, document text goes in as `textContent` |
+| Safari drop page (`dropzone.js`) | no change: it already escapes the file name |
+
+### Green run
+
+```
+Command: node integrations/safari/quick-look/test-sanitize.js --cli bin/spacedown <tmpdir>
+Exit: 0
+Output: sanitize: payload matrix                         (58 ok)
+        sanitize: specific shapes                        (6 ok, 3 new)
+        sanitize: payload matrix through the CLI page    (58 ok)
+        sanitize: local images beside the document       (22 ok, new: a real SVG beside the document)
+        sanitize: folder index page                      (2 ok, new)
+        sanitize: PASS
+Verdict: PASS
+```
+
+```
+Command: NO_INSTALL=1 bash integrations/build-safari.sh
+Exit: 0
+Output: .../Build/Products/Release/Spacedown.app
+Verdict: PASS (built, not installed)
+```
+
+```
+Command: bash scripts/check.sh
+Exit: 0
+Output: ok    smoke suite (/bin/bash tests/smoke.sh) (smoke: all 195 passed)
+        check: 0 failed
+Verdict: PASS (run on the code commit; only this file changed after it)
+```
+
+The Swift function, cut from the source file, compiled alone with `swiftc` and run on the core's output for three images beside a real SVG: the `src=` text in an `alt` stays text, the real `src` is embedded, and so is a file named `it's a & b.svg`. The function of the previous commit embeds neither of the last two.
+
+```
+Command: the review's own scripts on this tree: 97 pages opened in a headless browser; 3,000 random documents through the CLI renderer, parsed by the browser
+Output: fixed cases 97 RAN 0      (one page, an image in a heading, gives no result in that harness; the test above covers it)
+        rendered 3000 errors 0; audited 3000 flagged 0
+Verdict: PASS
+```
+
+### Negative control
+
+Each row is the same test command in an export of this commit with one part put back.
+
+| Put back | Exit | Red checks |
+|---|---|---|
+| the renderer and the core of the previous commit | 1 | 20: 15 local image rows with a handler or a lost value, the frontmatter table row, the apostrophe, `<constructor>`, two embedding checks |
+| the renderer only (the apostrophe escape stays) | 1 | 3: the frontmatter table row and two embedding checks; no handler, so the second layer holds alone |
+| the apostrophe escape only | 1 | 1: the apostrophe check; the image rows stay green, so the first layer holds alone |
+| `html_escape` returns its input | 1 | 2: both folder index checks |
+| tables as plain objects | 1 | 2: `<constructor>` in prose, an attribute named `constructor` |
+
+Verdict: RED, as expected. With this commit as it is: exit 0.
+
+Not verified in this round: the live Quick Look panel with this build.
