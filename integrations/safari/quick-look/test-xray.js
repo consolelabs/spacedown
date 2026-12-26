@@ -198,7 +198,7 @@ xray.transform = transform;
   check("css: marks show only under the checked checkbox, no :has()",
     /#sd-xray:checked ~ \* \.sd-xr-dash\{/.test(on.css) && /#sd-xray:checked ~ \* \.sd-xr-long\{/.test(on.css) &&
     /#sd-xray:checked ~ \* \.sd-xr-filler\{/.test(on.css) && /#sd-xray:checked ~ \* \.sd-xr-ticket\{/.test(on.css) &&
-    !/:has\(/.test(on.css));
+    !/:has\(/.test(SD.plugin("xray").css(SD.config())));
   check("css: unchecked marks take no pointer events (no tooltips while the lens is off)", /\.sd-xr\{pointer-events:none\}/.test(on.css));
   const longRule = (/#sd-xray:checked ~ \* \.sd-xr-long\{([^}]*)\}/.exec(on.css) || [])[1] || "";
   check("css: a long sentence is a dotted underline in its rule color, never a fill",
@@ -211,7 +211,7 @@ xray.transform = transform;
 
 // ---- Colors: contrast and lightness, light and dark ----
 {
-  const css = SD.render("x", {}).css;
+  const css = SD.plugin("xray").css(SD.config());
   const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
   const lum = (hex) => {
     const n = parseInt(hex.slice(1), 16);

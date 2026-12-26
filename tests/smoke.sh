@@ -794,18 +794,37 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "boxdraw,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"
-printf '{"textSize":22,"xrayEnabled":true}' > "${TMP}/prefs.json"
+printf '{"textSize":22,"xrayEnabled":true,"topLine":false}' > "${TMP}/prefs.json"
 plutil -convert binary1 -o "${TMP}/prefs.plist" "${TMP}/prefs.json"
 sd_json=$(SPACEDOWN_PREFS="${TMP}/prefs.plist" "${SCRIPT_DIR}/scripts/sd-settings")
 sd_none=$(SPACEDOWN_PREFS="${TMP}/missing.plist" "${SCRIPT_DIR}/scripts/sd-settings")
-if [[ "$sd_json" == *'"textSize":22'* && "$sd_json" == *'"xrayEnabled":true'* && "$sd_none" == "{}" ]]; then
+if [[ "$sd_json" == *'"textSize":22'* && "$sd_json" == *'"xrayEnabled":true'* && "$sd_json" == *'"topLine":false'* && "$sd_none" == "{}" ]]; then
   ok "stored settings as JSON, {} when missing"
 else
   no "sd-settings: '$sd_json' / '$sd_none'"
+fi
+
+# The Reading settings (docs/contract-r1.md, "Reading settings"). test-reading-off.js: all
+# seven off is the old page. Each plug-in owner adds test-<plug-in>.js and it runs here.
+echo "[reading-settings] all off is the old page; plug-in suites; preview host"
+for t in reading-off outline changes reading opening; do
+  [[ -f "${SCRIPT_DIR}/integrations/safari/quick-look/test-${t}.js" ]] || continue
+  if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-${t}.js" >/dev/null 2>&1; then
+    ok "${t} suite passes"
+  else
+    no "${t} suite failed (run integrations/safari/quick-look/test-${t}.js for the detail)"
+  fi
+done
+if ! command -v swiftc >/dev/null 2>&1; then
+  echo "  skip: no swiftc, preview host suite not run"
+elif /bin/bash "${SCRIPT_DIR}/integrations/safari/quick-look/test-host.sh" >/dev/null 2>&1; then
+  ok "preview host suite passes (facts, picture states, document memory)"
+else
+  no "preview host suite failed (run integrations/safari/quick-look/test-host.sh for the detail)"
 fi
 
 # 39e. Box-drawing code blocks plug-in (Resources/boxdraw.js); its owner extends test-boxdraw.js.
@@ -1806,8 +1825,9 @@ else
 | Prefill token/giây ở cùng các cỡ | 797.5, 720.8, 534.4 | đo |
 | Cấu hình server | `OLLAMA_NUM_PARALLEL` 1, kiểu KV chưa đặt | đo |
 MD
+  # A narrow window: the table does not fit there even when it may take the whole window.
   set +e
-  shot_out=$("$SPACEDOWN" "${TMP}/shot-cell.md" --out "${TMP}/shot-cell.html" --shot "${TMP}/shot-cell.png" 2>&1); shot_rc=$?
+  shot_out=$("$SPACEDOWN" "${TMP}/shot-cell.md" --out "${TMP}/shot-cell.html" --shot "${TMP}/shot-cell.png" --shot-width 420 2>&1); shot_rc=$?
   set -e
   if [[ $shot_rc -eq 0 && "$shot_out" == *'WARN wide table #1: '*'widest unbreakable cell row 10 col 2: "OLLAMA_NUM_PARALLEL 1'*'(inline code)'* ]]; then
     ok "the wide-table WARN names the cell with the widest unbreakable run (row 10 col 2, inline code)"
@@ -2018,8 +2038,8 @@ else
   boot_pid=$!
   for _ in $(seq 1 60); do grep -q '</html>' "${TMP}/boot-probe.dom" 2>/dev/null && break; sleep 0.5; done
   kill "$boot_pid" 2>/dev/null || true; wait "$boot_pid" 2>/dev/null || true
-  if grep -q 'data-sd-boot="boxdraw,xray,present|0|undefined"' "${TMP}/boot-probe.dom"; then
-    ok "SD.plugins() = boxdraw,xray,present, SD.errors empty, no marked in the page"
+  if grep -q 'data-sd-boot="boxdraw,outline,changes,reading,opening,xray,present|0|undefined"' "${TMP}/boot-probe.dom"; then
+    ok "SD.plugins() = boxdraw,outline,changes,reading,opening,xray,present, SD.errors empty, no marked in the page"
   else
     no "page-time boot: $(grep -o 'data-sd-boot="[^"]*"' "${TMP}/boot-probe.dom" | head -1)"
   fi

@@ -17,7 +17,7 @@ How the parts fit, how to build each one, and where the code lives. Setup from a
                        ▼
         render core: integrations/safari/quick-look/Resources/
         marked + KaTeX + highlight.js + ql-render.js + plug-ins
-        (boxdraw.js, xray.js, present.js), loaded in load-order.txt order
+        (boxdraw, outline, changes, reading, opening, xray, present), loaded in load-order.txt order
                        │
                        ▼
         HTML: Quick Look skin (ql-reading.css) in the panel,

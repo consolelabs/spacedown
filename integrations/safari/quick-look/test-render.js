@@ -10,6 +10,13 @@ const { loadCore } = require("./load-core");
 const dir = path.join(__dirname, "Resources");
 const ctx = loadCore(dir);
 
+// This suite pins the HTML of the core, so the Reading settings, which rework tables and code
+// on top of it, are off here. Their own suites test them (test-reading.js and so on).
+const coreOff = {};
+ctx.SD.READING_KEYS.forEach((k) => { coreOff[k] = false; });
+const mdToHtml = ctx.mdToHtml;
+ctx.mdToHtml = (src) => mdToHtml(src, coreOff);
+
 let fail = 0;
 function check(name, cond) {
   if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name); fail++; }

@@ -20,9 +20,9 @@ BASE="${QL}/Resources/md-style.html"
 [ -f "$BASE" ] || BASE="${HERE}/../../../assets/vscode-preview-head.html"
 
 # SD.render gives the page parts buildPreviewHTML places: body, plug-in css, the
-# top-of-body chrome (controls + toolbar) and the <html> attributes. Default settings.
+# top-of-body chrome (controls + toolbar), the place above the title and the <html> attributes. Default settings.
 node -e 'const fs = require("fs"); const p = require(process.argv[1]).loadCore().SD.render(fs.readFileSync(process.argv[2], "utf8"), {});
-for (const k of ["body", "css", "chrome", "attrs"]) fs.writeFileSync(process.argv[3] + "/" + k + ".html", p[k]);' \
+for (const k of ["body", "css", "chrome", "top", "attrs"]) fs.writeFileSync(process.argv[3] + "/" + k + ".html", p[k]);' \
   "${QL}/load-core.js" "$MD" "$OUT"
 {
   echo "<!doctype html><html lang=\"en\" $(cat "${OUT}/attrs.html")><head><meta charset=\"utf-8\">"
@@ -38,7 +38,7 @@ for (const k of ["body", "css", "chrome", "attrs"]) fs.writeFileSync(process.arg
   echo "<style>$(cat "${QL}/Resources/ql-settings.css")</style>"
   [ -s "${OUT}/css.html" ] && echo "<style>$(cat "${OUT}/css.html")</style>"
   echo '</head><body>'
-  cat "${OUT}/chrome.html" "${OUT}/body.html"
+  cat "${OUT}/chrome.html" "${OUT}/top.html" "${OUT}/body.html"
   echo '</body></html>'
 } > "${OUT}/page.html"
 

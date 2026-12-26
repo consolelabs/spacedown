@@ -2,7 +2,8 @@
 //  SettingsWindow.swift
 //  SpacedownDrop
 //
-//  The Settings window: theme, appearance, text size, outline default, X-ray rules.
+//  The Settings window: who opens your documents, theme, appearance, text size, outline
+//  default, what a page shows while you read, X-ray rules.
 //  Writes SpacedownSettings.store (shared/SpacedownSettings.swift); the Quick Look
 //  extension reads it on the next preview. Contract: docs/contract-r1.md.
 //
@@ -11,14 +12,17 @@
 //  in `SettingsWindowController.makeView(for:)`.
 //
 //  Screenshot hooks (read only from the environment, never written to the store):
-//    SPACEDOWN_SETTINGS_TAB=general|xray        open Settings on launch, on that tab
-//    SPACEDOWN_SETTINGS_APPEARANCE=light|dark   force the window's own appearance
+//    SPACEDOWN_SETTINGS_TAB=general|reading|xray  open Settings on launch, on that tab
+//    SPACEDOWN_SETTINGS_APPEARANCE=light|dark     force the window's own appearance
 //
 
 import Cocoa
 import Combine
 import CoreText
+import JavaScriptCore
+import QuickLookUI
 import SwiftUI
+import WebKit
 
 // MARK: - Entry point
 
@@ -75,11 +79,12 @@ private final class SettingsMenu: NSObject {
 // MARK: - Tabs and window
 
 enum SettingsTab: String, CaseIterable {
-    case general, xray
+    case general, reading, xray
 
     var title: String {
         switch self {
         case .general: return "General"
+        case .reading: return "Reading"
         case .xray: return "X-ray"
         }
     }
@@ -87,6 +92,7 @@ enum SettingsTab: String, CaseIterable {
     var symbol: String {
         switch self {
         case .general: return "gearshape"
+        case .reading: return "book"
         case .xray: return "eye"
         }
     }
@@ -94,37 +100,46 @@ enum SettingsTab: String, CaseIterable {
     /// Fixed content size per tab: NSTabViewController resizes the window to it.
     var contentSize: NSSize {
         switch self {
-        case .general: return NSSize(width: 540, height: 478)
+        case .general: return NSSize(width: 540, height: 582)
+        case .reading: return NSSize(width: 540, height: 624)
         case .xray: return NSSize(width: 540, height: 368)
         }
     }
 
     /// The tabs release 1 shows. Release 2 appends Inbox and License here.
-    static var shown: [SettingsTab] { [.general, .xray] }
+    static var shown: [SettingsTab] { [.general, .reading, .xray] }
 }
 
-private final class SettingsWindowController: NSWindowController {
+final class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
 
     private let model = SettingsModel()
-    private let tabs = NSTabViewController()
+    let tabs = NSTabViewController()
 
     init() {
         tabs.tabStyle = .toolbar
-        let window = NSWindow(contentViewController: tabs)
+        let window = SampleWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.toolbarStyle = .preference
         super.init(window: window)
+        SpaceBarModel.shared.watch(window)
 
         for tab in SettingsTab.shown {
-            let host = NSHostingController(rootView: Self.makeView(for: tab, model: model))
+            // The frame keeps the height of the tab; on a small screen the window is lower and scrolls.
+            let host = NSHostingController(rootView: ScrollView(.vertical) {
+                Self.makeView(for: tab, model: model).frame(width: tab.contentSize.width, height: tab.contentSize.height)
+            })
             host.title = tab.title
             host.preferredContentSize = tab.contentSize
             let item = NSTabViewItem(viewController: host)
             item.label = tab.title
             item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: tab.title)
             tabs.addTabViewItem(item)
+        }
+
+        for name in [NSWindow.didChangeScreenNotification, NSApplication.didChangeScreenParametersNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: name, object: nil)
         }
 
         let env = ProcessInfo.processInfo.environment
@@ -139,7 +154,8 @@ private final class SettingsWindowController: NSWindowController {
 
     private static func makeView(for tab: SettingsTab, model: SettingsModel) -> AnyView {
         switch tab {
-        case .general: return AnyView(GeneralSettingsView(model: model))
+        case .general: return AnyView(GeneralSettingsView(model: model, spaceBar: .shared))
+        case .reading: return AnyView(ReadingSettingsView(model: model, sample: .shipped))
         case .xray: return AnyView(XraySettingsView(model: model))
         }
     }
@@ -150,10 +166,314 @@ private final class SettingsWindowController: NSWindowController {
         }
         model.reload()
         NSApp.activate(ignoringOtherApps: true)
+        fit(in: visibleFrame)
         window?.center()
+        fit(in: visibleFrame)
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(nil)
+        SpaceBarModel.shared.run()
+    }
+
+    private var visibleFrame: NSRect {
+        (window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 720)
+    }
+
+    @objc private func screenChanged() {
+        if window?.isVisible == true { fit(in: visibleFrame) }
+    }
+
+    /// No tab is taller than the visible screen, and the top edge stands high enough for the
+    /// tallest one: a change of tab grows the window downward.
+    func fit(in visible: NSRect) {
+        guard let window = window else { return }
+        let chrome = window.frame.height - window.contentLayoutRect.height
+        let room = max(240, visible.height - chrome)
+        var tallest: CGFloat = 0
+        for (tab, item) in zip(SettingsTab.shown, tabs.tabViewItems) {
+            let size = NSSize(width: tab.contentSize.width, height: min(tab.contentSize.height, room))
+            item.viewController?.preferredContentSize = size
+            tallest = max(tallest, size.height + chrome)
+        }
+        let top = min(visible.maxY, max(window.frame.maxY, visible.minY + tallest))
+        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
+    }
+}
+
+// MARK: - Who opens your documents
+
+/// What the app knows about the space bar, and when. Pure: every change comes in with its
+/// time, so a test can walk through all of them (tests/space-bar-test.sh).
+///
+///   idle ──start──► waiting ──drawn──► idle, ours
+///                      ├──3 s pass──► late, another ──drawn──► idle, ours
+///                      │                   └──15 s pass──► idle, another
+///                      └──failed──► idle, unknown
+///
+/// The last answer stays while a new check runs, and `close` keeps it.
+struct SpaceBarCheck: Equatable {
+    enum Answer { case ours, another, unknown }
+    enum Phase: Equatable {
+        case idle
+        case waiting(since: Date)
+        /// The time is up, but a slow first start of the extension can still answer.
+        case late(since: Date)
+    }
+
+    static let limit: TimeInterval = 3
+    static let lateLimit: TimeInterval = 15
+    /// A first check says that it is running only after this long.
+    static let quiet: TimeInterval = 1
+    /// The Quick Look extension knows the sample of a check by this start of its file name.
+    static let samplePrefix = "spacedown-check-"
+
+    private(set) var answer: Answer?
+    private(set) var checkedAt: Date?
+    private(set) var phase = Phase.idle
+
+    init(answer: Answer? = nil, checkedAt: Date? = nil) {
+        self.answer = answer
+        self.checkedAt = checkedAt
+    }
+
+    /// False when a check is already waiting: that one goes on.
+    mutating func start(at now: Date) -> Bool {
+        if case .waiting(let since) = phase, (0..<Self.limit).contains(now.timeIntervalSince(since)) { return false }
+        phase = .waiting(since: now)
+        return true
+    }
+
+    /// The extension said that it has drawn a preview.
+    mutating func drawn(at now: Date) {
+        if case .late = phase { pass(to: now) }
+        if phase != .idle { settle(.ours, at: now) }
+    }
+
+    /// Time went by without a word from the extension.
+    mutating func pass(to now: Date) {
+        switch phase {
+        case .idle:
+            break
+        case .waiting(let since):
+            let waited = now.timeIntervalSince(since)
+            if waited < 0 || waited >= Self.lateLimit {
+                settle(.unknown, at: now)   // the clock was set back or the Mac slept: no real answer
+            } else if waited >= Self.limit {
+                settle(.another, at: now)
+                phase = .late(since: since)
+            }
+        case .late(let since):
+            if !(0..<Self.lateLimit).contains(now.timeIntervalSince(since)) { phase = .idle }
+        }
+    }
+
+    /// The check could not run.
+    mutating func failed(at now: Date) { settle(.unknown, at: now) }
+
+    /// The window closed: nobody waits for the answer.
+    mutating func close() { phase = .idle }
+
+    /// Only a first check, with no answer to show yet, and only when it takes a while.
+    func showsProgress(at now: Date) -> Bool {
+        guard answer == nil, case .waiting(let since) = phase else { return false }
+        return now.timeIntervalSince(since) >= Self.quiet
+    }
+
+    func checkedLine(at now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince(checkedAt ?? now) / 60)
+        switch minutes {
+        case ..<1: return "Checked just now."
+        case 1: return "Checked 1 minute ago."
+        case ..<60: return "Checked \(minutes) minutes ago."
+        case ..<120: return "Checked 1 hour ago."
+        default: return "Checked \(minutes / 60) hours ago."
+        }
+    }
+
+    private mutating func settle(_ new: Answer, at now: Date) {
+        answer = new
+        checkedAt = now
+        phase = .idle
+    }
+}
+
+/// Runs the check while Settings or the welcome window is open: when one opens or comes back
+/// from the Dock, and when the app comes to the front with one open.
+final class SpaceBarModel: ObservableObject {
+    static let shared = SpaceBarModel()
+
+    @Published private(set) var check: SpaceBarCheck
+    @Published private(set) var now = Date()
+    private var sample: HiddenSample?
+    private let windows = NSHashTable<NSWindow>.weakObjects()
+
+    private let folder: URL
+
+    /// `folder` takes the samples; a test has its own.
+    init(check: SpaceBarCheck = SpaceBarCheck(), folder: URL = FileManager.default.temporaryDirectory) {
+        self.check = check
+        self.folder = folder
+    }
+
+    func watch(_ window: NSWindow) {
+        let center = NotificationCenter.default
+        if windows.count == 0 {
+            center.addObserver(self, selector: #selector(appCameToFront), name: NSApplication.didBecomeActiveNotification, object: nil)
+            // The timers of a check wait for the clock, so a clock set back would hold them up.
+            center.addObserver(self, selector: #selector(clockChanged), name: .NSSystemClockDidChange, object: nil)
+        }
+        windows.add(window)
+        center.addObserver(self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: window)
+        center.addObserver(self, selector: #selector(appCameToFront), name: NSWindow.didDeminiaturizeNotification, object: window)
+    }
+
+    func run() {
+        guard check.start(at: Date()) else { return }
+        sample?.stop()
+        sample = HiddenSample(in: folder) { [weak self] in self?.update { $0.drawn(at: Date()) } }
+        guard sample != nil else { return update { $0.failed(at: Date()) } }
+        for wait in [SpaceBarCheck.quiet, SpaceBarCheck.limit, SpaceBarCheck.lateLimit] {
+            DispatchQueue.main.asyncAfter(wallDeadline: .now() + wait + 0.05) { [weak self] in
+                self?.update { $0.pass(to: Date()) }
+            }
+        }
+    }
+
+    /// The person looks for themselves; ask again too, unless the answer is known.
+    func openSample() {
+        SamplePreview.shared.open()
+        if check.answer != .ours { run() }
+    }
+
+    private func update(_ change: (inout SpaceBarCheck) -> Void) {
+        now = Date()
+        change(&check)
+        guard check.phase == .idle else { return }
+        sample?.stop()
+        sample = nil
+    }
+
+    @objc private func appCameToFront() {
+        if windows.allObjects.contains(where: { $0.isVisible }) { run() }
+    }
+
+    /// Can come on any thread.
+    @objc private func clockChanged() {
+        if Thread.isMainThread { update { $0.pass(to: Date()) } } else { DispatchQueue.main.async { self.clockChanged() } }
+    }
+
+    @objc private func windowWillClose(_ note: Notification) {
+        let closing = note.object as? NSWindow
+        if windows.allObjects.contains(where: { $0 !== closing && $0.isVisible }) { return }
+        update { $0.close() }
+    }
+}
+
+/// One small document in a preview view whose window is never shown. Whatever opens
+/// Markdown on this Mac draws it; only the Spacedown extension then posts the notification.
+private final class HiddenSample {
+    private let file: URL
+    private let window: NSWindow
+    private let view: QLPreviewView
+    private var onDrawn: (() -> Void)?
+
+    /// Nil when the check cannot run. A new name each time, or Quick Look could answer from
+    /// its cache without asking anyone.
+    init?(in folder: URL, onDrawn: @escaping () -> Void) {
+        let frame = NSRect(x: 0, y: 0, width: 600, height: 600)
+        Self.removeLeftovers(in: folder)
+        file = folder.appendingPathComponent("\(SpaceBarCheck.samplePrefix)\(UUID().uuidString).md")
+        guard (try? Data("# Spacedown\n".utf8).write(to: file)) != nil,
+              let view = QLPreviewView(frame: frame, style: .normal) else { return nil }
+        window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(view)
+        self.view = view
+        self.onDrawn = onDrawn
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(),
+            { _, observer, _, _, _ in
+                guard let observer = observer else { return }
+                let sample = Unmanaged<HiddenSample>.fromOpaque(observer).takeUnretainedValue()
+                DispatchQueue.main.async { sample.onDrawn?() }
+            },
+            SpacedownSettings.previewDrawnNotification as CFString, nil, .deliverImmediately)
+        view.previewItem = file as NSURL
+    }
+
+    /// Samples of an app that quit during a check. A younger one may belong to a check that still runs.
+    private static func removeLeftovers(in folder: URL) {
+        let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
+        for file in files ?? [] where file.lastPathComponent.hasPrefix(SpaceBarCheck.samplePrefix) {
+            guard let written = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  written.timeIntervalSinceNow < -60 else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    /// Must run before the last reference goes: the observer holds a bare pointer.
+    func stop() {
+        guard onDrawn != nil else { return }
+        onDrawn = nil
+        CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque())
+        view.close()
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    deinit { stop() }
+}
+
+/// The line, its small text and its one button, for Settings and the welcome window.
+struct SpaceBarStatus: View {
+    @ObservedObject var model: SpaceBarModel
+
+    var body: some View {
+        content.frame(minHeight: 72, alignment: .topLeading).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.check.answer {
+        case nil:
+            HStack(spacing: 8) {
+                if model.check.showsProgress(at: model.now) {
+                    ProgressView().controlSize(.small)
+                    Text("Checking who opens your documents").foregroundColor(.secondary)
+                } else {
+                    Text(" ")
+                }
+            }
+        case .ours:
+            TimelineView(.periodic(from: Date(), by: 60)) { context in
+                row("checkmark.circle.fill", Color(hex: 0x2F9E4F), "Spacedown opens your documents",
+                    model.check.checkedLine(at: context.date)) {
+                    Button("Preview a sample") { model.openSample() }
+                }
+            }
+        case .another:
+            row("arrow.right.circle.fill", Color(hex: 0xD9822B), "Another preview opens them now",
+                "Turn on Spacedown in System Settings to see your documents in it.") {
+                Button("Open System Settings") { SamplePreview.openQuickLookSettings() }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .unknown:
+            row("questionmark.circle", .secondary, "Cannot tell yet",
+                "The check got no clear answer. Open the sample and see for yourself.") {
+                Button("Preview a sample") { model.openSample() }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    private func row<B: View>(_ symbol: String, _ color: Color, _ title: String, _ detail: String,
+                              @ViewBuilder button: () -> B) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: symbol).font(.system(size: 15)).foregroundColor(color).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fontWeight(.medium)
+                Caption(detail).frame(maxWidth: 270, alignment: .leading)
+                button().padding(.top, 5)
+            }
+        }
     }
 }
 
@@ -185,6 +505,8 @@ final class SettingsModel: ObservableObject {
     /// The comma list as typed. The store gets the trimmed, non-empty entries.
     @Published var fillerText: String { didSet { saveFillers() } }
     @Published var xrayTicketIds: Bool { didSet { save("xrayTicketIds", xrayTicketIds) } }
+    /// The rows of the Reading tab, by contract name.
+    @Published private(set) var reading: [String: Bool]
 
     static let generalKeys = ["theme", "appearance", "textSize", "outlineDefault"]
     static let xrayKeys = ["xrayEnabled", "xrayDashes", "xrayLongSentences", "xraySentenceWords",
@@ -203,6 +525,7 @@ final class SettingsModel: ObservableObject {
         xrayFillers = v.xrayFillers
         fillerText = v.fillers.joined(separator: ", ")
         xrayTicketIds = v.xrayTicketIds
+        reading = v.reading
         if v.appearance != "system" { lastExplicitAppearance = v.appearance }
     }
 
@@ -223,6 +546,12 @@ final class SettingsModel: ObservableObject {
         let current = Self.parseFillers(fillerText)
         if current != v.fillers { fillerText = v.fillers.joined(separator: ", ") }
         xrayTicketIds = v.xrayTicketIds
+        reading = v.reading
+    }
+
+    func setReading(_ name: String, _ on: Bool) {
+        reading[name] = on
+        save(name, on)
     }
 
     /// Back to the defaults for these keys: the key is removed, so every reader falls
@@ -267,6 +596,7 @@ final class SettingsModel: ObservableObject {
         let xrayFillers: Bool
         let fillers: [String]
         let xrayTicketIds: Bool
+        let reading: [String: Bool]
 
         init(store: UserDefaults) {
             func fallback<T>(_ key: String) -> T { SpacedownSettings.defaults[key] as! T }
@@ -297,6 +627,7 @@ final class SettingsModel: ObservableObject {
                 fillers = fallback("xrayFillerWords")
             }
             xrayTicketIds = flag("xrayTicketIds")
+            reading = Dictionary(uniqueKeysWithValues: SpacedownSettings.readingKeys.map { ($0, flag($0)) })
         }
     }
 }
@@ -403,6 +734,7 @@ private struct RestoreBar: View {
 
 struct GeneralSettingsView: View {
     @ObservedObject var model: SettingsModel
+    let spaceBar: SpaceBarModel
     @Environment(\.colorScheme) private var colorScheme
 
     private var followSystem: Binding<Bool> {
@@ -420,6 +752,10 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            SettingRow("Space bar") { SpaceBarStatus(model: spaceBar) }
+
+            Divider()
+
             SettingRow("Theme") {
                 Picker("Theme", selection: $model.theme) {
                     ForEach(ThemeOption.all) { Text($0.name).tag($0.id) }
@@ -458,18 +794,19 @@ struct GeneralSettingsView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: 220)
-                Caption("Auto lets the window width decide.")
+                Caption("On the page in your browser. Auto lets the window width decide.")
             }
 
             Divider()
 
             TypePreview(theme: ThemeOption.named(model.theme), size: model.textSize, scheme: previewScheme)
+                .layoutPriority(1)   // gives way when the Light and Dark choice needs its row
 
             Spacer(minLength: 0)
             RestoreBar { model.restoreDefaults(keys: SettingsModel.generalKeys) }
         }
         .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 540, height: 500, alignment: .topLeading)
+        .frame(width: 540, height: 604, alignment: .topLeading)
     }
 }
 
@@ -495,10 +832,192 @@ private struct TypePreview: View {
         }
         .foregroundColor(ink)
         .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 190, maxHeight: 190, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 190, alignment: .topLeading)
         .background(paper)
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+    }
+}
+
+/// One row of the Reading tab: its name in the contract and its words.
+struct ReadingOption: Identifiable {
+    let id: String
+    let title: String
+    var detail: String?
+
+    static let groups: [(label: String, options: [ReadingOption])] = [
+        ("Page", [
+            ReadingOption(id: "topLine", title: "Line on top", detail: "Reading time, last change and open tasks."),
+            ReadingOption(id: "outlineInPreview", title: "Outline", detail: "A button in the preview lists the headings."),
+            ReadingOption(id: "markChanges", title: "Mark what changed", detail: "New passages since you last opened the document."),
+        ]),
+        ("Tables and code", [
+            ReadingOption(id: "wideTables", title: "Wide tables use the whole window"),
+            ReadingOption(id: "wrapCode", title: "Wrap long lines of code"),
+        ]),
+        ("Opening", [
+            ReadingOption(id: "fitWindow", title: "Fit the window to the document", detail: "When you press the space bar."),
+            ReadingOption(id: "resumeReading", title: "Continue where you stopped", detail: "On the page in your browser."),
+        ]),
+    ]
+}
+
+struct ReadingSettingsView: View {
+    @ObservedObject var model: SettingsModel
+    let sample: ReadingSample
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SamplePageView(html: sample.html(settings: sampleSettings))
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Sample page with these settings")
+
+            ForEach(ReadingOption.groups, id: \.label) { group in
+                SettingRow(group.label) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(group.options) { option in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Toggle(option.title, isOn: Binding(get: { model.reading[option.id] ?? true },
+                                                                   set: { model.setReading(option.id, $0) }))
+                                    .accessibilityHint(option.detail ?? "")
+                                if let detail = option.detail { Caption(detail).padding(.leading, 20).accessibilityHidden(true) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+            RestoreBar { model.restoreDefaults(keys: SpacedownSettings.readingKeys) }
+        }
+        .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
+        .frame(width: 540, height: 646, alignment: .topLeading)
+    }
+
+    /// The look of the person's own pages, at the default text size so that all of it fits.
+    private var sampleSettings: [String: Any] {
+        var out: [String: Any] = model.reading
+        out["theme"] = model.theme
+        out["appearance"] = model.appearance
+        return out
+    }
+}
+
+/// The small page on top of Reading, made by the render core and the styles inside the
+/// Quick Look extension this app carries, so it shows what the preview shows.
+final class ReadingSample {
+    static let shipped = ReadingSample(resources: (Bundle.main.builtInPlugInsURL ?? Bundle.main.bundleURL)
+        .appendingPathComponent("SpacedownQL.appex/Contents/Resources"))
+
+    private let resources: URL
+    private lazy var core = loadCore()
+    private lazy var styles = loadStyles()
+
+    init(resources: URL) { self.resources = resources }
+
+    private static let newPassage = "We sleep in two places and swim every afternoon.\n\n"
+
+    /// The text after the code lies below the edge, pushed there by the empty paragraphs. It makes
+    /// the document long enough for the line on top and the outline, which a very short note does not
+    /// get. The table is too wide for the text column of every theme, so its row has something to change.
+    private static let text = """
+    # Arrel coast
+
+    \(newPassage)| Day | From | To | Leaves | Arrives | What we do there |
+    |---|---|---|---|---|---|
+    | Thursday | Port Arrel | Olmeda | 08:40 | 09:27 | Castle walk, then a swim in the harbor |
+
+    ```sh
+    exiftool -r -d "arrel/%Y-%m-%d" "-Directory<DateTimeOriginal" -ext jpg -ext heic ~/Pictures/Import --quiet
+    ```
+
+    &nbsp;
+
+    &nbsp;
+
+    ## Olmeda
+
+    The castle opens at ten. The path down to the water is steep, so we take good shoes and leave the bags at the station.
+
+    ## Port Arrel
+
+    The last boat back leaves at seven in the evening.
+    """
+
+    /// Nil when the core is not there (an app built without its extension).
+    func html(settings: [String: Any]) -> String? {
+        let now = Date().timeIntervalSince1970 * 1000, day = 86_400_000.0
+        // Opened yesterday without one passage, changed ten minutes ago.
+        let before = Self.text.replacingOccurrences(of: Self.newPassage, with: "")
+        let memory = render(before, settings, ["now": now - day, "modified": now - 2 * day])?["memory"] as? String
+        guard let page = render(Self.text, settings, ["now": now, "modified": now - 600_000, "memory": memory ?? ""]),
+              let body = page["body"] as? String else { return nil }
+        func part(_ name: String) -> String { page[name] as? String ?? "" }
+        // The order of buildPreviewHTML in the extension. The sample never scrolls, so no bar.
+        return """
+        <!doctype html>
+        <html lang="en" \(part("attrs"))><head><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+        <style>body { margin: 0; padding: 16px 22px; }</style>
+        \(styles)
+        <style>\(part("css"))</style>
+        <style>html { overflow: hidden; }</style>
+        </head><body>\(part("chrome"))\(part("top"))\(body)</body></html>
+        """
+    }
+
+    private func render(_ text: String, _ settings: [String: Any], _ facts: [String: Any]) -> [AnyHashable: Any]? {
+        core?.objectForKeyedSubscript("SD")?.invokeMethod("render", withArguments: [text, settings, facts])?.toDictionary()
+    }
+
+    private func read(_ name: String) -> String? {
+        try? String(contentsOf: resources.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    private func loadCore() -> JSContext? {
+        guard let order = read("load-order.txt"), let context = JSContext() else { return nil }
+        for line in order.split(separator: "\n") {
+            let name = line.trimmingCharacters(in: .whitespaces)
+            if name.hasSuffix(".js"), !name.hasPrefix("#"), let script = read(name) { context.evaluateScript(script) }
+        }
+        return context
+    }
+
+    private func loadStyles() -> String {
+        func css(_ name: String) -> String { "<style>\(read(name) ?? "")</style>\n" }
+        return css("katex.min.css") + (read("md-style.html") ?? "") + css("hljs-theme.css") + css("ql-reading.css") + css("ql-settings.css")
+    }
+}
+
+/// A picture of a page: no scripts, no network, and it takes no click, focus or scroll.
+struct SamplePageView: NSViewRepresentable {
+    let html: String?
+
+    final class Page: WKWebView, WKNavigationDelegate {
+        var shown: String?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override var acceptsFirstResponder: Bool { false }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { alphaValue = 1 }
+    }
+
+    func makeNSView(context: Context) -> Page {
+        let configuration = WKWebViewConfiguration()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        configuration.websiteDataStore = .nonPersistent()
+        let page = Page(frame: .zero, configuration: configuration)
+        page.navigationDelegate = page
+        page.pageZoom = 0.58
+        page.alphaValue = 0   // no white flash before the first page
+        return page
+    }
+
+    func updateNSView(_ page: Page, context: Context) {
+        guard let html = html, html != page.shown else { return }
+        page.shown = html
+        page.loadHTMLString(html, baseURL: nil)
     }
 }
 

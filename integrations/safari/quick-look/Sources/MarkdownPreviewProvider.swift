@@ -8,6 +8,7 @@
 //  preview. The same JS glue is node-tested in quick-look/test-render.js.
 //
 
+import CryptoKit
 import Foundation
 import QuickLookUI
 import JavaScriptCore
@@ -18,6 +19,8 @@ import UniformTypeIdentifiers
 final class MarkdownRenderer {
     static let shared = MarkdownRenderer()
     private let ctx = JSContext()
+    /// Two previews can render at once, and the inputs below are globals of one context.
+    private let lock = NSLock()
 
     private init() {
         guard let ctx = ctx else { return }
@@ -55,22 +58,42 @@ final class MarkdownRenderer {
         var body: String
         var css = ""
         var chrome = ""
+        var top = ""
         var attrs = ""
+        /// The window height the core wishes for in points, 0 for none.
+        var height = 0
+        /// What to remember for this document as JSON, "" for nothing.
+        var memory = ""
+        var markChanges = true
     }
 
-    func render(_ md: String, settings: [String: Any]) -> Page {
+    /// The core asks this once per document, with every `<img src>`: can each be shown, or why not?
+    typealias PictureStates = @convention(block) ([String]) -> [String: [String: Any]]
+
+    func render(_ md: String, settings: [String: Any], facts: [String: Any] = [:],
+                pictures: PictureStates? = nil) -> Page {
         let fallback = Page(body: "<pre>\(escape(md))</pre>")
         guard let ctx = ctx else { return fallback }
         var cfg = settings
         cfg["surface"] = "quicklook"
+        lock.lock()
+        defer { lock.unlock() }
         ctx.setObject(md, forKeyedSubscript: "SD_SRC" as NSString)
         ctx.setObject(cfg, forKeyedSubscript: "SD_CFG" as NSString)
-        guard let out = ctx.evaluateScript("SD.render(SD_SRC, SD_CFG)")?.toDictionary(),
+        ctx.setObject(facts, forKeyedSubscript: "SD_FACTS" as NSString)
+        if let pictures = pictures {
+            ctx.objectForKeyedSubscript("SD_FACTS")?.setObject(pictures, forKeyedSubscript: "pictures" as NSString)
+        }
+        guard let out = ctx.evaluateScript("SD.render(SD_SRC, SD_CFG, SD_FACTS)")?.toDictionary(),
               let body = out["body"] as? String, !body.isEmpty else { return fallback }
         return Page(body: body,
                     css: out["css"] as? String ?? "",
                     chrome: out["chrome"] as? String ?? "",
-                    attrs: out["attrs"] as? String ?? "")
+                    top: out["top"] as? String ?? "",
+                    attrs: out["attrs"] as? String ?? "",
+                    height: out["height"] as? Int ?? 0,
+                    memory: out["memory"] as? String ?? "",
+                    markChanges: (out["config"] as? [String: Any])?["markChanges"] as? Bool ?? true)
     }
 
     /// Shared CSS for the page head: KaTeX stylesheet + the spacedown VS Code look.
@@ -176,6 +199,131 @@ private let imageMIME: [String: String] = [
 private let imageBudget = 24 * 1024 * 1024
 private let imageMaxSingle = 8 * 1024 * 1024
 
+/// The file and MIME type a local `<img src>` names, or nil for an address, a fragment or a
+/// type the panel does not show.
+private func localPicture(_ raw: String, in dir: URL) -> (url: URL, mime: String)? {
+    guard !raw.isEmpty, !raw.contains("://"), !raw.hasPrefix("data:"), !raw.hasPrefix("#") else { return nil }
+    let path = raw.removingPercentEncoding ?? raw
+    let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path, relativeTo: dir)
+    guard let mime = imageMIME[url.pathExtension.lowercased()] else { return nil }
+    return (url, mime)
+}
+
+/// Why each picture of a document can or cannot be shown (`page.pictures` in the core,
+/// docs/contract-r1.md). The addresses come with their entities decoded. It reads no picture. Same order and budget as inlineLocalImages, so
+/// the two agree on which pictures fit.
+func pictureStates(_ sources: [String], relativeTo docURL: URL) -> [String: [String: Any]] {
+    let dir = docURL.deletingLastPathComponent()
+    var out: [String: [String: Any]] = [:]
+    var spent = 0
+    func tell(_ raw: String, _ state: String, _ bytes: Int = 0) {
+        // The same picture twice, and only one fits: say it is too large.
+        if out[raw]?["state"] as? String == "too-large" { return }
+        out[raw] = ["state": state, "bytes": bytes]
+    }
+    for raw in sources.reversed() {
+        let lower = raw.lowercased()
+        if lower.hasPrefix("data:") { tell(raw, "ok"); continue }
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") || raw.hasPrefix("//") { tell(raw, "web"); continue }
+        guard let picture = localPicture(raw, in: dir) else { tell(raw, "unsupported"); continue }
+        // O_NONBLOCK: a pipe with the name of a picture must not hold the preview.
+        let file = open(picture.url.standardizedFileURL.path, O_RDONLY | O_NONBLOCK)
+        guard file >= 0 else {
+            tell(raw, errno == ENOENT || errno == ENOTDIR ? "missing" : "denied")
+            continue
+        }
+        var info = stat()
+        let isFile = fstat(file, &info) == 0 && (info.st_mode & S_IFMT) == S_IFREG
+        close(file)
+        guard isFile else { tell(raw, "unsupported"); continue }
+        let bytes = Int(info.st_size)
+        guard bytes <= imageMaxSingle, spent + bytes <= imageBudget else { tell(raw, "too-large", bytes); continue }
+        spent += bytes
+        tell(raw, "ok", bytes)
+    }
+    return out
+}
+
+/// What the core remembers about the documents opened last, in the extension's own caches
+/// folder (the App Group is read-only here). One small file per document, so two previews at
+/// once never write the same list; each write replaces its file whole. The name is two hashes,
+/// of the path and of the file itself (number and birth date), so a moved or renamed document
+/// keeps its memory and nobody can read a name there. macOS may empty the folder: then every
+/// document is a first open again. Every failure is silent for the same reason.
+struct DocumentMemory {
+    static let limit = 500
+    private static let maxBytes = 1024 * 1024
+    var folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("document-memory", isDirectory: true)
+
+    func read(_ document: URL) -> String? {
+        let name = Name(document)
+        let known = files()
+        // The same file at the same place, then the place, then the file at another place.
+        let match = known.first { $0.lastPathComponent == name.full }
+            ?? Self.newestFirst(known.filter(name.samePlace)).first
+            ?? Self.newestFirst(known.filter(name.sameFile)).first
+        guard let match = match, let data = try? Data(contentsOf: match), data.count <= Self.maxBytes else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func write(_ json: String, for document: URL) {
+        let data = Data(json.utf8), name = Name(document), fm = FileManager.default
+        guard let folder = folder else { return }
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Too large to keep: then the old memory goes too, it is about a text that is gone.
+        let fits = data.count <= Self.maxBytes
+        if fits, (try? data.write(to: folder.appendingPathComponent(name.full), options: .atomic)) == nil { return }
+        // Older names of the same document: another file at this place, or this file elsewhere.
+        for old in files() where (!fits || old.lastPathComponent != name.full) && (name.samePlace(old) || name.sameFile(old)) {
+            try? fm.removeItem(at: old)
+        }
+        // The file just written stays, also when a wrong clock has dated the others ahead of it.
+        let others = files().filter { $0.lastPathComponent != name.full }
+        guard others.count >= Self.limit else { return }
+        for old in Self.newestFirst(others).dropFirst(Self.limit - 1) { try? fm.removeItem(at: old) }
+    }
+
+    /// Forget every document (the reader turned "Mark what changed" off).
+    func clear() {
+        if let folder = folder { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    private func files() -> [URL] {
+        guard let folder = folder else { return [] }
+        return ((try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+            .filter { $0.pathExtension == "json" }
+    }
+
+    private static func newestFirst(_ urls: [URL]) -> [URL] {
+        urls.map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) }
+            .sorted { $0.1 > $1.1 }.map { $0.0 }
+    }
+
+    /// `<hash of the path>-<hash of the file>.json`
+    private struct Name {
+        let place: String
+        let file: String
+        var full: String { place + file }
+
+        init(_ document: URL) {
+            func hash(_ s: String) -> String {
+                SHA256.hash(data: Data(s.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+            }
+            let path = document.standardizedFileURL.path
+            place = hash(path) + "-"
+            var info = stat()
+            let found = stat(path, &info) == 0
+            let born = info.st_birthtimespec
+            file = (found ? hash("\(info.st_ino) \(born.tv_sec) \(born.tv_nsec)") : "none") + ".json"
+        }
+
+        func samePlace(_ url: URL) -> Bool { url.lastPathComponent.hasPrefix(place) }
+        func sameFile(_ url: URL) -> Bool { file != "none.json" && url.lastPathComponent.hasSuffix(file) }
+    }
+}
+
 /// Rewrite local `<img src>` to `data:` URIs, resolving relative paths against the
 /// document's own directory. Quick Look hands the panel raw HTML with no base URL, so a
 /// relative src otherwise resolves against nothing and draws a broken placeholder. An
@@ -195,10 +343,7 @@ func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
     for m in matches.reversed() {
         guard let srcRange = Range(m.range(at: 1), in: html) else { continue }
         let raw = unescapeAttribute(String(html[srcRange]))
-        guard !raw.isEmpty, !raw.contains("://"), !raw.hasPrefix("data:"), !raw.hasPrefix("#") else { continue }
-        let path = raw.removingPercentEncoding ?? raw
-        let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path, relativeTo: dir)
-        guard let mime = imageMIME[url.pathExtension.lowercased()] else { continue }
+        guard let (url, mime) = localPicture(raw, in: dir) else { continue }
         guard let data = try? Data(contentsOf: url.standardizedFileURL) else {
             // Almost always a sandbox denial on a sibling file, which reads in the
             // panel as a broken image with no other clue. Say so in the log.
@@ -215,10 +360,30 @@ func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
     return out
 }
 
-/// Wrap rendered body + shared CSS into a self-contained HTML page.
-func buildPreviewHTML(_ md: String, fileURL: URL? = nil,
-                      settings: [String: Any] = SpacedownSettings.stored()) -> Data {
-    let page = MarkdownRenderer.shared.render(md, settings: settings)
+/// Wrap rendered body + shared CSS into a self-contained HTML page. `height` is the window
+/// height the core wishes for, 0 for none. With no `memory`, nothing is remembered or forgotten.
+func buildPreviewHTML(_ md: String, fileURL: URL? = nil, memory: DocumentMemory? = nil,
+                      settings: [String: Any] = SpacedownSettings.stored()) -> (html: Data, height: Int) {
+    // Every check of the app has a new sample; remembered, they would push out real documents.
+    let memory = fileURL.map(SpacedownSettings.isCheckSample) == true ? nil : memory
+    var facts: [String: Any] = ["now": Date().timeIntervalSince1970 * 1000]
+    var pictures: MarkdownRenderer.PictureStates?
+    if let fileURL = fileURL {
+        // The core gets no path, only what follows from it.
+        // The date of the document itself, when a link leads to it.
+        let about = try? FileManager.default.attributesOfItem(atPath: fileURL.resolvingSymlinksInPath().path)
+        if let changed = about?[.modificationDate] as? Date { facts["modified"] = changed.timeIntervalSince1970 * 1000 }
+        if let known = memory?.read(fileURL) { facts["memory"] = known }
+        pictures = { pictureStates($0, relativeTo: fileURL) }
+    }
+    let page = MarkdownRenderer.shared.render(md, settings: settings, facts: facts, pictures: pictures)
+    if let memory = memory, let fileURL = fileURL {
+        if !page.markChanges {
+            memory.clear()
+        } else if !page.memory.isEmpty {
+            memory.write(page.memory, for: fileURL)
+        }
+    }
     var body = page.body
     if let fileURL = fileURL { body = inlineLocalImages(body, relativeTo: fileURL) }
     body = withoutWebPictures(body)
@@ -242,9 +407,17 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil,
          beat ql-reading.css's centered column and outdented the whole page. -->
     <style>body { margin: 0; padding: 16px 22px; }</style>
     \(head)
-    </head><body>\(page.chrome)\(body)</body></html>
+    </head><body>\(page.chrome)\(page.top)\(body)</body></html>
     """
-    return Data(html.utf8)
+    return (Data(html.utf8), page.height)
+}
+
+/// The height of the preview window: as before without a wish, and never more than the screen
+/// holds. The panel adds a title bar and a frame, about 44 points.
+func previewHeight(wished: Int, screen: Double?) -> Double {
+    guard wished > 0 else { return 1040 }
+    guard let screen = screen else { return Double(wished) }
+    return min(Double(wished), max(320, screen - 44))
 }
 
 // QLPreviewingController conformance is load-bearing: Quick Look's host checks the
@@ -252,13 +425,25 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil,
 // sample declares both). QLIsDataBasedPreview must also be true in Info.plist.
 class MarkdownPreviewProvider: QLPreviewProvider, QLPreviewingController {
     func providePreview(for request: QLFilePreviewRequest) async throws -> QLPreviewReply {
-        let md = (try? String(contentsOf: request.fileURL, encoding: .utf8)) ?? ""
-        let data = buildPreviewHTML(md, fileURL: request.fileURL)
+        let md = try? String(contentsOf: request.fileURL, encoding: .utf8)
+        // A document that could not be read must not replace what is remembered about it.
+        let (data, wished) = buildPreviewHTML(md ?? "", fileURL: request.fileURL,
+                                              memory: md == nil ? nil : DocumentMemory())
         NSLog("SpacedownQL: rendered %@ -> %d bytes HTML",
               request.fileURL.lastPathComponent, data.count)
+        let screen = wished > 0 ? await MainActor.run { (NSScreen.main?.visibleFrame.height).map { Double($0) } } : nil
+        let height = previewHeight(wished: wished, screen: screen)
+        Self.tellPreviewDrawn()
         return QLPreviewReply(dataOfContentType: .html,
-                              contentSize: CGSize(width: 820, height: 1040)) { _ in
+                              contentSize: CGSize(width: 820, height: height)) { _ in
             data
         }
+    }
+
+    /// Tells the app that this extension answered, so its settings can say who opens your
+    /// documents. A Darwin notification carries a name and nothing else.
+    private static func tellPreviewDrawn() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(SpacedownSettings.previewDrawnNotification as CFString), nil, nil, true)
     }
 }

@@ -8,6 +8,15 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+### Added
+
+- Settings has a new tab, Reading: seven switches for the reading page, and a small sample page that changes with them.
+- Settings says who opens your documents when you press the space bar: Spacedown or another preview.
+
+### Changed
+
+- The welcome window finds out by itself whether Spacedown opens your documents. It no longer asks you.
+
 ## [1.2.0] - 2026-11-21
 
 ### Added

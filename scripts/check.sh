@@ -11,7 +11,7 @@
 # What it runs, in order:
 #   1. bash -n on every tests/*.sh and every agent script (CI does this too)
 #   2. bash tests/smoke.sh under /bin/bash (bash 3.2, as CI does); must end "smoke: all N passed"
-#   3. the unit tests outside smoke: katex-one-test.sh, size-budget-test.sh, release-notes-test.sh, safari-agent-test.sh, hljs-bundle-test.js,
+#   3. the unit tests outside smoke: katex-one-test.sh, size-budget-test.sh, release-notes-test.sh, safari-agent-test.sh, space-bar-test.sh, reading-tab-test.sh, hljs-bundle-test.js,
 #      plus the owner check and pr-shape-test.sh that CI runs
 #   4. the agent harness tests: guard, kit hook wrapper, lesson index
 #   5. actionlint, when installed (a missing one is a note, not a failure)
@@ -90,14 +90,17 @@ smoke() {
     grep -E '^smoke: all [0-9]+ passed$' "$log"
 }
 render_core() {
-    local t rc=0
-    for t in test-render test-contract test-boxdraw test-xray test-present; do
+    local t rc=0 n=0
+    for t in test-render test-contract test-boxdraw test-xray test-present test-reading-off \
+        test-outline test-changes test-reading test-opening; do
+        [ -f "integrations/safari/quick-look/$t.js" ] || continue
+        n=$((n + 1))
         node "integrations/safari/quick-look/$t.js" >/dev/null 2>&1 || {
             echo "$t failed: node integrations/safari/quick-look/$t.js"
             rc=1
         }
     done
-    [ "$rc" -eq 0 ] && echo "5 render core tests"
+    [ "$rc" -eq 0 ] && echo "$n render core tests"
     return "$rc"
 }
 if [ "$quick" -eq 1 ]; then
@@ -120,6 +123,10 @@ run_step "release-notes-test.sh" "read the FAIL lines above; scripts/release-not
     /bin/bash tests/release-notes-test.sh
 run_step "safari-agent-test.sh" "read the FAIL lines above; docs/dev/testing.md, row Safari LaunchAgent" \
     /bin/bash tests/safari-agent-test.sh
+run_step "space-bar-test.sh" "read the FAIL lines above; docs/dev/testing.md, row Space bar status" \
+    /bin/bash tests/space-bar-test.sh
+run_step "reading-tab-test.sh" "read the FAIL lines above; docs/dev/testing.md, row Reading tab" \
+    /bin/bash tests/reading-tab-test.sh
 if command -v node >/dev/null 2>&1; then
     run_step "hljs-bundle-test.js" "read the FAIL lines above; docs/dev/testing.md, row highlight.js" \
         node tests/hljs-bundle-test.js

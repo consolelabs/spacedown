@@ -7,7 +7,7 @@
 // Options, as key=value arguments (bin/spacedown builds them): root (the dir holding assets/),
 // resources (the Quick Look Resources dir: the repo copy, or the app's own extension), src,
 // out, title, fontMode (becomes the core's theme setting), themeOverride (a CSS file),
-// standalone, livereload, embedImages, embedFonts, absImages, mathAs ("tex" = plain TeX, for
+// standalone, livereload, offline (the page is for a browser with no network), embedImages, embedFonts, absImages, mathAs ("tex" = plain TeX, for
 // docx), settings (the JSON scripts/sd-settings prints), vscodeSettings (a settings.json),
 // lintOut (a path: also write the Writing X-ray findings there as JSON; see lintFindings).
 // Diagnostics go to stderr through console.log; the page is written to `out`.
@@ -333,16 +333,36 @@ function run(argv) {
   var srcDir = opt.src.replace(/\/[^\/]*$/, "") || "/";
   var imgCache = {}, imgWidth = {}, warned = {};
 
-  function embedTarget(target) {
-    if (!target || target.indexOf("data:") === 0) return null;
-    if (Object.prototype.hasOwnProperty.call(imgCache, target)) return imgCache[target];
-    imgCache[target] = null;
+  // The file a picture's address names, or null for any other address.
+  function localTarget(target) {
     var path = target;
     if (/^file:/i.test(target)) path = target.replace(/^file:\/\/(localhost)?/i, "");
     else if (/^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|\/\/)/.test(target)) return null;
     path = path.split("#")[0].split("?")[0];
     try { path = decodeURIComponent(path); } catch (e) { /* keep as written */ }
-    if (path.charAt(0) !== "/") path = srcDir + "/" + path;
+    return path.charAt(0) === "/" ? path : srcDir + "/" + path;
+  }
+
+  // Can each picture be shown? The page links to a file it does not embed, so on this surface
+  // a large file or another type is "ok".
+  function pictureStates(srcs) {
+    var out = {};
+    srcs.forEach(function (src) {
+      var path = src && localTarget(src);
+      if (/^data:/i.test(src)) out[src] = { state: "ok" };
+      else if (!path) out[src] = { state: /^(https?:|\/\/)/i.test(src) ? "web" : "unsupported" };
+      else if (!isFile(path)) out[src] = { state: "missing" };
+      else out[src] = { state: FM.isReadableFileAtPath(path) ? "ok" : "denied", bytes: fileSize(path) };
+    });
+    return out;
+  }
+
+  function embedTarget(target) {
+    if (!target || target.indexOf("data:") === 0) return null;
+    if (Object.prototype.hasOwnProperty.call(imgCache, target)) return imgCache[target];
+    imgCache[target] = null;
+    var path = localTarget(target);
+    if (path === null) return null;
     var ext = (/\.([A-Za-z0-9]+)$/.exec(path) || [0, ""])[1].toLowerCase();
     if (!MIME[ext] || !isFile(path)) return null;
     var size = fileSize(path);
@@ -472,7 +492,15 @@ function run(argv) {
   }
 
   var notes = footnotes(source);
-  var page = SD.render(protectCode(prePasses(notes.src)), settings);
+  // Facts for the plug-ins (docs/contract-r1.md): no path, only what follows from it.
+  // Date and id are those of the document itself, when a link leads to it.
+  var real = $.NSURL.fileURLWithPath(opt.src).URLByResolvingSymlinksInPath.path.js;
+  var about = FM.attributesOfItemAtPathError(real, null);
+  var changed = about ? about.objectForKey("NSFileModificationDate").timeIntervalSince1970 * 1000 : null;
+  var documentId = SD.fingerprint(real);
+  var page = SD.render(protectCode(prePasses(notes.src)), settings, {
+    now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates
+  });
   if (opt.lintOut) {
     var cfg = page.config || {};
     var rulesOn = [["xrayDashes", "dash"], ["xrayLongSentences", "long-sentence"], ["xrayFillers", "filler"], ["xrayTicketIds", "ticket-id"]]
@@ -619,9 +647,11 @@ function run(argv) {
     foot.push(chromeFoot);
   }
   // Page time: the plug-ins' key, init, print and reset hooks (the Finder panel runs none).
-  var bootCfg = JSON.stringify(page.config).replace(/</g, "\\u003c");
+  // The page asks its own clock for the time, so the file does not change with each render.
+  function inScript(value) { return JSON.stringify(value).replace(/</g, "\\u003c"); }
   foot.push("<script>\n" + pageScripts.join("\n").replace(/<\/script/gi, "<\\/script") +
-    "\nSD.boot(document, " + bootCfg + ");\n</script>");
+    "\nSD.boot(document, " + inScript(page.config) + ", " +
+    inScript({ modified: changed, documentId: documentId }) + ");\n</script>");
   if (opt.livereload) {
     var lr = readText(ASSETS + "/livereload-foot.html");
     if (lr !== null) foot.push(lr);
@@ -629,7 +659,7 @@ function run(argv) {
 
   var toc = haveChrome ? tocNav(ids.toc) : "";
   var html = "<!DOCTYPE html>\n<html lang=\"en\" " + page.attrs + ">\n<head>\n" + head.join("\n") + "\n</head>\n<body>\n" +
-    (page.chrome ? page.chrome + "\n" : "") + (toc ? toc + "\n" : "") + body + "\n" + foot.join("\n") + "\n</body>\n</html>\n";
+    (page.chrome ? page.chrome + "\n" : "") + (toc ? toc + "\n" : "") + (page.top ? page.top + "\n" : "") + body + "\n" + foot.join("\n") + "\n</body>\n</html>\n";
   $(html).writeToFileAtomicallyEncodingError(opt.out, true, $.NSUTF8StringEncoding, null);
   return "";
 }

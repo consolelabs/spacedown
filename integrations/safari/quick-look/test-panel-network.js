@@ -112,7 +112,7 @@ fs.writeFileSync(path.join(work, "main.swift"), `import Foundation
 // page <doc.md> <out.html>: the panel's page. no-file: the same with no document place.
 let a = CommandLine.arguments, url = URL(fileURLWithPath: a[2])
 let md = try! String(contentsOf: url, encoding: .utf8)
-try! buildPreviewHTML(md, fileURL: a[1] == "page" ? url : nil, settings: [:]).write(to: URL(fileURLWithPath: a[3]))
+try! buildPreviewHTML(md, fileURL: a[1] == "page" ? url : nil, settings: [:]).html.write(to: URL(fileURLWithPath: a[3]))
 `);
 execFileSync("swiftc", ["-swift-version", "5", "-o", path.join(app, "host"), path.join(work, "main.swift"),
   path.join(__dirname, "Sources/MarkdownPreviewProvider.swift"), path.join(__dirname, "../shared/SpacedownSettings.swift")],
