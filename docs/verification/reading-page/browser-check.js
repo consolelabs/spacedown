@@ -28,7 +28,7 @@ const DOCS = {
 };
 // The header of the first table, its first row, and where the table stands. A box is scrolled to its far end.
 const TABLE = `(() => { const T = document.querySelector("table"), r = T.getBoundingClientRect(), of = (e) => e.getBoundingClientRect();
-  const out = { head: of(T.querySelector("th")).bottom, first: of(T.querySelector("td")).top, left: r.left, right: innerWidth - r.right, box: /auto|scroll/.test(getComputedStyle(T).overflowY) };
+  const out = { head: of(T.querySelector("th")).bottom, first: of(T.querySelector("td")).top, left: r.left, right: innerWidth - r.right, box: /auto|scroll/.test(getComputedStyle(T).overflowY), wide: T.scrollWidth };
   T.scrollLeft = -9999; out.last = of(T.querySelector("tr").lastElementChild).left; T.scrollLeft = 9999; out.firstCell = of(T.querySelector("tr").lastElementChild).right; T.scrollLeft = 0;
   scrollTo(0, r.top + 200); out.stays = of(T.querySelector("th")).top; scrollTo(0, 0);
   out.cols = [...T.querySelectorAll("th")].map((e) => of(e).width);
@@ -51,7 +51,8 @@ function cases(surface) {
     ["auto", 820, "dir=auto that reads right to left: the same", TABLE, full(surface, 820)],
     ["back", 820, "left to right inside right to left: the same", TABLE, full(surface, 820)],
     ["trip", 820, "a column shrinks to its longest word, the room goes to the long text, times stay whole", TABLE,
-      (r) => !r.box && r.cols[6] > 1.8 * r.cols[5] && r.lines.slice(0, 5).concat(r.lines.slice(7, 12)).every((n) => n === 1)]
+      (r) => !r.box && r.cols[6] > 1.8 * r.cols[5] && r.lines.slice(0, 5).concat(r.lines.slice(7, 12)).every((n) => n === 1)],
+    ["trip", 420, "a table too wide for a narrow window scrolls in its box, no column under its floor", TABLE, (r) => r.box && r.wide > 420 && r.cols[6] > 120]
   ];
   if (surface === "page") return both;
   return both.concat([

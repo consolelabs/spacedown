@@ -529,10 +529,11 @@
       var room = t.parentNode.clientWidth - parseFloat(around.paddingLeft) - parseFloat(around.paddingRight);
       if (/px$/.test(max)) room = Math.max(room, parseFloat(max));
       var at = t.getBoundingClientRect();
-      return [t, at.width > room + 1, at.right > edge];
+      // In a narrow window the table is a box that scrolls sideways, whatever its class.
+      return [t, at.width > room + 1, at.right > edge, t.scrollWidth <= t.clientWidth + 1];
     }).forEach(function (r) {
       if (r[1]) { r[0].classList.remove("sd-fit"); r[0].classList.add("sd-scroll"); return; }
-      r[0].classList.add("sd-loose");
+      if (r[3]) r[0].classList.add("sd-loose");
       if (r[2]) r[0].classList.add("sd-low");
     });
   }
