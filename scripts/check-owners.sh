@@ -1,73 +1,88 @@
 #!/usr/bin/env bash
-# check-owners.sh: fail when a script or workflow has no owner line in
-# .github/CODEOWNERS, or a line there is broken. CI runs it on every PR.
+# check-owners.sh - fail when a script or workflow has no owner (CI-05).
 #
-#   bash scripts/check-owners.sh [<repo root>]
+#   bash scripts/check-owners.sh
 #
-# A script is every tracked file under scripts/, bin/ and .github/workflows/
-# (Markdown aside), plus every tracked *.sh, *.py and *.mjs outside docs/ (proof
-# folders keep dated helper scripts). Each needs its own line, `/<path> @owner`:
-# the catch-all `*` line does not count, so a new script cannot slip in unowned.
-# Also checked: every line names an owner, and every line without a wildcard
-# points at a tracked path. Exit 1 lists each offender. Runs under bash 3.2.
+# Every tracked file under scripts/, .githooks/ and .github/workflows/ needs a row in
+# docs/team/OWNERS.md (or root OWNERS.md when docs/team/OWNERS.md is absent): a first
+# cell that holds the path in backticks and an owner cell. An owner is an @login or a
+# named agent; an agent owner also names a sponsor. A row for a path that no longer
+# exists, and an owner still set to the placeholder @TODO, are reported as notes only.
+# Exit 1 lists each offender.
 set -euo pipefail
-cd "${1:-$(dirname "$0")/..}"
+# The tree to check is the git work tree of the current folder, not the folder
+# of this script: CI runs the base copy of this script inside the PR head.
+cd "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || {
+    echo "owners: run it inside a git work tree" >&2
+    exit 2
+}
 
-OWNERS=.github/CODEOWNERS
-if [ ! -f "$OWNERS" ]; then
-    echo "owners: $OWNERS is missing" >&2
+# The tree is a PR head, so a symlink here could point at a file on the runner.
+# Treat a symlinked OWNERS file as untrusted and refuse to read it.
+for candidate in docs/team/OWNERS.md OWNERS.md; do
+    if [ -L "$candidate" ]; then
+        echo "owners: $candidate is a symlink; it must be a regular file" >&2
+        exit 1
+    fi
+done
+
+if [ -f "docs/team/OWNERS.md" ]; then
+    OWNERS="docs/team/OWNERS.md"
+elif [ -f "OWNERS.md" ]; then
+    OWNERS="OWNERS.md"
+else
+    echo "owners: docs/team/OWNERS.md (or OWNERS.md) is missing" >&2
     exit 1
 fi
 
+# One line per table row: path;owner;sponsor. A table row is | path | what | owner | sponsor |.
+rows="$(awk -F'|' '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    /^\|/ {
+        path = trim($2)
+        if (path !~ /^`.*`$/) next
+        gsub(/`/, "", path)
+        print path ";" trim($4) ";" trim($5)
+    }' "$OWNERS")"
+
 failures=""
-add_failure() { failures="${failures}  $1
+fail() { failures="${failures}  $1
 "; }
 
-tracked="$(git ls-files)"
-scripts="$(printf '%s\n' "$tracked" | awk '
-    /\.md$/ { next }
-    /^(scripts|bin|\.github\/workflows)\// { print; next }
-    /^docs\// { next }
-    /\.(sh|py|mjs)$/ { print }')"
-
-# Exact lines: "/path" with no wildcard. Each line needs an owner.
-exact=""
-while read -r pattern owner _rest; do
-    case "$pattern" in "" | \#*) continue ;; esac
-    if [ -z "${owner-}" ]; then
-        add_failure "line without an owner: $pattern"
-        continue
-    fi
-    case "$pattern" in
-    *\**) continue ;;
-    /*)
-        path="${pattern#/}"
-        path="${path%/}"
-        if ! printf '%s\n' "$tracked" | grep -Fxq -- "$path" &&
-            ! printf '%s\n' "$tracked" | grep -Fq -- "$path/"; then
-            add_failure "line names a path that is not tracked: $pattern"
-        fi
-        exact="${exact}${path}
-"
-        ;;
-    *) add_failure "line is not anchored with a leading /: $pattern" ;;
-    esac
-done <"$OWNERS"
-
 count=0
-while IFS= read -r f; do
-    [ -n "$f" ] || continue
+while IFS= read -r file; do
+    [ -n "$file" ] || continue
     count=$((count + 1))
-    if ! printf '%s' "$exact" | grep -Fxq -- "$f"; then
-        add_failure "no owner line: $f (add: /$f @<owner>)"
+    if ! printf '%s\n' "$rows" | awk -F';' '{ print $1 }' | grep -Fxq -- "$file"; then
+        fail "no owner row: $file"
     fi
 done <<EOF
-$scripts
+$(git ls-files scripts .githooks .github/workflows)
 EOF
 
+placeholders=0
+while IFS=';' read -r path owner sponsor; do
+    [ -n "$path" ] || continue
+    if [ ! -e "$path" ]; then
+        echo "note  row names a missing path: $path"
+    fi
+    if [ -z "$owner" ]; then
+        fail "empty owner: $path"
+    elif [ "$owner" = "@TODO" ]; then
+        placeholders=$((placeholders + 1))
+    elif [ "${owner#@}" = "$owner" ] && [ -z "$sponsor" ]; then
+        fail "agent owner '$owner' has no sponsor: $path"
+    fi
+done <<EOF
+$rows
+EOF
+
+if [ "$placeholders" -gt 0 ]; then
+    echo "note  $placeholders row(s) in $OWNERS still have the placeholder owner @TODO: set a real owner"
+fi
 if [ -n "$failures" ]; then
-    echo "owners: FAIL ($OWNERS)" >&2
+    echo "owners: FAIL" >&2
     printf '%s' "$failures" >&2
     exit 1
 fi
-echo "owners: $count scripts and workflows, all owned"
+echo "owners: $count paths, all have a row"

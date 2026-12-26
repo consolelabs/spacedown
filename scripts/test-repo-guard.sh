@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# test-agent-guard.sh - feed canned hook JSON to agent-guard.sh and check the exit
+# test-repo-guard.sh - feed canned hook JSON to repo-guard.sh and check the exit
 # code (2 blocks, 0 allows) and that a block names the fix. Temp git repos stand in
 # for "on main", "on a feature branch" and "on a contract branch". No network.
+# The rules for main are Repokit's (scripts/agent-guard.sh), so they are not tested here.
 # Also checks scripts/agent-frozen-paths.txt against docs/contract-r1.md.
 # Leaves its temp dir behind (the repo never deletes); the path is printed.
 # bash 3.2 safe. jq or python3 builds the JSON.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-GUARD="$ROOT/scripts/agent-guard.sh"
+GUARD="$ROOT/scripts/repo-guard.sh"
 LIST="$ROOT/scripts/agent-frozen-paths.txt"
-T="$(mktemp -d "${TMPDIR:-/tmp}/agent-guard-test.XXXXXX")"
+T="$(mktemp -d "${TMPDIR:-/tmp}/repo-guard-test.XXXXXX")"
 echo "test dir: $T"
 
 mkjson() { # mkjson <tool> <cwd> <command-or-path>
@@ -96,22 +97,11 @@ case_edit() { # case_edit <label> <block|allow> <cwd> <path> [needle] [tool]
 FEAT="$T/on-feat"
 MAIN="$T/on-main"
 CONTRACT="$T/on-contract"
-PUSH_FIX="gh pr create"
 FORCE_FIX="merge origin/main into the branch"
 VERIFY_FIX="without the flag"
-COMMIT_FIX="git switch -c"
 FROZEN_FIX="git switch -c contract/<slug>"
 
-# push to main
-case_run "push origin main" block "$FEAT" "git push origin main" "$PUSH_FIX"
-case_run "push HEAD:main" block "$FEAT" "git push origin HEAD:main" "$PUSH_FIX"
-case_run "push refs/heads/main" block "$FEAT" "git push origin feat/x:refs/heads/main" "$PUSH_FIX"
-case_run "delete main on the remote" block "$FEAT" "git push origin :main" "$PUSH_FIX"
-case_run "git -C <dir> push origin main" block "$T/not-a-repo" "git -C $FEAT push origin main" "$PUSH_FIX"
-case_run "bare git push on main" block "$MAIN" "git push" "$PUSH_FIX"
-case_run "git push origin on main" block "$MAIN" "git push origin" "$PUSH_FIX"
-case_run "push HEAD while on main" block "$MAIN" "git push origin HEAD" "$PUSH_FIX"
-case_run "push to main after env assignment" block "$FEAT" "GIT_SSH_COMMAND=ssh git push origin main" "$PUSH_FIX"
+# ordinary pushes
 case_run "push feature branch" allow "$FEAT" "git push origin feat/x"
 case_run "push -u feature branch" allow "$FEAT" "git push -u origin feat/x"
 case_run "bare git push on a feature branch" allow "$FEAT" "git push"
@@ -150,21 +140,14 @@ case_run "quoted separator does not split" allow "$FEAT" "echo \"first; git push
 case_run "rg mentions git push origin main" allow "$FEAT" "rg 'git push origin main' docs"
 case_run "git log --grep mentions push" allow "$FEAT" "git log --grep \"git push origin main\""
 
-# commit on main
+# ordinary commands
 case_run "commit on a feature branch" allow "$FEAT" "git commit -m \"docs: mention git push origin main\""
 case_run "commit outside a repo" allow "$T/not-a-repo" "git commit -m x"
 case_run "git status on main" allow "$MAIN" "git status"
 case_run "plain command" allow "$FEAT" "ls -la"
 
-case_run "commit on main" block "$MAIN" "git commit -m x" "$COMMIT_FIX"
-case_run "add and commit with message file on main" block "$MAIN" "git add a && git commit -F msg.txt" "$COMMIT_FIX"
-case_run "git -C <main repo> commit" block "$T/not-a-repo" "git -C $MAIN commit -m x" "$COMMIT_FIX"
-case_run "commit -m with a quoted message on main" block "$MAIN" "git commit -m \"docs: x\"" "$COMMIT_FIX"
 
 # quoted words are still seen
-case_run "push origin \"main\"" block "$FEAT" "git push origin \"main\"" "$PUSH_FIX"
-case_run "push origin 'main'" block "$FEAT" "git push origin 'main'" "$PUSH_FIX"
-case_run "push origin \"HEAD:main\"" block "$FEAT" "git push origin \"HEAD:main\"" "$PUSH_FIX"
 case_run "push \"--force\"" block "$FEAT" "git push \"--force\" origin feat/x" "$FORCE_FIX"
 case_run "commit \"--no-verify\"" block "$FEAT" "git commit \"--no-verify\" -m x" "$VERIFY_FIX"
 case_run "-c \"core.hooksPath=/x\"" block "$FEAT" "git -c \"core.hooksPath=/x\" commit -m x" "leave core.hooksPath alone"
@@ -199,7 +182,8 @@ case_edit "Edit a file with the same name elsewhere" allow "$FEAT" "$FEAT/docs/q
 
 # 1. The guard, its list and its wiring are frozen whatever the list says, and the
 # list is read as committed on origin/main, not from the working tree.
-case_edit "Edit the guard script" block "$FEAT" "$FEAT/scripts/agent-guard.sh" "$FROZEN_FIX"
+case_edit "Edit Repokit's guard" block "$FEAT" "$FEAT/scripts/agent-guard.sh" "$FROZEN_FIX"
+case_edit "Edit this guard" block "$FEAT" "$FEAT/scripts/repo-guard.sh" "$FROZEN_FIX"
 case_edit "Edit the frozen list" block "$FEAT" "$FEAT/scripts/agent-frozen-paths.txt" "$FROZEN_FIX"
 case_edit "Edit the agent settings" block "$FEAT" "$FEAT/.claude/settings.json" "$FROZEN_FIX"
 case_edit "Edit the guard script, contract branch" allow "$CONTRACT" "$CONTRACT/scripts/agent-guard.sh"
@@ -266,26 +250,6 @@ case_run "git -c user.name is fine" allow "$FEAT" "git -c user.name=x commit -m 
 case_run "git -c color.ui is fine" allow "$FEAT" "git -c color.ui=never status"
 case_run "git config user.name is fine" allow "$FEAT" "git config user.name x"
 
-# 5. push destinations that mean main
-mkrepo "$T/multi" main
-echo x >"$T/multi/a.txt"
-git -C "$T/multi" add a.txt
-git -C "$T/multi" -c user.name=t -c user.email=t@t commit -q -m seed
-mkrepo "$T/prev" main
-echo x >"$T/prev/a.txt"
-git -C "$T/prev" add a.txt
-git -C "$T/prev" -c user.name=t -c user.email=t@t commit -q -m seed
-git -C "$T/prev" branch feat/ok
-git -C "$T/prev" switch -q feat/ok
-git -C "$T/prev" switch -q main
-git -C "$T/prev" switch -q feat/ok
-case_run "push @ while on main" block "$T/multi" "git push origin @" "$PUSH_FIX"
-case_run "push HEAD:@ while on main" block "$T/multi" "git push origin HEAD:@" "$PUSH_FIX"
-case_run "push HEAD:@{-1}, which is main" block "$T/prev" "git push origin HEAD:@{-1}" "$PUSH_FIX"
-case_run "push HEAD:heads/main" block "$FEAT" "git push origin HEAD:heads/main" "$PUSH_FIX"
-case_run "push @ while on a feature branch" allow "$T/prev" "git push origin @"
-case_run "push HEAD:feat/ok from a feature branch" allow "$T/prev" "git push origin HEAD:feat/ok"
-
 # Bad input never traps a session.
 run_raw '{not json'
 if [ "$rc" -eq 0 ]; then ok "malformed JSON: allowed (exit 0)"; else bad "malformed JSON: expected exit 0, got $rc"; fi
@@ -298,8 +262,8 @@ if [ "$rc" -eq 0 ]; then ok "no command field: allowed (exit 0)"; else bad "no c
 mkdir -p "$T/bin-none"
 for t in bash cat tr sed git dirname basename; do ln -sf "$(command -v "$t")" "$T/bin-none/$t"; done
 rc=0
-printf '%s' "$(mkjson Bash "$FEAT" "git push origin main")" | PATH="$T/bin-none" bash "$GUARD" >"$T/out" 2>"$T/err" || rc=$?
-if [ "$rc" -eq 2 ] && grep -Fq "agent-guard needs jq; macOS 15+ ships /usr/bin/jq, or brew install jq" "$T/err"; then ok "no jq: fails closed with the fix"; else bad "no jq: expected exit 2 and the message, got rc $rc"; fi
+printf '%s' "$(mkjson Bash "$FEAT" "git push -f origin feat/x")" | PATH="$T/bin-none" bash "$GUARD" >"$T/out" 2>"$T/err" || rc=$?
+if [ "$rc" -eq 2 ] && grep -Fq "repo-guard needs jq; macOS 15+ ships /usr/bin/jq, or brew install jq" "$T/err"; then ok "no jq: fails closed with the fix"; else bad "no jq: expected exit 2 and the message, got rc $rc"; fi
 
 # The frozen list agrees with the contract.
 total=0
