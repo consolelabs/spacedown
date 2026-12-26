@@ -10,5 +10,47 @@
 	<string>public.app-category.productivity</string>
 	<key>SFSafariWebExtensionConverterVersion</key>
 	<string>26.5</string>
+	<!-- macOS knows .md and .markdown only. Without a type of its own a file ending in .mdx,
+	     .mdown or .mkd never reaches the preview. Imported, so an app that owns one of these
+	     endings keeps it. The Quick Look extension lists the same two types by name: a type
+	     that only conforms to Markdown goes to the preview of macOS. -->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dfoundation.spacedown.mdx</string>
+			<key>UTTypeDescription</key>
+			<string>MDX document</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>net.daringfireball.markdown</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>mdx</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dfoundation.spacedown.markdown</string>
+			<key>UTTypeDescription</key>
+			<string>Markdown</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>net.daringfireball.markdown</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>mdown</string>
+					<string>mkd</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

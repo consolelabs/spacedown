@@ -921,14 +921,15 @@
   function mdToHtml(src, cfg, page) {
     src = String(src == null ? "" : src);
     var fm = splitFrontmatter(src);
-    var code = shieldCode(fm.rest);
+    var given = page ? rewriteSource(fm.rest, config(cfg), page) : { text: fm.rest, lines: null };
+    var code = shieldCode(given.text);
     var co = renderCallouts(code.src);
     var m = renderMath(co.src);
     var text = unshieldCode(m.src, code.saved);
     var name = page && !page.facts.bodyOnly && src.length <= MAX_MARKED &&
       [ON, END, OFF, CODE, LINK].every(function (c) { return src.indexOf(c) < 0; }) ? page.facts.name : "";
     var before = 1 + (fm.html ? breaksIn(src) - breaksIn(fm.rest) : 0);
-    function lineOf(n) { return n + before; }
+    function lineOf(n) { return (given.lines ? given.lines[Math.min(n, given.lines.length - 1)] : n) + before; }
     function parseLines() {
       var options = Object.assign({}, global.marked.defaults, { breaks: true });
       var tokens = global.marked.lexer(text, options);
@@ -961,8 +962,9 @@
   // ---- Plug-in registry and settings (frozen contract: docs/contract-r1.md) ----
   // A feature that is not core rendering (X-ray, Present) lives in its own file, loaded
   // after this one, and calls SD.register. Two kinds of hook:
-  //   render time, DOM-free: transform, css, controls, toolbar, top (strings), height (a
-  //     number), memory (an object). Each gets the page of this render last. These run
+  //   render time, DOM-free: source (the Markdown, before the core reads it), transform, css,
+  //     controls, toolbar, top (strings), height (a number), memory (an object). Each gets the
+  //     page of this render last. These run
   //     everywhere the core runs (JavaScriptCore in the appex, node, osascript).
   //   page time, need a live DOM: init, key, print, reset. They run only where the page
   //     executes scripts, through SD.boot(document, cfg). The Quick Look panel does not.
@@ -1065,6 +1067,20 @@
     });
   }
 
+  // The source hook gives { text, lines }: lines[n] is the line of its input that line n of text
+  // came from, so that the line marks still name the line in the file.
+  function rewriteSource(text, cfg, page) {
+    var lines = null;
+    each("source", function (p) {
+      var out = p.source(text, cfg, page);
+      if (!out || typeof out.text !== "string" || !Array.isArray(out.lines)) return;
+      var known = lines;
+      lines = known ? out.lines.map(function (n) { return known[n]; }) : out.lines;
+      text = out.text;
+    });
+    return { text: text, lines: lines };
+  }
+
   function runTransforms(html, cfg, page) {
     each("transform", function (p) {
       var out = p.transform(html, cfg, page);
@@ -1113,6 +1129,7 @@
     // A broken memory is a first open.
     try { memory = typeof g.memory === "string" ? JSON.parse(g.memory) : g.memory; } catch (e) { memory = null; }
     var now = finite(g.now) ? g.now : Date.now();
+    var name = typeof g.name === "string" ? g.name.replace(/^[\s\S]*\//, "").replace(/[\x00-\x1f\x7f]/g, " ").trim() : "";
     return {
       surface: cfg.surface,
       textSize: cfg.textSize,
@@ -1121,7 +1138,9 @@
       modified: finite(g.modified) ? Math.min(g.modified, now) : null,
       documentId: typeof g.documentId === "string" ? g.documentId : "",
       // Of a path only the last part: nothing on the page may tell the folder.
-      name: typeof g.name === "string" ? g.name.replace(/^[\s\S]*\//, "").replace(/[\x00-\x1f\x7f]/g, " ").trim() : "",
+      name: name,
+      // An .mdx file; a host that gives no name says it itself.
+      mdx: g.mdx === true || g.mdx === 1 || /\.mdx$/i.test(name),
       bodyOnly: g.bodyOnly === true || g.bodyOnly === 1,
       // The preview reaches no network, whoever asks.
       offline: g.offline === true || g.offline === 1 || cfg.surface === "quicklook",

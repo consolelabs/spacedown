@@ -54,12 +54,13 @@ function run(argv) {
   var order = must(RES + "/load-order.txt").split("\n").map(function (l) { return l.trim(); })
     .filter(function (l) { return l && l.charAt(0) !== "#"; });
   var pageScripts = [];
-  var VENDOR = { "marked.min.js": 1, "katex.min.js": 1, "highlight.min.js": 1 };
+  var RENDER_ONLY = { "marked.min.js": 1, "katex.min.js": 1, "highlight.min.js": 1, "mdx.js": 1 };
   order.forEach(function (f) {
     var text = must(RES + "/" + f);
     (0, eval)(text);
-    // The page itself needs only the registry and the plug-ins (SD.boot), not the engines.
-    if (!VENDOR[f]) pageScripts.push(text);
+    // The page itself needs only the registry and the plug-ins (SD.boot), not the engines and
+    // what works on the Markdown.
+    if (!RENDER_ONLY[f]) pageScripts.push(text);
   });
 
   // ---- protect literal text from the core's math and callout passes ----
@@ -505,7 +506,8 @@ function run(argv) {
   var changed = about ? about.objectForKey("NSFileModificationDate").timeIntervalSince1970 * 1000 : null;
   var documentId = SD.fingerprint(real);
   var page = SD.render(protectCode(prePasses(notes.src)), settings, {
-    now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates
+    now: Date.now(), modified: changed, documentId: documentId, bodyOnly: !opt.standalone, offline: opt.offline === "1", pictures: pictureStates,
+    mdx: /\.mdx$/i.test(opt.src)
   });
   if (opt.lintOut) {
     var cfg = page.config || {};

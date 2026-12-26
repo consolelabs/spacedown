@@ -10,7 +10,7 @@ const count = (s, re) => (s.match(re) || []).length;
 
 const SD = loadCore().SD;
 const boxdraw = SD.plugin("boxdraw");
-check("boxdraw registers with SD, first", !!boxdraw && SD.plugins()[0] === "boxdraw");
+check("boxdraw registers with SD, before every plug-in that adds words", !!boxdraw && SD.plugins().indexOf("boxdraw") < SD.plugins().indexOf("outline"));
 
 // Fenced block with box-drawing characters is marked.
 let r = SD.render("```\n┌─┐\n│ │\n└─┘\n```");

@@ -794,7 +794,7 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "mdx,boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"

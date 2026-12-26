@@ -27,11 +27,11 @@ Consequences:
 `integrations/safari/quick-look/Resources/load-order.txt` is the only list. The appex (`MarkdownRenderer`), node (`load-core.js`) and the CLI under osascript read it.
 
 ```
-marked.min.js  katex.min.js  highlight.min.js  ql-render.js  boxdraw.js
-outline.js  changes.js  reading.js  opening.js  xray.js  present.js
+marked.min.js  katex.min.js  highlight.min.js  ql-render.js  mdx.js
+boxdraw.js  outline.js  changes.js  reading.js  opening.js  xray.js  present.js
 ```
 
-The order of the plug-ins in the list is also their run order (`order`): boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
+The order of the plug-ins in the list is also their run order (`order`): mdx 5, boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
 
 A new plug-in file goes into this list through a contract PR. An osascript host loads each file with `(0, eval)(text)`, in order; smoke check 39c shows how.
 
@@ -143,6 +143,15 @@ With `facts.name` the core puts each line of text in a link without an address, 
 - A link of the document gets the attribute itself. There is no mark where the line is not sure, on words beside a picture (the style of a picture asks for its neighbours), in links and blocks written as HTML, in front matter, and in documents over 1,000,000 characters.
 - Every `transform` hook sees the marks. Without them the page is the same as before (`test-marks.js`), so a plug-in that measures text takes the tags out first.
 - `a[data-l]:not([href])` has no look of its own. A rule for links on a page of ours must leave it out.
+
+### MDX files (release 1.4)
+
+`page.facts.mdx` is `true` for a file that ends in `.mdx`: from `facts.name`, or from the host with `mdx: true` (the page). Only then the plug-in `mdx.js` (order 5) does something.
+
+- New render hook, `source(text, cfg, page)`: gets the Markdown without front matter, before the core reads it, and returns `{ text, lines }` or `null`. `lines[n]` is the line of the input that line `n` of `text` came from; the core uses it for the line marks. It runs before every other hook.
+- Nothing of the file is run or loaded. A component is a box (`sd-mdx`), import, export and comments are not shown, expressions stay as written, and a tag without its end is shown as written.
+- `mdx.js` is not part of the browser page (`RENDER_ONLY` in `assets/sd-cli-render.js`), because it has no page-time hook.
+- File types: the app declares `dfoundation.spacedown.mdx` (`.mdx`) and `dfoundation.spacedown.markdown` (`.mdown`, `.mkd`) as imported types, and the extension lists both by name. A type that only conforms to Markdown goes to the preview of macOS. With iA Writer on the Mac these files are `net.ia.markdown`, also in the list.
 
 ## Settings
 

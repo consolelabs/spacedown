@@ -14,7 +14,7 @@ function check(name, cond) {
   if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name); fail++; }
 }
 
-const PLUGINS = ["boxdraw", "outline", "changes", "reading", "opening", "xray", "present"];
+const PLUGINS = ["mdx", "boxdraw", "outline", "changes", "reading", "opening", "xray", "present"];
 const ctx = loadCore();
 const SD = ctx.SD;
 check("SD exposes the contract API",
@@ -125,7 +125,7 @@ const facts = {
 };
 const r = R.render("---\nk: v\n---\n\n# T\n\n![](a.png) ![](b.png) ![](c.png)", { surface: "cli", textSize: 20 }, facts);
 check("the facts reach the hooks as one object", same(got.facts, { surface: "cli", textSize: 20, now: 2000, modified: 1000,
-  documentId: "abc", name: "a b.md", bodyOnly: false, offline: false, memory: { h: 5000 } }));
+  documentId: "abc", name: "a b.md", mdx: false, bodyOnly: false, offline: false, memory: { h: 5000 } }));
 check("a transform can pass values to css, controls and toolbar", got.css === "seen" && got.controls === "seen" && got.toolbar === "seen");
 check("picture states: asked once, unknown states dropped", asked === 1 &&
   same(got.pictures, { "a.png": { state: "missing", bytes: 0 }, "b.png": { state: "too-large", bytes: 9 } }));
@@ -222,6 +222,14 @@ check("load-order.txt: vendor, ql-render, then plug-ins; every file exists",
   CORE_FILES.every((f) => fs.existsSync(path.join(__dirname, "Resources", f))));
 check("plug-ins load in registry order", JSON.stringify(SD.plugins().filter((id) => PLUGINS.includes(id))) ===
   JSON.stringify(PLUGINS) && JSON.stringify(CORE_FILES.slice(-PLUGINS.length)) === JSON.stringify(PLUGINS.map((id) => id + ".js")));
+
+// macOS sends a file to our preview only when the extension lists its exact type: a type that
+// just conforms to Markdown goes to the preview of macOS (seen on 27.3.1).
+const listed = (file, key) => (fs.readFileSync(file, "utf8").split("<key>" + key + "</key>")[1] || "").split("</array>")[0];
+const ours = [...fs.readFileSync(path.join(safari, "SpacedownDrop", "SpacedownDrop", "Info.plist"), "utf8")
+  .matchAll(/<key>UTTypeIdentifier<\/key>\s*<string>([^<]+)</g)].map((m) => m[1]);
+check("the extension lists every file type the app declares: " + ours.join(", "), ours.length === 2 &&
+  ours.every((t) => listed(path.join(__dirname, "Info.plist"), "QLSupportedContentTypes").includes("<string>" + t + "</string>")));
 
 // The release group, and its Debug twin (.dev) that build-safari.sh CONFIG=Debug signs with.
 const groups = [...swiftSettings.matchAll(/static let suiteName = "([^"]+)"/g)].map((m) => m[1]);
