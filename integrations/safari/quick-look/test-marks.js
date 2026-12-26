@@ -68,8 +68,8 @@ for (const f of docs) {
     if (!words.every((w) => (lines[m.line - 1] || "").toLowerCase().includes(w.toLowerCase()))) wrong.push(`${path.relative(ROOT, f)}:${m.line} ${m.text.slice(0, 60)}`);
   }
   // Prose without a mark: a line that starts with a letter, outside HTML, formulas and front
-  // matter. Beside a picture there is none.
-  if (!/^---|<[a-z]|\$\$/m.test(src)) lines.forEach((l, i) => { if (/^\p{L}/u.test(l) && !/!\[/.test(l) && !/^\[[^\]]*\]:/.test(l) && !seen.has(i + 1)) bare.push(`${path.relative(ROOT, f)}:${i + 1} ${l.slice(0, 60)}`); });
+  // matter. Beside a picture and in a diagram there is none.
+  if (!/^---|<[a-z]|\$\$|^```mermaid/m.test(src)) lines.forEach((l, i) => { if (/^\p{L}/u.test(l) && !/!\[/.test(l) && !/^\[[^\]]*\]:/.test(l) && !seen.has(i + 1)) bare.push(`${path.relative(ROOT, f)}:${i + 1} ${l.slice(0, 60)}`); });
 }
 ok(`${total} marks, each names the line of its words`, total > 10000 && !wrong.length, wrong.slice(0, 5).join("\n       ") + `\n       ${wrong.length} in all`);
 ok("every line of plain prose has a mark", !bare.length, bare.slice(0, 5).join("\n       ") + `\n       ${bare.length} in all`);

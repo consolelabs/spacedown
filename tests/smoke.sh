@@ -794,7 +794,7 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "mdx,boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"
@@ -888,8 +888,9 @@ fi  # quicklook
 if want render; then
 echo "[mermaid] CLI embeds diagrams without shipping Pele to the browser"
 if "$SPACEDOWN" "${SCRIPT_DIR}/tests/fixture/mermaid.md" --no-open --out "${TMP}/mermaid.html" >/dev/null 2>&1 \
-   && [[ "$(grep -c '^<div class="sd-mermaid"><img .*src="data:image/svg+xml,' "${TMP}/mermaid.html")" -eq 2 ]] \
-   && grep -q 'A --&gt;' "${TMP}/mermaid.html" \
+   && [[ "$(grep -c '<p class="sd-diagram">.*<source .*srcset="data:image/svg+xml,' "${TMP}/mermaid.html")" -eq 2 ]] \
+   && [[ "$(grep -c '^.* src="data:image/svg+xml,' "${TMP}/mermaid.html")" -eq 2 ]] \
+   && grep -q 'A --&gt;' "${TMP}/mermaid.html" && grep -q 'Shown as code. Line 2 is not finished yet.' "${TMP}/mermaid.html" \
    && ! grep -q 'github.com/obsidianmd/pele' "${TMP}/mermaid.html"; then
   ok "two embedded SVGs, escaped fallback and no browser engine"
 else

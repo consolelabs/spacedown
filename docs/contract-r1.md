@@ -28,10 +28,10 @@ Consequences:
 
 ```
 marked.min.js  katex.min.js  highlight.min.js  ql-render.js  mdx.js
-boxdraw.js  outline.js  changes.js  reading.js  opening.js  xray.js  present.js
+diagrams.js  boxdraw.js  outline.js  changes.js  reading.js  opening.js  xray.js  present.js
 ```
 
-The order of the plug-ins in the list is also their run order (`order`): mdx 5, boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
+The order of the plug-ins in the list is also their run order (`order`): mdx 5, diagrams 6, boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
 
 A new plug-in file goes into this list through a contract PR. An osascript host loads each file with `(0, eval)(text)`, in order; smoke check 39c shows how.
 
@@ -152,6 +152,16 @@ With `facts.name` the core puts each line of text in a link without an address, 
 - Nothing of the file is run or loaded. A component is a box (`sd-mdx`), import, export and comments are not shown, expressions stay as written, and a tag without its end is shown as written.
 - `mdx.js` is not part of the browser page (`RENDER_ONLY` in `assets/sd-cli-render.js`), because it has no page-time hook.
 - File types: the app declares `dfoundation.spacedown.mdx` (`.mdx`) and `dfoundation.spacedown.markdown` (`.mdown`, `.mkd`) as imported types, and the extension lists both by name. A type that only conforms to Markdown goes to the preview of macOS. With iA Writer on the Mac these files are `net.ia.markdown`, also in the list.
+
+### Diagrams (release 1.4)
+
+`diagrams.js` (order 6) turns a `mermaid` block into a picture drawn by Pele: `<p class="sd-diagram">` with an `<img>` whose address is the SVG. In such a picture a browser runs no script, follows no link and loads nothing.
+
+- The host gives the engine: a global `SD_ENGINE(name)` that returns the text of the script, or `null`. It is asked for `"pele"` once, at the first diagram. The app holds the script packed (`pele.lzma`, made by `build-safari.sh`), the repo as published (`pele.global.js`). It is not in `load-order.txt`.
+- Paper and ink of the theme are written into the picture (`PREVIEW` and `BROWSER` in the file; `test-diagrams.js` compares them with the style sheets). A theme with new colours changes both. With appearance `system`, and always on the page, there is a second picture for dark in `<source>`.
+- `data-sd-code` on the picture holds the code: the copy button and "Mark what changed" read it, not the picture.
+- Limits: 16,384 characters and 500 arrows for one diagram, 1 MB for its picture, 1.5 seconds and 4 MB for all of a document. What is over, or cannot be drawn, stays code with one line below it (`sd-undrawn`).
+- With `bodyOnly` (Word) a diagram stays code.
 
 ## Settings
 

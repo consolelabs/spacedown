@@ -501,11 +501,11 @@
 
   // The copy button of the browser page. It stands in the block but not in its code, so neither
   // a selection nor the click copies the word on it.
-  var COPY_CSS = "pre:has(>.sd-copy-code){position:relative}" +
+  var COPY_CSS = ":is(pre,.sd-diagram):has(>.sd-copy-code){position:relative}" +
     ".sd-copy-code{position:absolute;right:8px;top:8px;z-index:3;height:26px;padding:0 10px;border:1px solid rgba(128,128,128,.4);" +
     "border-radius:6px;background:var(--ql-paper);color:var(--ql-ink);font:12px/24px -apple-system,BlinkMacSystemFont,sans-serif;" +
     "cursor:pointer;opacity:0;transition:opacity .15s;-webkit-user-select:none;user-select:none}" +
-    "pre:hover>.sd-copy-code,pre:focus-within>.sd-copy-code{opacity:1}@media (hover:none){.sd-copy-code{opacity:1}}" +
+    ":is(pre,.sd-diagram):is(:hover,:focus-within)>.sd-copy-code{opacity:1}@media (hover:none){.sd-copy-code{opacity:1}}" +
     "@media print{.sd-copy-code{display:none}}";
 
   function copyText(doc, text) {
@@ -524,14 +524,15 @@
   }
 
   function addCopyButtons(doc) {
-    doc.querySelectorAll("pre").forEach(function (pre) {
-      var code = pre.querySelector("code"), button = doc.createElement("button"), timer = 0;
-      if (!code) return;
+    // A diagram (diagrams.js) keeps its code in an attribute of its picture.
+    doc.querySelectorAll("pre,.sd-diagram").forEach(function (pre) {
+      var code = pre.querySelector("code"), drawn = pre.querySelector("[data-sd-code]"), button = doc.createElement("button"), timer = 0;
+      if (!code && !drawn) return;
       button.type = "button";
       button.className = "sd-copy-code sd-aside";
       button.textContent = "Copy";
       button.addEventListener("click", function () {
-        copyText(doc, code.textContent.replace(/\n$/, "")).then(function () {
+        copyText(doc, code ? code.textContent.replace(/\n$/, "") : drawn.getAttribute("data-sd-code")).then(function () {
           button.textContent = "Copied";
           button.focus({ preventScroll: true });
           doc.defaultView.clearTimeout(timer);
