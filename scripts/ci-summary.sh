@@ -19,11 +19,35 @@
 #   HEAD_SHA   the head of the pull request (not the merge commit GitHub makes)
 #   REPO       owner/name
 #   GH_TOKEN   for gh, read only
+#
+# ci-summary.sh --changed: the docs filter of the "Changed paths" job. It reads HEAD^1..HEAD (the
+# merge commit of a pull request, or the squash commit on main) and prints two lines for the job
+# output: code=, and hosted_mac= (whether the hosted Mac jobs run). A run by hand (EVENT is
+# workflow_dispatch) or a commit with no parent counts as code.
 set -uo pipefail
 
 CONTEXT="mac-check"
 pass() { echo "CI summary: pass ($1)"; exit 0; }
 fail() { echo "CI summary: $1" >&2; exit 1; }
+
+if [ "${1-}" = --changed ]; then
+    code=false
+    # --no-renames: a file moved into docs/ also names the place it left.
+    if [ "${EVENT-}" = workflow_dispatch ] || ! files="$(git diff --no-renames --name-only HEAD^1 HEAD)"; then
+        code=true
+    else
+        while IFS= read -r f; do
+            case "$f" in # README.md is not here: the MCP test reads it
+            "" | docs/* | site/* | AGENTS.md | CLAUDE.md | CONTRIBUTING.md | LICENSE | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) ;;
+            *) code=true ;;
+            esac
+        done <<<"$files"
+    fi
+    hosted_mac="$code"
+    [ "${OWN_PR-}" != true ] || hosted_mac=false
+    printf 'code=%s\nhosted_mac=%s\n' "$code" "$hosted_mac"
+    exit 0
+fi
 
 echo "changes=${CHANGES-} actionlint=${ACTIONLINT-} test=${TEST-} build=${BUILD-} code=${CODE-} own_pr=${OWN_PR-}"
 [ "${CHANGES-}" = success ] || fail "the job that reads the changed paths ended '${CHANGES-}'"

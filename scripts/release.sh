@@ -139,7 +139,7 @@ if [[ $MAS -eq 1 ]]; then
 
   echo "== build (Quick Look only)"
   # BUNDLE_CLI=0: the store app is sandboxed and Homebrew never links it, so no CLI inside.
-  BUILT="$(SKIN_CSS= BUNDLE_CLI=0 NO_INSTALL=1 bash "$ROOT/integrations/build-safari.sh" | tail -1)"
+  BUILT="$(SKIN_CSS="" BUNDLE_CLI=0 NO_INSTALL=1 bash "$ROOT/integrations/build-safari.sh" | tail -1)"
   [[ -d "$BUILT" ]] || die "build did not report an app path"
   [[ ! -e "$BUILT/Contents/PlugIns/SpacedownDrop Extension.appex" ]] || die "the Safari drop extension is in the store build (it is opt-in: build-safari.sh --with-safari)"
   mkdir -p "$MDIST"
@@ -236,7 +236,7 @@ fi
 # --- build + sign ---------------------------------------------------------------
 echo "== build + sign ($SIGN_ID)"
 # SKIN_CSS is blanked so a personal skin set in the shell never ships in a release.
-BUILT="$(SKIN_CSS= SIGN_ID="$SIGN_ID" NO_INSTALL=1 bash "$ROOT/integrations/build-safari.sh" | tail -1)"
+BUILT="$(SKIN_CSS="" SIGN_ID="$SIGN_ID" NO_INSTALL=1 bash "$ROOT/integrations/build-safari.sh" | tail -1)"
 [[ -d "$BUILT" ]] || die "build did not report an app path"
 # The release app is Quick Look only; the Safari drop extension stays behind build-safari.sh --with-safari.
 [[ ! -e "$BUILT/Contents/PlugIns/SpacedownDrop Extension.appex" ]] || die "the Safari drop extension is in the release build"
@@ -292,7 +292,8 @@ DRAFT_FLAG=()
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   die "release $TAG already exists on $REPO"
 fi
-gh release create "$TAG" "$ZIP" "$DMG" --repo "$REPO" --title "Spacedown $VERSION" \
+# --target: the tag names the commit that was built, also when main has moved on since.
+gh release create "$TAG" "$ZIP" "$DMG" --repo "$REPO" --target "$(git -C "$ROOT" rev-parse HEAD)" --title "Spacedown $VERSION" \
   --notes "$NOTES
 
 sha256: \`$SHA\`" ${DRAFT_FLAG[@]+"${DRAFT_FLAG[@]}"}

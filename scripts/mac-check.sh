@@ -183,6 +183,8 @@ done
 [ "$(get .isCrossRepository)" = false ] || die 2 "pull request $number is from a fork: its code never runs on our machines, the hosted Mac jobs check it"
 head="$(get .headRefOid)"
 [ "$pushed" = "$head" ] || die 2 "GitHub names the head $head, but $pushed was pushed; try again in a minute"
+behind="$(gh api "repos/{owner}/{repo}/compare/main...$head" --jq .behind_by)" || die 2 "could not compare $head with main"
+[ "$behind" = 0 ] || die 2 "main has $behind commit(s) that this branch lacks: merge main into it first, so that the check sees what will be merged"
 get .title >"$WORK/title"
 get .body >"$WORK/body"
 

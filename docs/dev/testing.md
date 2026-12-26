@@ -87,11 +87,11 @@ Who runs the Mac checks (`scripts/ci-summary.sh` decides, `scripts/test-ci-summa
 
 Documentation here is `docs/`, `site/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `LICENSE` and the issue and PR templates. `README.md` is not: the MCP test reads it.
 
-The status counts only on the exact head of the PR, only from a person who may write to this repo, and only the newest one. A push needs a new run. `CI summary` is red until it is there; `mac-check.sh` starts it again.
+The status counts only on the exact head of the PR, only from a person who may write to this repo, and only the newest one. A push needs a new run. The head must contain the newest `main`; the script stops otherwise. `CI summary` is red until it is there; `mac-check.sh` starts it again.
 
 ### The check machine
 
-`scripts/mac-check.sh` needs `lume`, `gh`, `jq`, `repokit`, and a base machine: a macOS guest with Xcode, reached with an ssh key. Make it once with `bash scripts/mac-check.sh --setup <lume machine that has Xcode>`; the same after a new Xcode or a new pin in `scripts/ci-tools.sh`. Each run clones it, checks the clean head in the clone, and deletes the clone. macOS runs two guests at once: with both places taken the script tries the next Mac in `MAC_CHECK_HOSTS`, then stops and posts nothing. `--help` lists the settings.
+`scripts/mac-check.sh` needs `lume`, `gh`, `jq`, `repokit`, and a base machine: a macOS guest with Xcode, reached with an ssh key. Make it once with `bash scripts/mac-check.sh --setup <lume machine that has Xcode>`; the same after a new Xcode or a new pin in `scripts/ci-tools.sh`. Each run clones it, checks the clean head in the clone, and deletes the clone. macOS runs two guests at once: with both places taken the script tries the next Mac in `MAC_CHECK_HOSTS`, then stops and posts nothing. Start it from a checkout of `main` or of your own branch, never from a fork you checked out: the script itself runs on your Mac. `--help` lists the settings.
 
 ## Known failures
 

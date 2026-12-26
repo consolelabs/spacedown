@@ -28,10 +28,14 @@ cat >"$T/bin/gh" <<'EOF'
 #!/bin/bash
 echo "gh $*" >>"$T/calls"
 case "$1 $2" in
-"api repos/"*) echo "$GREEN" ;;
+"api repos/"*)
+    # As the API: a name in the path keeps only the runs of that name.
+    case "$2" in *check_name=CI%20summary*) RUNS="$(jq '.check_runs |= map(select(.name == "CI summary"))' <<<"$RUNS")" ;; esac
+    while [ "$1" != --jq ]; do shift; done; printf '%s' "$RUNS" | jq -r "$2" ;;
 "release view") [ -f "$T/released" ] || exit 1; echo "sha256:$ZIP_SHA" ;;
 "repo clone") git clone -q "file://$T/tapseed.git" "$4" ;;
-"pr create") echo https://example.com/pull/1 ;;
+"pr list") [ ! -f "$T/pr" ] || echo https://example.com/pull/1 ;;
+"pr create") [ ! -f "$T/pr" ] || exit 1; touch "$T/pr"; echo https://example.com/pull/1 ;;
 "pr checks") exit "$CHECKS" ;;
 "pr merge") ;;
 *) exit 1 ;;
@@ -55,13 +59,21 @@ printf '%s\n' "$NOTARY_KEY" >"$T/keypath"
 EOF
 chmod +x "$T/bin/gh" "$T/bin/op"
 
+T_NAME="Tests (smoke suite and unit tests)" B_NAME="Build the app (unsigned, not installed)"
+checks() { # checks <tests> <build> <summary>: the check runs of a commit; "running" has no conclusion yet
+    jq -n --arg t "$T_NAME" --arg b "$B_NAME" '[[$t, $ARGS.positional[0]], [$b, $ARGS.positional[1]], ["CI summary", $ARGS.positional[2]]]
+        | map({name: .[0], conclusion: (if .[1] == "running" then null else .[1] end)}) | {check_runs: .}' --args "$@"
+}
+both() { jq -n --argjson a "$1" --argjson b "$2" '{check_runs: ($a.check_runs + $b.check_runs)}'; }
+GREEN="$(checks success success success)"
+DOCS="$(checks skipped skipped success)"
 run() { # run [NAME=value...] -- [args]: sets rc and out
     local -a set_vars=()
     while [ "$1" != -- ]; do set_vars+=("$1"); shift; done
     shift
     : >"$T/calls"
     rc=0
-    out="$(env PATH="$T/bin:$PATH" T="$T" ZIP_SHA="$SHA" GREEN=yes CHECKS=0 CHECKS_START=0 SPACEDOWN_LOCAL=/nowhere RELEASE_SH="$T/release.sh" \
+    out="$(env PATH="$T/bin:$PATH" T="$T" ZIP_SHA="$SHA" RUNS="$GREEN" CHECKS=0 CHECKS_START=0 SPACEDOWN_LOCAL=/nowhere RELEASE_SH="$T/release.sh" \
         OP_VAULT=v ASC_OP_ITEM="API key" NOTARY_KEY="" NOTARY_PROFILE="" ${set_vars[@]+"${set_vars[@]}"} \
         /bin/bash "$T/repo/scripts/release-all.sh" "$@" 2>&1)" || rc=$?
 }
@@ -74,8 +86,21 @@ if [[ "$out" == *'+  version "9.8.7"'* ]]; then ok "dry run: shows the change of
 if [[ "$out" != *FAKE-PEM* && "$out" != *KID* ]]; then ok "the key is not printed"; else bad "the key is in the output"; fi
 if [ -s "$T/keypath" ] && [ ! -e "$(cat "$T/keypath")" ]; then ok "the key file is gone after the run"; else bad "the key file is still there"; fi
 
-run GREEN=no -- --dry-run
-if [ "$rc" -eq 1 ] && [[ "$out" == *"not green"* ]] && ! called "op "; then ok "red main: stops before the key is read"; else bad "red main: rc $rc: $out"; fi
+gate() { # gate <label> <go|stop> <check runs>
+    run RUNS="$3" -- --dry-run
+    if [ "$2" = go ] && [ "$rc" -eq 0 ]; then ok "$1: goes on"; return; fi
+    if [ "$2" = stop ] && [ "$rc" -eq 1 ] && [[ "$out" == *"not green"* ]] && ! called "op " && ! called "release.sh"; then ok "$1: stops before the key is read"; return; fi
+    bad "$1: want $2, rc $rc: $out"
+}
+gate "red summary" stop "$(checks success success failure)"
+gate "red tests" stop "$(checks failure success failure)"
+gate "red build under a green summary" stop "$(checks success failure success)"
+gate "a documentation commit, tests and build skipped" stop "$DOCS"
+if [[ "$out" == *"gh workflow run ci.yml"* ]]; then ok "a documentation commit: says how to run everything"; else bad "a documentation commit: no way out named: $out"; fi
+gate "a documentation commit, then a full run by hand" go "$(both "$DOCS" "$GREEN")"
+gate "a documentation commit, the run by hand still going" stop "$(both "$DOCS" "$(checks running success running)")"
+gate "a red run and a green one" stop "$(both "$GREEN" "$(checks failure success failure)")"
+gate "no check runs" stop '{"check_runs":[]}'
 run OP_VAULT= -- --dry-run
 if [ "$rc" -eq 1 ] && [[ "$out" == *"set OP_VAULT and ASC_OP_ITEM"* ]]; then ok "no settings: says which"; else bad "no settings: rc $rc: $out"; fi
 git -C "$T/repo" switch -q -c feat/x
@@ -86,12 +111,18 @@ echo x >"$T/repo/new"
 run -- --dry-run
 if [ "$rc" -eq 1 ] && [[ "$out" == *"dirty tree"* ]]; then ok "dirty tree: stops"; else bad "dirty tree: rc $rc: $out"; fi
 rm "$T/repo/new"
+echo later >"$T/seed/later"
+git -C "$T/seed" add later
+git -C "$T/seed" commit -q -m later
+git -C "$T/seed" push -q "$T/seed.git" main 2>/dev/null
+run -- --dry-run
+if [ "$rc" -eq 1 ] && [[ "$out" == *"not at origin/main"* ]] && ! called "op "; then ok "main behind origin/main: stops"; else bad "behind origin/main: rc $rc: $out"; fi
+git -C "$T/repo" pull -q --ff-only 2>/dev/null
 
 run CHECKS=1 --
 if [ "$rc" -eq 1 ] && called "PUBLISH=1" && ! called "pr merge" && tap_branch | grep -Fq "sha256 \"$SHA\""; then ok "red checks in the tap: released, cask not merged"; else bad "red tap: rc $rc: $out"; fi
-git -C "$T/tapseed.git" branch -q -D spacedown-9.8.7
 run --
-if [ "$rc" -eq 0 ] && ! called "release.sh" && ! called "op " && called "pr merge" && tap_branch | grep -Fq 'version "9.8.7"'; then ok "second run: keeps the release, finishes the cask"; else bad "second run: rc $rc: $out"; fi
+if [ "$rc" -eq 0 ] && ! called "release.sh" && ! called "op " && called "pr merge" && tap_branch | grep -Fq 'version "9.8.7"'; then ok "second run: keeps the release and the open pull request, finishes the cask"; else bad "second run: rc $rc: $out"; fi
 
 echo "failures: $fails"
 [ "$fails" -eq 0 ]

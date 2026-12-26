@@ -65,5 +65,34 @@ judge fail "the changed paths job failed" CHANGES=failure CODE=
 judge fail "no answer about the paths" CODE=
 judge fail "the workflow lint failed on a documentation change" ACTIONLINT=failure CODE=false
 
+# The docs filter, on real commits: the last commit of a small repo is what changed.
+SCRIPT="$PWD/scripts/ci-summary.sh"
+R="$T/repo"
+git init -q --template= "$R"
+g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
+mkdir -p "$R/bin" "$R/docs/old"
+seq 50 >"$R/bin/spacedown"
+echo a >"$R/docs/a.md"
+echo a >"$R/README.md"
+g add -A && g commit -q -m seed
+filter() { # filter <code> <hosted_mac> <label> [NAME=value...]: judges the newest commit
+    local want="code=$1 hosted_mac=$2" label="$3" got
+    shift 3
+    got="$(cd "$R" && env EVENT=pull_request OWN_PR=false "$@" /bin/bash "$SCRIPT" --changed 2>/dev/null | xargs)"
+    if [ "$got" = "$want" ]; then echo "PASS  filter, $label"; else
+        echo "FAIL  filter, $label: want $want, got $got"
+        fails=$((fails + 1))
+    fi
+}
+filter true true "a commit with no parent"
+echo b >"$R/docs/a.md" && g commit -q -am docs
+filter false false "documentation only"
+filter true true "documentation only, run by hand" EVENT=workflow_dispatch
+echo b >"$R/README.md" && g commit -q -am readme
+filter true true "README.md is not documentation: a test reads it"
+filter true false "code in a pull request from this repo" OWN_PR=true
+g mv bin/spacedown docs/old/spacedown && g commit -q -m move
+filter true true "code moved into docs/"
+
 echo "failures: $fails"
 [ "$fails" -eq 0 ]

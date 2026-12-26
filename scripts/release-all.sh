@@ -9,8 +9,9 @@
 # Run it again after a stop: a GitHub release that is there already is kept, and the cask step
 # goes on from it. The Mac App Store build is separate (scripts/release.sh --mas).
 #
-# It wants a clean main at origin/main, with a green "CI summary" on that commit (the hosted Mac
-# jobs run there after the merge).
+# It wants a clean main at origin/main, with the tests, the app build and "CI summary" green on
+# that commit (the hosted Mac jobs run there after the merge). A documentation commit skips the
+# first two: run everything on it by hand with `gh workflow run ci.yml`.
 #
 # Settings, from the environment or ~/.config/spacedown/local.sh, by name only:
 #   OP_VAULT, ASC_OP_ITEM   the 1Password vault, and the item (its title or the end of it) with the
@@ -55,9 +56,12 @@ step "main, clean and green"
 git fetch -q origin main
 HEAD_SHA="$(git rev-parse HEAD)"
 [[ "$HEAD_SHA" == "$(git rev-parse FETCH_HEAD)" ]] || die "main is not at origin/main: git pull --ff-only"
-green="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?check_name=CI%20summary" \
-  --jq '[.check_runs[].conclusion] | if length > 0 and all(. == "success") then "yes" else "no" end')"
-[[ "$green" == yes ]] || die "CI summary is not green on $HEAD_SHA"
+# Skipped is not green: "CI summary" passes a documentation commit whose tests never ran.
+red="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs as $runs
+  | ("Tests (smoke suite and unit tests)", "Build the app (unsigned, not installed)", "CI summary") as $name
+  | [$runs[] | select(.name == $name and .conclusion != "skipped") | .conclusion]
+  | select(length == 0 or any(. != "success")) | $name')"
+[[ -z "$red" ]] || die "not green on $HEAD_SHA: ${red//$'\n'/, }. Still running: wait. Skipped, on a documentation commit: gh workflow run ci.yml"
 
 # asset_sha: the sha256 GitHub computed for the zip of this release; empty when there is none yet.
 asset_sha() {
@@ -101,12 +105,18 @@ fi
 step "Homebrew cask"
 BRANCH="spacedown-$VERSION"
 gh repo clone "$TAP_REPO" "$WORK/tap" -- -q --depth 1
+# An earlier run may have stopped at the checks of the tap: go on from its branch.
+AGAIN=0
+if git -C "$WORK/tap" fetch -q --depth 1 origin "$BRANCH" 2>/dev/null; then
+  AGAIN=1
+  git -C "$WORK/tap" switch -q -c "$BRANCH" FETCH_HEAD
+fi
 CASK="$WORK/tap/Casks/spacedown.rb"
 [[ -f "$CASK" ]] || die "$TAP_REPO has no Casks/spacedown.rb"
 sed -i '' -E -e "s/^(  version )\"[^\"]*\"/\\1\"$VERSION\"/" \
   -e "s/^(  sha256 )\"[^\"]*\"/\\1\"${SHA:-the sha256 of the new zip}\"/" "$CASK"
 git -C "$WORK/tap" --no-pager diff -U0 -- Casks/spacedown.rb
-if git -C "$WORK/tap" diff --quiet; then
+if [[ $AGAIN -eq 0 ]] && git -C "$WORK/tap" diff --quiet; then
   echo "the cask is at $VERSION already"
   exit 0
 fi
@@ -115,10 +125,13 @@ if [[ $DRY -eq 1 ]]; then
   exit 0
 fi
 [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] || die "no sha256 for the cask"
-git -C "$WORK/tap" switch -q -c "$BRANCH"
-git -C "$WORK/tap" commit -q -m "chore(release): $TAG spacedown cask" -- Casks/spacedown.rb
-git -C "$WORK/tap" push -q origin "$BRANCH"
-url="$(gh pr create --repo "$TAP_REPO" --head "$BRANCH" --base main --title "chore(release): $TAG spacedown cask" \
+[[ $AGAIN -eq 1 ]] || git -C "$WORK/tap" switch -q -c "$BRANCH"
+if ! git -C "$WORK/tap" diff --quiet; then
+  git -C "$WORK/tap" commit -q -m "chore(release): $TAG spacedown cask" -- Casks/spacedown.rb
+  git -C "$WORK/tap" push -q origin "$BRANCH"
+fi
+url="$(gh pr list --repo "$TAP_REPO" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
+[[ -n "$url" ]] || url="$(gh pr create --repo "$TAP_REPO" --head "$BRANCH" --base main --title "chore(release): $TAG spacedown cask" \
   --body "Release notes: https://github.com/$REPO/releases/tag/$TAG")"
 echo "$url"
 # The tap's own CI audits the cask and installs the app from the new release.
