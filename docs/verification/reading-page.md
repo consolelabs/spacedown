@@ -134,7 +134,7 @@ A review of this page found nine points. Each has a test that was red before its
 ```
 Command: node docs/verification/reading-page/browser-check.js
 Exit: 0
-Output: browser: PASS (48 checks: the preview and the browser page, in Chromium and in the WebKit of macOS, off screen)
+Output: browser: PASS (60 checks: the preview and the browser page, in Chromium and in the WebKit of macOS, off screen)
 Verdict: PASS
 ```
 
@@ -183,6 +183,19 @@ Output: FAIL: changed: its passages, footnotes too, and the number for the line
 Restore: git checkout HEAD -- integrations
 Exit: 0 (green after the restore)
 Verdict: RED, as expected
+```
+
+### Dates in a table
+
+A date such as 2026-05-12 could break after a hyphen, also alone in a cell of a table that fits. Now these stay on one line, alone and inside a text: dates with a hyphen, a slash or a dot, with a time, two dates or times with a hyphen between them, `12 thg 5 2026` and `12 tháng 5, 2026`, phone numbers, and a minus with its number.
+
+```
+Command: node docs/verification/reading-page/browser-check.js
+Exit: 1 (the pattern before this change)
+Output: browser: 8 FAILED (18 forms, a table that fits at 900 points and one that scrolls at 420, the preview and the browser page, Chromium and WebKit)
+Exit: 0 (now)
+Output: browser: PASS
+Verdict: PASS, and RED without the change
 ```
 
 ## Known and left

@@ -15,7 +15,13 @@ const wide = "| When | Sum | From | To | What we do there | Where |\n|---|---|--
 const small = "| A | B |\n|---|---|\n" + "| x | 2 |\n".repeat(40);
 const trip = "| Day | From | To | Leaves | Arrives | Where we sleep | What we do there |\n|---|---|---|---|---|---|---|\n" +
   "| Thursday | Port Arrel | Senna | 08:40 | 09:05 | | Breakfast at the bakery by the station |\n| Friday | Cala Brisa | Tormes | 14:30 | 14:58 | Hotel Miralta | Old harbour and dinner |\n";
+// Each form alone in a cell of a full table, and at many places of a long text.
+const WHOLE = ["2026-05-12", "2026/05/12", "12-05-2026", "12/5/2026", "12.05.2026", "2026-05-12T09:15", "2026-05-12 09:15", "9:15-10:30", "2024-2026",
+  "12-14 May 2026", "2026-05-12 - 2026-05-14", "12 thg 5 2026", "12 th\u00e1ng 5, 2026", "+84 92 123 4567", "092 123 4567", "555-123-4567", "-1 250", "-12"];
+const dates = WHOLE.map((form) => "| Name | Phone | Second | Third | Since | Note |\n|---|---|---|---|---|---|\n" + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
+  "| Vell | +84 90 123 4567 | +84 91 123 4567 | +84 92 123 4567 | " + form + " | " + "a ".repeat(n) + "walk on " + form + " to the next station with all of our bags and the dog, and go back by train |\n").join("")).join("\nText.\n\n");
 const DOCS = {
+  dates: "# T\n\n" + dates,
   small: "# T\n\ntext\n\n" + small + "\nend\n",
   nested: "# T\n\n- item\n\n" + small.replace(/^/gm, "  ") + "\n" + "end\n\n".repeat(60),
   rtl: '# T\n\n<div dir="rtl">\n\n' + wide + "\n</div>\n",
@@ -34,6 +40,17 @@ const TABLE = `(() => { const T = document.querySelector("table"), r = T.getBoun
   out.cols = [...T.querySelectorAll("th")].map((e) => of(e).width);
   out.lines = [...T.querySelectorAll("td")].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size; });
   return JSON.stringify(out); })()`;
+// The forms that stand on more than one line, and how many tables fit the window.
+const BROKEN = `(() => { const forms = ${JSON.stringify(WHOLE)}, broken = {}; let fit = 0;
+  document.querySelectorAll("table").forEach((T, i) => { const form = forms[i]; if (!/auto|scroll/.test(getComputedStyle(T).overflowY)) fit++;
+    [...T.querySelectorAll("tbody td")].forEach((cell, k) => { if (k % 6 < 4) return;
+      const at = cell.textContent.indexOf(form), g = document.createRange(), w = document.createTreeWalker(cell, 4); let n, from = 0;
+      while ((n = w.nextNode())) { const to = from + n.length;
+        if (at >= from && at < to) g.setStart(n, at - from);
+        if (at + form.length > from && at + form.length <= to) g.setEnd(n, at + form.length - from);
+        from = to; }
+      if (new Set([...g.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top))).size !== 1) broken[form + (k % 6 === 4 ? " alone" : " in text")] = 1; }); });
+  return JSON.stringify({ fit, of: forms.length, broken: Object.keys(broken) }); })()`;
 const apart = (r) => r.first - r.head > -2;
 // 29 points free on each side; a table in its own box has 18 more points of room on its left. At
 // 1300 the page of the command has its outline there, 254 points.
@@ -42,6 +59,8 @@ const full = (surface, width) => (r) => Math.abs(r.right - 29) < 1 && r.last > 0
 
 function cases(surface) {
   const both = [
+    ["dates", 900, "a table that fits: dates, times, ranges, phone numbers and a minus stay on one line", BROKEN, (r) => !r.broken.length && r.fit > r.of / 2],
+    ["dates", 420, "a table that scrolls: the same", BROKEN, (r) => !r.broken.length && r.fit === 0],
     ["small", 600, "600 points: the header does not lie on the first row", TABLE, apart],
     ["small", 420, "420 points: the same", TABLE, apart],
     ["small", 601, "601 points: the header is in its place and stays in view", TABLE, (r) => apart(r) && r.stays >= 0 && r.stays < 60],
@@ -102,7 +121,7 @@ const MARKED = 'JSON.stringify([...document.querySelectorAll("[data-sd-new]")].m
         const t = await b.tab({ width, height: 700 });
         await t.go("file://" + made[surface][name]); await t.wait(80);
         let r = await t.eval(js);
-        if (js === TABLE) r = JSON.parse(r);
+        if (js === TABLE || js === BROKEN) r = JSON.parse(r);
         check("Chromium, " + surface + ": " + says, good(r), r);
         await t.close();
       }

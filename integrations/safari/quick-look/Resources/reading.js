@@ -141,10 +141,22 @@
   var MAX_CELL = 4000; // a cell of more characters is no table text: its numbers are left alone
   var MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?";
   var DAY_OF = "\\d{1,2}(?:st|nd|rd|th|\\.)?";
-  // Numbers, times and dates with a space or a hyphen a line could break at.
-  var UNBROKEN = new RegExp("\\b" + DAY_OF + "[ -]" + MONTH + "(?:,?[ -]\\d{4})?\\b|\\b" + MONTH + " " + DAY_OF +
-    "(?:,? \\d{4})?\\b|\\b\\d{1,2}(?:[:.]\\d{2})? [ap]\\.?m\\b\\.?|\\b\\d{1,3}(?: \\d{3})+(?:[.,]\\d+)?(?: [%\u20AC$\u00A3\u20AB])?" +
-    "|\\b\\d[\\d.,]* [%\u20AC$\u00A3\u20AB]|[\u20AC$\u00A3\u20AB] \\d[\\d.,]*", "gi");
+  // Numbers, times and dates with a space or a hyphen a line could break at. The longer form
+  // comes first: two dates before one, a date before a number.
+  var TO = " ?[-\u2013] ?", CLOCK = "\\d{1,2}:\\d{2}(?::\\d{2})?(?: ?[ap]\\.?m\\b\\.?)?", MINUS = "[-+\u2212]?\\b";
+  var DATE = "(?:(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4})(?!\\d)" +
+    "|(?:\\d{1,2}" + TO + ")?" + DAY_OF + "[ -]" + MONTH + "(?:,?[ -]\\d{4})?\\b" +
+    "|" + MONTH + " (?:\\d{1,2}" + TO + ")?" + DAY_OF + "(?:,? \\d{4})?\\b" +
+    // 12 thg 5 2026, 12 tháng 5, 2026, 12 tháng 5 năm 2026
+    "|\\d{1,2} (?:thg|th(?:\u00E1|a\u0301)ng) \\d{1,2}(?:,? (?:n\u0103m )?\\d{4})?\\b)" +
+    "(?:(?:T|,? )" + CLOCK + "(?:Z|[-+]\\d{2}:?\\d{2})?)?";
+  var UNBROKEN = new RegExp("\\b" + DATE + "(?:" + TO + DATE + ")?|\\b" + CLOCK + TO + CLOCK +
+    // +84 92 123 4567, (555) 123-4567, 092 123 4567
+    "|\\+\\d{1,3}(?:[ .-]\\(?\\d{1,4}\\)?){2,6}|\\(\\+?\\d{1,4}\\) ?\\d{2,4}(?:[ .-]\\d{2,4}){1,4}|\\b0\\d{1,3}(?: \\d{2,4}){2,4}\\b" +
+    "|\\b\\d{1,2}(?:[:.]\\d{2})? [ap]\\.?m\\b\\.?|" + MINUS + "\\d{1,3}(?: \\d{3})+(?:[.,]\\d+)?(?: [%\u20AC$\u00A3\u20AB])?" +
+    "|" + MINUS + "\\d[\\d.,]* [%\u20AC$\u00A3\u20AB]|[\u20AC$\u00A3\u20AB] \\d[\\d.,]*" +
+    // 2024-2026, 555-123-4567, and a minus sign with its number
+    "|\\b\\d+(?:[-\u2013]\\d+)+|[-+\u2212]\\d[\\d.,]*", "gi");
 
   // Width of a text in letters of the usual width. The Quattro face of ia and paper has four widths.
   function widthOf(text, theme) {

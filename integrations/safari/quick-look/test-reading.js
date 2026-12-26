@@ -110,6 +110,15 @@ check("thirteen columns do not fit the preview, four do", from(many) > 820 && fr
 check("larger text needs a wider window", from(trip, { textSize: 28 }) > from(trip));
 check("code in a cell never breaks, so it counts whole",
   from(trip.replace("Thursday", "`" + "a b ".repeat(20) + "c`")) > from(trip) + 300);
+const whole = ["2026-05-12", "2026/5/12", "12-05-2026", "12/5/2026", "12.05.2026", "2026-05-12T09:15", "2026-05-12 09:15", "12/5/2026, 9:15 am", "9:15-10:30",
+  "2024-2026", "12-14 May 2026", "2026-05-12 - 2026-05-14", "12 thg 5 2026", "12 th\u00e1ng 5, 2026", "+84 92 123 4567", "092 123 4567", "555-123-4567",
+  "(555) 123-4567", "-12", "-1 250", "-5 %"];
+const unkept = whole.filter((d) => {
+  const body = SD.render(table(4, () => "Name", (i) => [d, "Walk on " + d + " to the station, then on", prose, prose][i])).body;
+  return !body.includes('<span class="sd-nb">' + d + "</span> to the") || !new RegExp('<td class="(?:sd-nb|sd-nb sd-[a-z]+|sd-tight)[^>]*>' + d.replace(/[.+()/]/g, "\\$&") + "</td>").test(body);
+});
+check("dates, times, ranges, phone numbers and a minus stay whole, alone and in a text" + (unkept.length ? ": " + unkept.join(" | ") : ""), !unkept.length);
+check("a word with a hyphen may still break", !SD.render(table(4, () => "Name", () => "a well-known place by the sea-side station")).body.includes("sd-nb"));
 const small = "| Date | Event |\n|---|---|\n| 1960s | " + prose + " |\n";
 check("a table that fits the column does not change", SD.render(small).body === SD.render(small, { wideTables: false }).body);
 check("wide tables off: the body is the one of 1.2", (() => {
