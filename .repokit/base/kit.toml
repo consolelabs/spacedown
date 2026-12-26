@@ -1,0 +1,29 @@
+# Unified kit settings for this repo (repokit owns [repo]; other tables belong to other tools).
+# Inherited defaults live in embedded defaults/kit.toml (inspect with: repokit config show).
+# Reference: docs/manual/reference.md in the Repokit repo.
+
+[repo]
+profile = "public-app"
+protected_paths = []
+changelog_paths = []
+# Labels of this repo's own runners, as written in runs-on. A public repo runs its PR
+# checks on GitHub-hosted runners and keeps owned runners away from fork PRs.
+runner_labels = []
+# agent_files = "local"
+# changelog_dir = ".changes/"
+# board_id_prefix = "ID"
+# maintainers = ["your-github-login"]
+# secret_scan_exclude = ["tests/fixtures/"]
+
+# [repo.ci]
+# cancel_superseded = "warn"
+# affected_only = "warn"
+# nightly_cold = "off"
+# full_run_on_main = "warn"
+# deploy_from_main = "warn"
+
+# How hard the owner readiness probes push (repokit check --report). Each is off,
+# warn (reported, never blocks) or block (a gap fails the report).
+# [repo.readiness]
+# contributor_cold_start = "warn"
+# agent_context = "warn"

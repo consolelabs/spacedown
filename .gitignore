@@ -35,3 +35,11 @@ __pycache__/
 # Agent worktrees and personal agent settings.
 .claude/worktrees/
 .claude/settings.local.json
+
+# BEGIN repokit local agent files
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+# END repokit local agent files
