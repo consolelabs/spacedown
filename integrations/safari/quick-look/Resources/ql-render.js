@@ -1158,6 +1158,8 @@
       bodyOnly: g.bodyOnly === true || g.bodyOnly === 1,
       // The preview reaches no network, whoever asks.
       offline: g.offline === true || g.offline === 1 || cfg.surface === "quicklook",
+      // The host may read the document and nothing beside it (the App Store version).
+      documentOnly: g.documentOnly === true || g.documentOnly === 1,
       memory: memory && typeof memory === "object" && !Array.isArray(memory) ? memory : null
     };
   }

@@ -27,6 +27,15 @@ let names = options.map { $0.id }
 check(SettingsTab.shown == [.general, .reading, .xray], "Reading stands between General and X-ray")
 check(ReadingOption.groups.map { $0.label } == ["Page", "Tables and code", "Opening"], "three groups: Page, Tables and code, Opening")
 check(names == SpacedownSettings.readingKeys, "seven rows, one for each contract key, in its order")
+let without = ReadingOption.shown(withTool: false).flatMap { $0.options }.map { $0.id }
+check(ReadingOption.shown(withTool: true).flatMap { $0.options }.count == 7 && without == names.filter { $0 != "resumeReading" },
+      "without the command line tool there is no page in the browser, and no row about it")
+let bundle = FileManager.default.temporaryDirectory.appendingPathComponent("reading-tab-\(getpid())")
+try! FileManager.default.createDirectory(at: bundle.appendingPathComponent("cli/bin"), withIntermediateDirectories: true)
+check(!CommandLineTool.isBundled(in: bundle) && !CommandLineTool.isBundled(in: nil), "an app without the tool: the App Store version")
+FileManager.default.createFile(atPath: bundle.appendingPathComponent("cli/bin/spacedown").path, contents: nil)
+check(CommandLineTool.isBundled(in: bundle), "an app with the tool: the direct version")
+try? FileManager.default.removeItem(at: bundle)
 
 let model = SettingsModel()
 check(names.allSatisfy { model.reading[$0] == true }, "all seven are on at first")

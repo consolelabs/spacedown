@@ -96,6 +96,7 @@ SD.register({
 | `lines` | list of int or `null` | `null` | for each line handed to `SD.render` its line in the file, because the page puts footnotes, tables and formulas in place first |
 | `bodyOnly` | bool | `false` | `true` for `--no-standalone` and `docx`: the body is used without the page and its CSS, so a plug-in adds nothing to it |
 | `offline` | bool | `true` | `true` with `--offline`: a picture on the web cannot show |
+| `documentOnly` | bool | `true` when the signature of the extension has the sandbox and no right for the home folder: the App Store version. It reads the document and nothing beside it, so the box of a picture says that and gives no step | `false` |
 | `memory` | object or `null` | what the `memory` hook returned at an earlier opening | `null`; the page keeps its own in `init` |
 
 Every render hook gets one more last argument, `page`. It lives for one render. `page.facts` is the table above. A plug-in passes values on under its own id. Keep nothing about a document in a file variable: one core renders many documents. All `transform` hooks run first, then `toolbar`, `css`, `controls`, `top`, `height` and `memory`.
@@ -230,7 +231,7 @@ The smoke suite runs a `test-<plug-in>.js` of the four Reading plug-ins as soon 
 
 Build check for any Swift or bundle change: `NO_INSTALL=1 bash integrations/build-safari.sh`. It runs headless, leaves the installed app alone and prints the built app path.
 
-Each app node gets one Swift file, already in the Xcode project. Keep new types in that file: a second file means a `project.pbxproj` edit, which is frozen. `AppDelegate.applicationDidFinishLaunching` already calls `SettingsWindow.install()`, then `Onboarding.start()`, or `PlaceService.startedForIt()` when macOS starts the app for the Service "Copy with place" (APP `PlaceService.swift`). Add a menu item from inside your own file.
+Each app node gets one Swift file, already in the Xcode project. Keep new types in that file: a second file means a `project.pbxproj` edit, which is frozen. `AppDelegate.applicationDidFinishLaunching` already calls `SettingsWindow.install()`, then `Onboarding.start()`, or `PlaceService.startedForIt()` when macOS starts the app for the Service "Copy with place" (APP `PlaceService.swift`). A menu item stands in `Main.storyboard`, and its action in `AppDelegate`, so that one test sees the whole menu bar. When a person opens the app during the Service, `applicationShouldHandleReopen` makes it a normal app before its window shows (`tests/app-menu-test.sh`). What is about the command line tool, or its page in the browser, shows only when the app holds the tool (`CommandLineTool.isBundled`): the App Store version does not.
 
 ### Shared and frozen (contract PR only)
 

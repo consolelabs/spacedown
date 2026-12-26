@@ -12,18 +12,29 @@
                 <application id="hnw-xV-0zn" sceneMemberID="viewController">
                     <menu key="mainMenu" title="Main Menu" systemMenu="main" id="AYu-sK-qS6">
                         <items>
-                            <menuItem title="SpacedownDrop" id="1Xt-HY-uBw">
+                            <menuItem title="Spacedown" id="1Xt-HY-uBw">
                                 <modifierMask key="keyEquivalentModifierMask"/>
-                                <menu key="submenu" title="SpacedownDrop" systemMenu="apple" id="uQy-DD-JDr">
+                                <menu key="submenu" title="Spacedown" systemMenu="apple" id="uQy-DD-JDr">
                                     <items>
-                                        <menuItem title="About SpacedownDrop" id="5kV-Vb-QxS">
+                                        <menuItem title="About Spacedown" id="5kV-Vb-QxS">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="orderFrontStandardAboutPanel:" target="Ady-hI-5gd" id="Exp-CZ-Vem"/>
                                             </connections>
                                         </menuItem>
                                         <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
-                                        <menuItem title="Hide SpacedownDrop" keyEquivalent="h" id="Olw-nP-bQN">
+                                        <menuItem title="Settings…" keyEquivalent="," id="sEt-00-itm">
+                                            <connections>
+                                                <action selector="openSettings:" target="Voe-Tx-rLC" id="sEt-01-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="sEt-02-sep"/>
+                                        <menuItem title="Services" id="sRv-00-itm">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <menu key="submenu" title="Services" systemMenu="services" id="sRv-01-sub"/>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="sRv-02-sep"/>
+                                        <menuItem title="Hide Spacedown" keyEquivalent="h" id="Olw-nP-bQN">
                                             <connections>
                                                 <action selector="hide:" target="Ady-hI-5gd" id="PnN-Uc-m68"/>
                                             </connections>
@@ -41,9 +52,90 @@
                                             </connections>
                                         </menuItem>
                                         <menuItem isSeparatorItem="YES" id="kCx-OE-vgT"/>
-                                        <menuItem title="Quit SpacedownDrop" keyEquivalent="q" id="4sb-4s-VLi">
+                                        <menuItem title="Quit Spacedown" keyEquivalent="q" id="4sb-4s-VLi">
                                             <connections>
                                                 <action selector="terminate:" target="Ady-hI-5gd" id="Te7-pn-YzF"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
+                            <menuItem title="File" id="fIl-00-mnu">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="File" id="fIl-01-sub">
+                                    <items>
+                                        <menuItem title="Close" keyEquivalent="w" id="fIl-02-cls">
+                                            <connections>
+                                                <action selector="performClose:" target="Ady-hI-5gd" id="fIl-03-act"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
+                            <menuItem title="Edit" id="eDt-00-mnu">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Edit" id="eDt-01-sub">
+                                    <items>
+                                        <menuItem title="Undo" keyEquivalent="z" id="eDt-02-und">
+                                            <connections>
+                                                <action selector="undo:" target="Ady-hI-5gd" id="eDt-03-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Redo" keyEquivalent="Z" id="eDt-04-red">
+                                            <connections>
+                                                <action selector="redo:" target="Ady-hI-5gd" id="eDt-05-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="eDt-06-sep"/>
+                                        <menuItem title="Cut" keyEquivalent="x" id="eDt-07-cut">
+                                            <connections>
+                                                <action selector="cut:" target="Ady-hI-5gd" id="eDt-08-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Copy" keyEquivalent="c" id="eDt-09-cpy">
+                                            <connections>
+                                                <action selector="copy:" target="Ady-hI-5gd" id="eDt-10-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Paste" keyEquivalent="v" id="eDt-11-pst">
+                                            <connections>
+                                                <action selector="paste:" target="Ady-hI-5gd" id="eDt-12-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Delete" id="eDt-13-del">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="delete:" target="Ady-hI-5gd" id="eDt-14-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Select All" keyEquivalent="a" id="eDt-15-all">
+                                            <connections>
+                                                <action selector="selectAll:" target="Ady-hI-5gd" id="eDt-16-act"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
+                            <menuItem title="Window" id="wIn-00-mnu">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Window" systemMenu="window" id="wIn-01-sub">
+                                    <items>
+                                        <menuItem title="Minimize" keyEquivalent="m" id="wIn-02-min">
+                                            <connections>
+                                                <action selector="performMiniaturize:" target="Ady-hI-5gd" id="wIn-03-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Zoom" id="wIn-04-zom">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="performZoom:" target="Ady-hI-5gd" id="wIn-05-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="wIn-06-sep"/>
+                                        <menuItem title="Bring All to Front" id="wIn-07-frt">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="arrangeInFront:" target="Ady-hI-5gd" id="wIn-08-act"/>
                                             </connections>
                                         </menuItem>
                                     </items>
@@ -53,9 +145,15 @@
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="Help" systemMenu="help" id="F2S-fz-NVQ">
                                     <items>
-                                        <menuItem title="SpacedownDrop Help" keyEquivalent="?" id="FKE-Sm-Kum">
+                                        <menuItem title="Welcome to Spacedown" id="wLc-00-itm">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
-                                                <action selector="showHelp:" target="Ady-hI-5gd" id="y7X-2Q-9no"/>
+                                                <action selector="openWelcome:" target="Voe-Tx-rLC" id="wLc-01-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Spacedown Help" keyEquivalent="?" id="FKE-Sm-Kum">
+                                            <connections>
+                                                <action selector="openHelpPage:" target="Voe-Tx-rLC" id="y7X-2Q-9no"/>
                                             </connections>
                                         </menuItem>
                                     </items>
@@ -77,8 +175,8 @@
         <scene sceneID="R2V-B0-nI4">
             <objects>
                 <windowController showSeguePresentationStyle="single" id="B8D-0N-5wS" sceneMemberID="viewController">
-                    <window key="window" title="SpacedownDrop" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" animationBehavior="default" id="IQv-IB-iLA">
-                        <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
+                    <window key="window" title="Spacedown" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" animationBehavior="default" id="IQv-IB-iLA">
+                        <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES"/>
                         <windowCollectionBehavior key="collectionBehavior" fullScreenNone="YES"/>
                         <rect key="contentRect" x="196" y="240" width="425" height="325"/>
                         <rect key="screenRect" x="0.0" y="0.0" width="1680" height="1027"/>

@@ -21,9 +21,33 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if start?.enumCodeValue == OSType(keyAELaunchedAsServiceItem) {
             PlaceService.shared.startedForIt()
         } else {
-            NSApp.windows.forEach { $0.alphaValue = 1 }
-            Onboarding.start()
+            showApp()
         }
+    }
+
+    private func showApp() {
+        NSApp.windows.forEach { $0.alphaValue = 1 }
+        Onboarding.start()
+    }
+
+    /// A person opens the app while it runs for the Service: from here on it is a normal app, with
+    /// its Dock icon, its menu bar and its window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard PlaceService.shared.onlyForIt else { return true }
+        PlaceService.shared.openedByPerson()
+        NSApp.windows.first { $0.contentViewController is ViewController }?.makeKeyAndOrderFront(nil)
+        showApp()
+        return false
+    }
+
+    // The items of the menu bar (Main.storyboard) that are ours.
+
+    @IBAction func openSettings(_ sender: Any?) { SettingsWindow.show() }
+
+    @IBAction func openWelcome(_ sender: Any?) { Onboarding.showWelcome() }
+
+    @IBAction func openHelpPage(_ sender: Any?) {
+        NSWorkspace.shared.open(URL(string: "https://spacedown.console.so/support/")!)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

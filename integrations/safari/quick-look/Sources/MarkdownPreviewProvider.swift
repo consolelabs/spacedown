@@ -12,6 +12,7 @@ import CryptoKit
 import Foundation
 import QuickLookUI
 import JavaScriptCore
+import Security
 import UniformTypeIdentifiers
 
 /// Loads marked + katex + ql-render.js into one JSContext and turns markdown into HTML.
@@ -255,6 +256,18 @@ func pictureStates(_ sources: [String], relativeTo docURL: URL) -> [String: [Str
     return out
 }
 
+/// True when this extension may read the document and nothing beside it: the App Store version is
+/// signed without the read-only right for the home folder (scripts/release.sh --mas). Asked of the
+/// signature that runs, so no build setting can say something else.
+func readsOnlyTheDocument(_ right: (String) -> Any? = ownRight) -> Bool {
+    right("com.apple.security.app-sandbox") as? Bool == true
+        && right("com.apple.security.temporary-exception.files.home-relative-path.read-only") == nil
+}
+
+func ownRight(_ name: String) -> Any? {
+    SecTaskCreateFromSelf(nil).flatMap { SecTaskCopyValueForEntitlement($0, name as CFString, nil) }
+}
+
 /// What the core remembers about the documents opened last, in the extension's own caches
 /// folder (the App Group is read-only here). One small file per document, so two previews at
 /// once never write the same list; each write replaces its file whole. The name is two hashes,
@@ -383,6 +396,7 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil, memory: DocumentMemory?
     if let fileURL = fileURL {
         // The core gets no path, only what follows from it. The name goes into the line marks.
         facts["name"] = fileURL.lastPathComponent
+        facts["documentOnly"] = readsOnlyTheDocument()
         // The date of the document itself, when a link leads to it.
         let about = try? FileManager.default.attributesOfItem(atPath: fileURL.resolvingSymlinksInPath().path)
         if let changed = about?[.modificationDate] as? Date { facts["modified"] = changed.timeIntervalSince1970 * 1000 }

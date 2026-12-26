@@ -30,7 +30,6 @@ enum SettingsWindow {
     /// Called once from AppDelegate.applicationDidFinishLaunching.
     static func install() {
         registerBundledFonts()
-        SettingsMenu.install()
         let env = ProcessInfo.processInfo.environment
         if let name = env["SPACEDOWN_SETTINGS_TAB"] {
             let tab = SettingsTab(rawValue: name) ?? .general
@@ -56,24 +55,15 @@ enum SettingsWindow {
     }
 }
 
-// MARK: - Menu item
+/// The App Store version comes without the command line tool. What is about the tool, or about the
+/// page it opens in the browser, then has no place in the app.
+enum CommandLineTool {
+    static let isBundled = isBundled(in: Bundle.main.resourceURL)
 
-/// Adds "Settings..." (Cmd+,) to the application menu.
-private final class SettingsMenu: NSObject {
-    static let shared = SettingsMenu()
-
-    static func install() {
-        guard let menu = NSApp.mainMenu?.items.first?.submenu else { return }
-        if menu.items.contains(where: { $0.keyEquivalent == "," }) { return }
-        let item = NSMenuItem(title: "Settings\u{2026}", action: #selector(open(_:)), keyEquivalent: ",")
-        item.target = shared
-        // After "About" and its separator, where macOS apps keep it.
-        let at = min(2, menu.items.count)
-        menu.insertItem(item, at: at)
-        menu.insertItem(.separator(), at: at + 1)
+    static func isBundled(in resources: URL?) -> Bool {
+        guard let resources = resources else { return false }
+        return FileManager.default.fileExists(atPath: resources.appendingPathComponent("cli/bin/spacedown").path)
     }
-
-    @objc func open(_ sender: Any?) { SettingsWindow.show() }
 }
 
 // MARK: - Tabs and window
@@ -797,16 +787,18 @@ struct GeneralSettingsView: View {
                 }
             }
 
-            SettingRow("Outline sidebar") {
-                Picker("Outline sidebar", selection: $model.outlineDefault) {
-                    Text("Auto").tag("auto")
-                    Text("Open").tag("open")
-                    Text("Closed").tag("closed")
+            if CommandLineTool.isBundled {
+                SettingRow("Outline sidebar") {
+                    Picker("Outline sidebar", selection: $model.outlineDefault) {
+                        Text("Auto").tag("auto")
+                        Text("Open").tag("open")
+                        Text("Closed").tag("closed")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 220)
+                    Caption("On the page in your browser. Auto lets the window width decide.")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 220)
-                Caption("On the page in your browser. Auto lets the window width decide.")
             }
 
             Divider()
@@ -872,6 +864,11 @@ struct ReadingOption: Identifiable {
             ReadingOption(id: "resumeReading", title: "Continue where you stopped", detail: "On the page in your browser."),
         ]),
     ]
+
+    /// The rows that do something in this version.
+    static func shown(withTool: Bool) -> [(label: String, options: [ReadingOption])] {
+        withTool ? groups : groups.map { ($0.label, $0.options.filter { $0.id != "resumeReading" }) }
+    }
 }
 
 struct ReadingSettingsView: View {
@@ -887,7 +884,7 @@ struct ReadingSettingsView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Sample page with these settings")
 
-            ForEach(ReadingOption.groups, id: \.label) { group in
+            ForEach(ReadingOption.shown(withTool: CommandLineTool.isBundled), id: \.label) { group in
                 SettingRow(group.label) {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(group.options) { option in
