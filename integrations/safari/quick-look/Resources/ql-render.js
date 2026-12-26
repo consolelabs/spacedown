@@ -390,7 +390,8 @@
         level: "inline",
         start: function (src) { var i = src.indexOf("[["); return i < 0 ? undefined : i; },
         tokenizer: function (src) {
-          var m = /^\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/.exec(src);
+          // Sticky, not ^: before macOS 27.3 the engine tries ^ at each place of the text (quickRules).
+          var m = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/y.exec(src);
           if (m) return { type: "wikilink", raw: m[0], text: (m[2] || m[1]).trim() };
         },
         renderer: function (token) { return '<span class="wikilink">' + escapeText(token.text) + "</span>"; }
@@ -473,7 +474,7 @@
   function plainText(s) {
     // The first character is text whatever it is. The rule itself would try each space after it:
     // "<A", 0.1 MB of spaces and "!" took 19 seconds.
-    STOPS.lastIndex = /^[\\<!\[*_]/.test(s) ? 1 : 0;
+    STOPS.lastIndex = /[\\<!\[*_]/.test(s.charAt(0)) ? 1 : 0;
     var m = STOPS.exec(s);
     if (!m) return s ? [s] : undefined;
     if (!m.index || !/[\\<!\[`*~_\n]/.test(m[0])) return undefined;

@@ -127,7 +127,7 @@ Exit: 0 (green in the tree)
 Verdict: RED, as expected
 ```
 
-The last control is new in this version: these texts ran in node, where a compiler hid what is slow in the preview. They now run in the script engine of macOS with its compiler off (`time-core.js`), and the time counts against ordinary text of the same length: at most 10 times. A first version with a limit of 2 seconds was red on the busy check machine. Three of the nine texts in `test-mdx.js` are quick with the old code there as well, so they guard nothing yet: the open braces before attributes, the comment in an import and the slashes.
+The last control is new in this version: these texts ran in node, where a compiler hid what is slow in the preview. They now run in the script engine of macOS with its compiler off (`time-core.js`), and the time counts against ordinary text of the same length: at most 10 times. On macOS 27.2 this found two old patterns with `^` in `ql-render.js` that still walked through the whole text, one of them for `[[wiki links]]`: 0.1 MB of `{/*` took 11.4 s, 12.0 s in 1.3.1, or 117 times ordinary text. Now it is 4 times. 180,000 random texts give the same page before and after. Three of the nine texts in `test-mdx.js` are quick with the old code there as well, so they guard nothing yet: the open braces before attributes, the comment in an import and the slashes.
 
 ## Reproduce
 
