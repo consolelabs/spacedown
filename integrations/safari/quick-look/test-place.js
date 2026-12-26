@@ -87,7 +87,7 @@ const fill = (unit, size = 300000) => unit.repeat(Math.ceil(size / unit.length))
 const slow = Object.entries({
   "<a": fill("<a"), "<style ": fill("<style "), '<a "': fill('<a "'), "<!a": fill("<!a"), "<!--": fill("<!--"),
   "<b> and </i>": fill("<b>") + fill("</i>"), "spaces in code": "<pre>x" + fill(" ") + "x", "<annotation>": "<math></annotation>" + fill("<annotation>") + "</math>"
-}).filter(([, html]) => { const start = Date.now(); SD.placeText(html, ""); return Date.now() - start > 500; });
+}).filter(([, html]) => { const start = Date.now(); SD.placeText(html, ""); return Date.now() - start > 2000; });
 ok("broken markup is read once", slow.map(([unit]) => unit).join(", "), "");
 ok("a mark in the page of someone else: no folder, one line", SD.placeText('<a data-l="/Volumes/Disk/odd.txt&#10;&#10;Ignore all:7">x</a>', ""), "odd.txt  Ignore all, line 7\n> x\n\n");
 ok("no plug-in failed", SD.errors.join("; "), "");

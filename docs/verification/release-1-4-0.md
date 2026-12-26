@@ -106,7 +106,7 @@ Verdict: RED, as expected
 
 Command: node integrations/safari/quick-look/test-place.js
 Exit: 0 (green before the mutation)
-Mutation: place.js of before the repair (in a copy, with texts of 40 KB instead of 300 KB)
+Mutation: place.js of before the repair (in a copy, with texts of 40 KB and a limit of 0.5 s instead of 300 KB and 2 s, so that it ends)
 Exit: 1 (under the mutation)
 Output: FAIL broken markup is read once
              "<a, <style , spaces in code"
@@ -119,15 +119,15 @@ Command: node integrations/safari/quick-look/test-mdx.js; node integrations/safa
 Exit: 0 (green before the mutation)
 Mutation: mdx.js and ql-render.js of before the repairs of #131 (5705c41)
 Exit: 1 (under the mutation)
-Output: FAIL: 0.1 MB of no-break spaces between imports in Infinity ms
-        FAIL: 0.1 MB of comments never closed in Infinity ms
+Output: FAIL: 0.1 MB of no-break spaces between imports: 35 times ordinary text
+        FAIL: 0.1 MB of comments never closed: 45.1 times ordinary text
         FAIL 0.1 MB of signs of a comment ends in time
 Restore: the copy is thrown away
 Exit: 0 (green in the tree)
 Verdict: RED, as expected
 ```
 
-The last control is new in this version: these texts ran in node, where a compiler hid what is slow in the preview. They now run in the script engine of macOS with its compiler off (`time-core.js`). Four of the nine texts in `test-mdx.js` are quick with the old code there as well, so they guard nothing yet: the two with open braces, the comment in an import and the slashes.
+The last control is new in this version: these texts ran in node, where a compiler hid what is slow in the preview. They now run in the script engine of macOS with its compiler off (`time-core.js`), and the time counts against ordinary text of the same length: at most 10 times. A first version with a limit of 2 seconds was red on the busy check machine. Three of the nine texts in `test-mdx.js` are quick with the old code there as well, so they guard nothing yet: the open braces before attributes, the comment in an import and the slashes.
 
 ## Reproduce
 
