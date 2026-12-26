@@ -38,5 +38,5 @@ run("no signal", seconds: 15.5, [])
 run("signal after 5 s", seconds: 6, [(5, { _ in post() })])
 SWIFT
 swiftc -Onone -D DEBUG -o "${WORK}/run" "${WORK}/main.swift" "${APP}/SettingsWindow.swift" "${APP}/Onboarding.swift" \
-    "${SETTINGS_SWIFT:-${ROOT}/integrations/safari/shared/SpacedownSettings.swift}"
+    "${ROOT}/integrations/safari/shared/SpacedownSettings.swift"
 "${WORK}/run"

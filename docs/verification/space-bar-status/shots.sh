@@ -69,5 +69,5 @@ settings.restoreDefaults(keys: ["appearance"])
 SWIFT
 # -D DEBUG: the test build's own settings group, never the installed app's.
 swiftc -Onone -D DEBUG -o "${WORK}/shots" "${WORK}/main.swift" "${APP}/SettingsWindow.swift" "${APP}/Onboarding.swift" \
-    "${SETTINGS_SWIFT:-${ROOT}/integrations/safari/shared/SpacedownSettings.swift}"
+    "${ROOT}/integrations/safari/shared/SpacedownSettings.swift"
 "${WORK}/shots" "$OUT" "${ROOT}/assets/fonts/ia" "${APP}/Assets.xcassets/AppIcon.appiconset/icon_256.png"

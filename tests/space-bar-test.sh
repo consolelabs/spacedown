@@ -99,7 +99,7 @@ exit(failures == 0 ? 0 : 1)
 SWIFT
 # -D DEBUG: the test build's own settings group, never the installed app's.
 swiftc -Onone -D DEBUG -o "${WORK}/check" "${WORK}/main.swift" "${APP}/SettingsWindow.swift" "${APP}/Onboarding.swift" \
-    "${SETTINGS_SWIFT:-${ROOT}/integrations/safari/shared/SpacedownSettings.swift}" >"${WORK}/build.log" 2>&1 || {
+    "${ROOT}/integrations/safari/shared/SpacedownSettings.swift" >"${WORK}/build.log" 2>&1 || {
     grep -E 'error' "${WORK}/build.log" || cat "${WORK}/build.log"
     echo "FAIL: the test does not compile"
     exit 1
