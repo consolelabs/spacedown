@@ -1,0 +1,93 @@
+# .mdx files and Mermaid diagrams, 2026-12-26
+
+The preview opens files that end in `.mdx`, `.mdown` and `.mkd`. In an `.mdx` file nothing is run: import and export lines and comments are not shown, and a component is a box with its name. A `mermaid` block is drawn by Pele 1.13.0, in the colours of the theme. The size budget goes up for the engine. The core marks each line with its file and number, which nothing uses yet: "Copy with place" follows in its own pull request.
+
+This brings in the work of #108. The commit of its author is part of the branch; [pele-mermaid.md](pele-mermaid.md) is the proof that came with it.
+
+## Not seen yet
+
+- The drawn diagrams, the larger picture on a click, the diagram that takes the window, the `.mdx` box and the copy button on a diagram have not been seen in the live preview or in a browser. What stands below reads the HTML and the style rules. Pictures follow in a later push.
+- macOS 13 was not run. With iA Writer installed these files have its type, which the extension listed before; that was read from its Info.plist, not tried.
+- `test-changes.js`, `test-panel-network.js` and the smoke sections that open a browser were not run on this Mac; the check machine runs them.
+
+## Green run
+
+```
+Command: for t in render contract sanitize boxdraw xray present reading-off outline reading opening speed marks mdx diagrams; do node integrations/safari/quick-look/test-$t.js; done
+Exit: 0 for each
+Output: mdx: PASS (73 checks), diagrams: PASS (46 checks)
+Verdict: PASS
+
+Command: bash tests/smoke.sh --only <section>, for cli, render, docx, bundle, fonts, polish
+Exit: 0 for each
+Output: smoke: all 36, 22, 10, 6, 2 and 7 passed
+Verdict: PASS
+
+Command: bash scripts/tests.sh --part app
+Exit: 0
+Output: size-budget: app 3400403 bytes (budget 3528000)
+        size-budget: dmg 1854899 bytes (budget 1966000)
+Verdict: PASS, with the room for the signature kept
+
+Command: bash tests/size-budget-test.sh
+Exit: 0
+Output: size-budget-test: 7 passed, 0 failed
+Verdict: PASS
+```
+
+The line marks change nothing on a page but themselves: `test-marks.js` takes them out again and compares every document of the repo in six settings.
+
+## Who answers for the new file types
+
+macOS 27.3.1 in a VM, an early build of this branch with the two types, four files with the same text. The formula is drawn in all four, so Spacedown answered; the preview of macOS shows it as `$a^2+b^2$`.
+
+![The same text as .mdx, .mdown, .mkd and .md in the preview](mdx-mermaid/file-types-27.3.1.png)
+
+## Time
+
+With the compiler of the script engine off, as in the preview, on this Mac.
+
+| Document | Time |
+|---|---|
+| `.mdx`, 20 KB, the new step alone | 1 ms |
+| `.mdx`, 0.5 MB, the new step alone | 23 ms |
+| ten diagrams, whole page | 14 ms |
+| 400 diagrams, whole page | 449 ms; the 4 MB limit leaves the last 76 as code |
+
+## Known
+
+- 3 of 49,000 random `.mdx` texts lost a word. All three have a loose `$` or backtick, two of them in a block of HTML.
+- The wished height of the window reckons a wide diagram at the width of the column.
+
+## Negative control
+
+```
+Command: node integrations/safari/quick-look/test-diagrams.js
+Exit: 0 (green before the mutation)
+Mutation: address() in diagrams.js writes the light colours into the dark picture too
+Exit: 1 (under the mutation)
+Output: FAIL: M5 ia: ink and paper of the theme
+        diagrams: 11 FAILED
+Restore: git checkout HEAD -- integrations/safari/quick-look/Resources/diagrams.js
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+
+Command: node integrations/safari/quick-look/test-mdx.js
+Exit: 0 (green before the mutation)
+Mutation: the source hook in mdx.js no longer asks whether the file is .mdx
+Exit: 1 (under the mutation)
+Output: FAIL: X1 a .md file has none of it
+        mdx: 1 FAILED
+Restore: git checkout HEAD -- integrations/safari/quick-look/Resources/mdx.js
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
+
+## Reproduce
+
+```sh
+node integrations/safari/quick-look/test-mdx.js
+node integrations/safari/quick-look/test-diagrams.js
+SEED=5 ROUNDS=9000 node integrations/safari/quick-look/test-mdx.js   # other random documents
+bash scripts/tests.sh --part app
+```
