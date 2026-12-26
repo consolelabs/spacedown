@@ -48,6 +48,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 
 | Doc | What it covers |
 |---|---|
+| [team/TEAM-WORKFLOW.md](team/TEAM-WORKFLOW.md) | The reason behind each rule of AGENTS.md that carries an ID |
 | [team/release.md](team/release.md) | The release flow, what it needs by role, the store scripts, what to do when it stops |
 | [app-store/metadata.json](app-store/metadata.json) | The App Store listing text `scripts/asc_listing.py` uploads |
 
