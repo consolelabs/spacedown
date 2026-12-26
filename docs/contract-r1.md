@@ -91,7 +91,8 @@ SD.register({
 | `now` | ms since 1970 | time of the render | time of the render; in `init`, the clock of the page |
 | `modified` | ms since 1970 or `null` | last change of the document, not of a link to it; the core never gives a time after `now`, one before 1970 is negative | the same |
 | `documentId` | string | `""` | hash of the resolved path of the source, for a key in the store of the browser |
-| `name` | string | file name, for the line marks | `""` until the page has them |
+| `name` | string | file name, for the line marks | the same |
+| `lines` | list of int or `null` | `null` | for each line handed to `SD.render` its line in the file, because the page puts footnotes, tables and formulas in place first |
 | `bodyOnly` | bool | `false` | `true` for `--no-standalone` and `docx`: the body is used without the page and its CSS, so a plug-in adds nothing to it |
 | `offline` | bool | `true` | `true` with `--offline`: a picture on the web cannot show |
 | `memory` | object or `null` | what the `memory` hook returned at an earlier opening | `null`; the page keeps its own in `init` |
@@ -137,7 +138,7 @@ Each time the extension has drawn a preview it posts the Darwin notification `Sp
 
 ### Line marks (release 1.4)
 
-With `facts.name` the core puts each line of text in a link without an address, `<a data-l="notes.md:12">words</a>`, for "Copy with place". It is the one mark that a copy from the preview keeps when half a word is selected, so the name is in each of them. The number is the line in the file.
+With `facts.name` the core puts each line of text in a link without an address, `<a data-l="notes.md:12">words</a>`, for "Copy with place". It is the one mark that a copy from the preview keeps when half a word is selected, so the name is in each of them. The number is the line in the file. A piece that goes over several lines, such as a formula or the words of a link, has both ends: `notes.md:12-14`. A 0 means that the line is not known.
 
 - The core cuts the name down to the last part of a path. No folder is ever in the page.
 - A link of the document gets the attribute itself. There is no mark where the line is not sure, on words beside a picture (the style of a picture asks for its neighbours), in links and blocks written as HTML, in front matter, and in documents over 200,000 characters.

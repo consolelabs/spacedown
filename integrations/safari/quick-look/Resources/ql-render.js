@@ -789,8 +789,8 @@
   }
 
   // ---- Line marks, for "Copy with place" ----
-  // Each line of text stands in a link without an address, <a data-l="notes.md:12">: the one
-  // thing a copy from the preview keeps around half a word, and the only place for the name.
+  // Each line of text stands in a link without an address, <a data-l="notes.md:12">, and a piece
+  // that goes over several lines, such as a formula, in one with "12-14": the one thing a copy from the preview keeps around half a word, and the only place for the name.
   // The host gives the name (facts.name); without one there are no marks. The line comes from
   // the tokens of marked, whose `raw` texts join to the source. Until every pass that reads text
   // is done, a mark is a sign: a character no document has (one that has it gets no marks).
@@ -825,11 +825,12 @@
     function sign(text) { return { type: "html", raw: "", text: text }; }
     function inline(list, line) {
       var from = -1, start = 0, solid = false, more = [];
-      function close(to) {
+      function place(first, last) { return lineOf(first) + (last > first ? "-" + lineOf(last) : "") + END; }
+      function close(to, last) { // last: the line of the last word, when it is not this one
         // Beside a picture no mark: the style of a picture asks what stands next to it.
         if (from >= 0 && solid && !links && !unsure && !(from > 0 && list[from - 1].type === "image") &&
             !(to < list.length && list[to].type === "image")) {
-          var key = ON + lineOf(start) + END, a = list[from], b = list[to - 1];
+          var key = ON + place(start, last), a = list[from], b = list[to - 1];
           if (a.type === "text") a.text = key + a.text; else more.push([from, sign(key)]);
           if (b.type === "text") b.text += OFF; else more.push([to, sign(OFF)]);
         }
@@ -852,12 +853,12 @@
         else if (whole(t)) {
           if (from < 0) { from = i; start = line; }
           solid = solid || t.type !== "text" || /\S/.test(t.raw);
-          if (n) close(i + 1);
+          if (n) close(i + 1, line + n);
         } else {
           close(i);
           if (AROUND[t.type]) inline(t.tokens, line);
           else if (t.type === "html") countLinks(t.raw);
-          else if (t.type === "link" && !links && !unsure && t.tokens.some(function (x) { return x.type !== "image"; })) more.push([i, sign(LINK + lineOf(line) + END)]);
+          else if (t.type === "link" && !links && !unsure && t.tokens.some(function (x) { return x.type !== "image"; })) more.push([i, sign(LINK + place(line, line + lines(t.text)))]);
         }
         line += n;
       }
@@ -918,7 +919,7 @@
   // The signs become links.
   function markLines(html, name) {
     var tag = '<a data-l="' + escapeText(name) + ":";
-    if (html.indexOf(LINK) >= 0) html = html.replace(/\x05(\d+)\x02(<a )?/g, function (all, line, a) { return a ? tag + line + '" ' : ""; });
+    if (html.indexOf(LINK) >= 0) html = html.replace(/\x05([\d-]+)\x02(<a )?/g, function (all, line, a) { return a ? tag + line + '" ' : ""; });
     return html.split(ON).join(tag).split(END).join('">').split(OFF).join("</a>");
   }
 
@@ -934,7 +935,12 @@
     var name = page && !page.facts.bodyOnly && src.length <= MAX_MARKED &&
       [ON, END, OFF, CODE, LINK].every(function (c) { return src.indexOf(c) < 0; }) ? page.facts.name : "";
     var before = 1 + (fm.html ? breaksIn(src) - breaksIn(fm.rest) : 0);
-    function lineOf(n) { return (given.lines ? given.lines[Math.min(n, given.lines.length - 1)] : n) + before; }
+    var told = name ? page.facts.lines : null;
+    // The line in the text, then in what the host handed over, then in the file.
+    function lineOf(n) {
+      n = (given.lines ? given.lines[Math.min(n, given.lines.length - 1)] : n) + before;
+      return told ? told[n - 1] || 0 : n;
+    }
     function parseLines() {
       var options = Object.assign({}, global.marked.defaults, { breaks: true });
       var tokens = global.marked.lexer(text, options);
@@ -1146,6 +1152,8 @@
       name: name,
       // An .mdx file; a host that gives no name says it itself.
       mdx: g.mdx === true || g.mdx === 1 || /\.mdx$/i.test(name),
+      // For a host that changes the text first: the line in the file of each line it hands over.
+      lines: Array.isArray(g.lines) && g.lines.every(finite) ? g.lines : null,
       bodyOnly: g.bodyOnly === true || g.bodyOnly === 1,
       // The preview reaches no network, whoever asks.
       offline: g.offline === true || g.offline === 1 || cfg.surface === "quicklook",
