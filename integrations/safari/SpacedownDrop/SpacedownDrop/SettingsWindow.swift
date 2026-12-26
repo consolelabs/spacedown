@@ -110,11 +110,11 @@ enum SettingsTab: String, CaseIterable {
     static var shown: [SettingsTab] { [.general, .reading, .xray] }
 }
 
-private final class SettingsWindowController: NSWindowController {
+final class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
 
     private let model = SettingsModel()
-    private let tabs = NSTabViewController()
+    let tabs = NSTabViewController()
 
     init() {
         tabs.tabStyle = .toolbar
@@ -126,13 +126,20 @@ private final class SettingsWindowController: NSWindowController {
         SpaceBarModel.shared.watch(window)
 
         for tab in SettingsTab.shown {
-            let host = NSHostingController(rootView: Self.makeView(for: tab, model: model))
+            // The frame keeps the height of the tab; on a small screen the window is lower and scrolls.
+            let host = NSHostingController(rootView: ScrollView(.vertical) {
+                Self.makeView(for: tab, model: model).frame(width: tab.contentSize.width, height: tab.contentSize.height)
+            })
             host.title = tab.title
             host.preferredContentSize = tab.contentSize
             let item = NSTabViewItem(viewController: host)
             item.label = tab.title
             item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: tab.title)
             tabs.addTabViewItem(item)
+        }
+
+        for name in [NSWindow.didChangeScreenNotification, NSApplication.didChangeScreenParametersNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: name, object: nil)
         }
 
         let env = ProcessInfo.processInfo.environment
@@ -159,11 +166,37 @@ private final class SettingsWindowController: NSWindowController {
         }
         model.reload()
         NSApp.activate(ignoringOtherApps: true)
+        fit(in: visibleFrame)
         window?.center()
+        fit(in: visibleFrame)
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(nil)
         SpaceBarModel.shared.run()
+    }
+
+    private var visibleFrame: NSRect {
+        (window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 720)
+    }
+
+    @objc private func screenChanged() {
+        if window?.isVisible == true { fit(in: visibleFrame) }
+    }
+
+    /// No tab is taller than the visible screen, and the top edge stands high enough for the
+    /// tallest one: a change of tab grows the window downward.
+    func fit(in visible: NSRect) {
+        guard let window = window else { return }
+        let chrome = window.frame.height - window.contentLayoutRect.height
+        let room = max(240, visible.height - chrome)
+        var tallest: CGFloat = 0
+        for (tab, item) in zip(SettingsTab.shown, tabs.tabViewItems) {
+            let size = NSSize(width: tab.contentSize.width, height: min(tab.contentSize.height, room))
+            item.viewController?.preferredContentSize = size
+            tallest = max(tallest, size.height + chrome)
+        }
+        let top = min(visible.maxY, max(window.frame.maxY, visible.minY + tallest))
+        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
     }
 }
 
@@ -191,6 +224,8 @@ struct SpaceBarCheck: Equatable {
     static let lateLimit: TimeInterval = 15
     /// A first check says that it is running only after this long.
     static let quiet: TimeInterval = 1
+    /// The Quick Look extension knows the sample of a check by this start of its file name.
+    static let samplePrefix = "spacedown-check-"
 
     private(set) var answer: Answer?
     private(set) var checkedAt: Date?
@@ -221,14 +256,14 @@ struct SpaceBarCheck: Equatable {
             break
         case .waiting(let since):
             let waited = now.timeIntervalSince(since)
-            if waited >= Self.lateLimit {
-                settle(.unknown, at: now)   // the Mac slept in the middle: no real answer
+            if waited < 0 || waited >= Self.lateLimit {
+                settle(.unknown, at: now)   // the clock was set back or the Mac slept: no real answer
             } else if waited >= Self.limit {
                 settle(.another, at: now)
                 phase = .late(since: since)
             }
         case .late(let since):
-            if now.timeIntervalSince(since) >= Self.lateLimit { phase = .idle }
+            if !(0..<Self.lateLimit).contains(now.timeIntervalSince(since)) { phase = .idle }
         }
     }
 
@@ -262,8 +297,8 @@ struct SpaceBarCheck: Equatable {
     }
 }
 
-/// Runs the check while Settings or the welcome window is open: when one opens, and when
-/// the app comes to the front with one open.
+/// Runs the check while Settings or the welcome window is open: when one opens or comes back
+/// from the Dock, and when the app comes to the front with one open.
 final class SpaceBarModel: ObservableObject {
     static let shared = SpaceBarModel()
 
@@ -272,23 +307,30 @@ final class SpaceBarModel: ObservableObject {
     private var sample: HiddenSample?
     private let windows = NSHashTable<NSWindow>.weakObjects()
 
-    init(check: SpaceBarCheck = SpaceBarCheck()) {
+    private let folder: URL
+
+    /// `folder` takes the samples; a test has its own.
+    init(check: SpaceBarCheck = SpaceBarCheck(), folder: URL = FileManager.default.temporaryDirectory) {
         self.check = check
+        self.folder = folder
     }
 
     func watch(_ window: NSWindow) {
         let center = NotificationCenter.default
         if windows.count == 0 {
             center.addObserver(self, selector: #selector(appCameToFront), name: NSApplication.didBecomeActiveNotification, object: nil)
+            // The timers of a check wait for the clock, so a clock set back would hold them up.
+            center.addObserver(self, selector: #selector(clockChanged), name: .NSSystemClockDidChange, object: nil)
         }
         windows.add(window)
         center.addObserver(self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: window)
+        center.addObserver(self, selector: #selector(appCameToFront), name: NSWindow.didDeminiaturizeNotification, object: window)
     }
 
     func run() {
         guard check.start(at: Date()) else { return }
         sample?.stop()
-        sample = HiddenSample { [weak self] in self?.update { $0.drawn(at: Date()) } }
+        sample = HiddenSample(in: folder) { [weak self] in self?.update { $0.drawn(at: Date()) } }
         guard sample != nil else { return update { $0.failed(at: Date()) } }
         for wait in [SpaceBarCheck.quiet, SpaceBarCheck.limit, SpaceBarCheck.lateLimit] {
             DispatchQueue.main.asyncAfter(wallDeadline: .now() + wait + 0.05) { [weak self] in
@@ -315,6 +357,11 @@ final class SpaceBarModel: ObservableObject {
         if windows.allObjects.contains(where: { $0.isVisible }) { run() }
     }
 
+    /// Can come on any thread.
+    @objc private func clockChanged() {
+        if Thread.isMainThread { update { $0.pass(to: Date()) } } else { DispatchQueue.main.async { self.clockChanged() } }
+    }
+
     @objc private func windowWillClose(_ note: Notification) {
         let closing = note.object as? NSWindow
         if windows.allObjects.contains(where: { $0 !== closing && $0.isVisible }) { return }
@@ -332,9 +379,10 @@ private final class HiddenSample {
 
     /// Nil when the check cannot run. A new name each time, or Quick Look could answer from
     /// its cache without asking anyone.
-    init?(onDrawn: @escaping () -> Void) {
+    init?(in folder: URL, onDrawn: @escaping () -> Void) {
         let frame = NSRect(x: 0, y: 0, width: 600, height: 600)
-        file = FileManager.default.temporaryDirectory.appendingPathComponent("spacedown-check-\(UUID().uuidString).md")
+        Self.removeLeftovers(in: folder)
+        file = folder.appendingPathComponent("\(SpaceBarCheck.samplePrefix)\(UUID().uuidString).md")
         guard (try? Data("# Spacedown\n".utf8).write(to: file)) != nil,
               let view = QLPreviewView(frame: frame, style: .normal) else { return nil }
         window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -351,6 +399,16 @@ private final class HiddenSample {
             },
             SpacedownSettings.previewDrawnNotification as CFString, nil, .deliverImmediately)
         view.previewItem = file as NSURL
+    }
+
+    /// Samples of an app that quit during a check. A younger one may belong to a check that still runs.
+    private static func removeLeftovers(in folder: URL) {
+        let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
+        for file in files ?? [] where file.lastPathComponent.hasPrefix(SpaceBarCheck.samplePrefix) {
+            guard let written = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  written.timeIntervalSinceNow < -60 else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     /// Must run before the last reference goes: the observer holds a bare pointer.
@@ -824,7 +882,8 @@ struct ReadingSettingsView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Toggle(option.title, isOn: Binding(get: { model.reading[option.id] ?? true },
                                                                    set: { model.setReading(option.id, $0) }))
-                                if let detail = option.detail { Caption(detail).padding(.leading, 20) }
+                                    .accessibilityHint(option.detail ?? "")
+                                if let detail = option.detail { Caption(detail).padding(.leading, 20).accessibilityHidden(true) }
                             }
                         }
                     }

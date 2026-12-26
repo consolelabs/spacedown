@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # space-bar-test.sh: the decision behind "Spacedown opens your documents" (SpaceBarCheck in
-# SettingsWindow.swift): every state, every change between states, and the times. Compiles
-# the app's own two files with a small main; opens no window and asks no preview. Needs swiftc.
+# SettingsWindow.swift): every state, every change between states, and the times. Then the real
+# model and its hidden sample: when a check starts, when it ends, and what is left behind. The
+# test posts the notification of the extension itself. Compiles the app's own two files with a
+# small main; shows no window. Needs swiftc.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${ROOT}/integrations/safari/SpacedownDrop/SpacedownDrop"
@@ -9,7 +11,7 @@ if ! command -v swiftc >/dev/null 2>&1; then echo "skip: swiftc not found (insta
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/space-bar-test.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 cat > "${WORK}/main.swift" <<'SWIFT'
-import Foundation
+import Cocoa
 
 var passed = 0, failures = 0
 func check(_ ok: Bool, _ what: String) {
@@ -81,6 +83,10 @@ c = started()
 check(c.start(at: at(-50)), "the clock went back: the check starts again and cannot hang")
 c = started(.ours); c.pass(to: at(4000))
 check(c.answer == .unknown && c.phase == .idle, "the Mac slept during the check: cannot tell yet")
+c = started(); c.pass(to: at(-50))
+check(c.answer == .unknown && c.phase == .idle, "the clock went back during the check: cannot tell yet")
+c = started(); c.pass(to: at(3)); c.pass(to: at(-50))
+check(c.answer == .another && c.phase == .idle, "the clock went back while it listens: it stops and the answer stays")
 
 c = started()
 check(!c.showsProgress(at: at(0.9)) && c.showsProgress(at: at(1)), "a first check shows progress from 1 s on")
@@ -94,6 +100,82 @@ let lines: [(TimeInterval, String)] = [
 ]
 for (s, text) in lines { check(c.checkedLine(at: at(s)) == "Checked \(text).", "after \(Int(s)) s: Checked \(text).") }
 
+// ---- The model and its hidden sample ----
+NSApplication.shared.setActivationPolicy(.prohibited)
+/// Says it is on the screen, and never is.
+final class PretendWindow: NSWindow {
+    var shown = true
+    override var isVisible: Bool { shown }
+}
+func pretend() -> PretendWindow {
+    let w = PretendWindow(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.titled], backing: .buffered, defer: true)
+    w.isReleasedWhenClosed = false
+    return w
+}
+let folder = URL(fileURLWithPath: CommandLine.arguments[1])
+func samples() -> [String] {
+    ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasPrefix("spacedown-check-") }
+}
+func tell(_ name: Notification.Name, _ object: Any? = NSApp) { NotificationCenter.default.post(name: name, object: object) }
+let front = NSApplication.didBecomeActiveNotification, closes = NSWindow.willCloseNotification
+func waiting(_ m: SpaceBarModel) -> Bool { if case .waiting = m.check.phase { return true } else { return false } }
+func extensionDraws(until done: () -> Bool) {
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        CFNotificationName(SpacedownSettings.previewDrawnNotification as CFString), nil, nil, true)
+    let end = Date().addingTimeInterval(2.5)
+    while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+}
+
+check(SpaceBarCheck.samplePrefix == "spacedown-check-", "the name the extension knows the sample by")
+let model = SpaceBarModel(folder: folder), settings = pretend(), welcome = pretend()
+model.watch(settings)
+model.watch(welcome)
+welcome.shown = false
+check(!waiting(model) && samples().isEmpty, "a window alone starts no check")
+tell(front)
+check(waiting(model) && samples().count == 1, "the app comes to the front: a check runs with one sample")
+extensionDraws { model.check.answer != nil }
+check(model.check.answer == .ours && model.check.phase == .idle, "the extension draws it: Spacedown opens your documents")
+check(samples().isEmpty, "an answer takes the sample file away")
+check(!NSApp.windows.contains { !($0 is PretendWindow) && $0.isVisible }, "the window of the sample is never shown")
+tell(front)
+check(waiting(model) && model.check.answer == .ours, "to the front again: a new check, the answer stays")
+tell(closes, settings)
+check(model.check.phase == .idle && samples().isEmpty && model.check.answer == .ours, "the window closes: the check ends, no file stays")
+
+welcome.shown = true
+tell(front)
+tell(closes, welcome)
+check(waiting(model), "one of two windows closes: the check goes on")
+welcome.shown = false
+tell(closes, settings)
+check(model.check.phase == .idle && samples().isEmpty, "the last one closes: it ends")
+
+settings.shown = false
+tell(front)
+check(!waiting(model), "to the front with the window in the Dock: no check")
+settings.shown = true
+tell(NSWindow.didDeminiaturizeNotification, settings)
+check(waiting(model), "the window comes back from the Dock: a check runs")
+tell(closes, settings)
+
+for (name, age) in [("old", 3600.0), ("new", 0)] {
+    let file = folder.appendingPathComponent("spacedown-check-\(name).md")
+    try! Data().write(to: file)
+    try! FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: file.path)
+}
+tell(front)
+check(!samples().contains("spacedown-check-old.md"), "a sample left by an app that quit goes away with the next check")
+check(samples().contains("spacedown-check-new.md"), "a sample that may still be in use stays")
+tell(closes, settings)
+
+var ahead = SpaceBarCheck()
+_ = ahead.start(at: Date().addingTimeInterval(3600))
+let turned = SpaceBarModel(check: ahead, folder: folder)
+turned.watch(settings)
+tell(.NSSystemClockDidChange, nil)
+check(turned.check.answer == .unknown && turned.check.phase == .idle, "the clock is set back: the running check ends at once")
+
 print(failures == 0 ? "space-bar-test: all \(passed) passed" : "space-bar-test: \(passed) passed, \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
 SWIFT
@@ -104,4 +186,5 @@ swiftc -Onone -D DEBUG -o "${WORK}/check" "${WORK}/main.swift" "${APP}/SettingsW
     echo "FAIL: the test does not compile"
     exit 1
 }
-"${WORK}/check"
+mkdir "${WORK}/samples"
+"${WORK}/check" "${WORK}/samples"

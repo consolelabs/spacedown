@@ -11,6 +11,7 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/reading-tab-test.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 cat > "${WORK}/main.swift" <<'SWIFT'
 import Cocoa
+import SwiftUI
 import WebKit
 
 var passed = 0, failures = 0
@@ -86,6 +87,39 @@ for theme in ThemeOption.all {
     }
     check(tops.allSatisfy { $0 >= edge }, "\(theme.name): no heading is cut at the lower edge (\(tops.map { Int($0) }), edge \(Int(edge)))")
 }
+
+// No script runs in the sample, also without its content policy.
+func find(_ v: NSView) -> WKWebView? { (v as? WKWebView) ?? v.subviews.lazy.compactMap(find).first }
+let host = NSHostingView(rootView: SamplePageView(html: "<p>still</p><script>document.querySelector('p').textContent = 'ran'</script>"))
+host.frame = NSRect(origin: .zero, size: seen)
+host.layoutSubtreeIfNeeded()
+var said = ""
+if let page = find(host) {
+    let end = Date().addingTimeInterval(15)
+    while said.isEmpty, Date() < end {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        if !page.isLoading { page.evaluateJavaScript("document.querySelector('p')?.textContent ?? ''") { r, _ in said = r as? String ?? "" } }
+    }
+}
+check(said == "still", "no script runs in the sample (\(said))")
+
+// The window on a small screen: no taller than the screen, and all of a tab can be reached.
+let window = SettingsWindowController()
+for (height, name) in [(500.0, "small"), (2000.0, "large")] {
+    let screen = NSRect(x: 0, y: 40, width: 1000, height: height)
+    window.fit(in: screen)
+    for (index, tab) in SettingsTab.shown.enumerated() {
+        window.tabs.selectedTabViewItemIndex = index
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        let frame = window.window!.frame, content = window.window!.contentLayoutRect.height
+        check(frame.height <= height && frame.minY >= screen.minY, "\(tab.title) stands on a \(name) screen (\(Int(frame.height)) of \(Int(height)))")
+        let inside = window.tabs.tabViewItems[index].viewController!.view
+        func scroller(_ v: NSView) -> NSScrollView? { (v as? NSScrollView) ?? v.subviews.lazy.compactMap(scroller).first }
+        let all = scroller(inside)?.documentView?.frame.height ?? 0
+        check(all == tab.contentSize.height && (content < all) == (frame.height == height), "\(tab.title), \(name): what does not fit scrolls (\(Int(content)) of \(Int(all)))")
+    }
+}
+check(window.window?.isVisible == false, "the window was never shown")
 
 // A plug-in that prints what it gets: the sample hands every row and the facts to the core.
 let probe = ReadingSample(resources: URL(fileURLWithPath: CommandLine.arguments[2]))
