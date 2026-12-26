@@ -808,6 +808,25 @@ else
   no "sd-settings: '$sd_json' / '$sd_none'"
 fi
 
+# The Reading settings (docs/contract-r1.md, "Reading settings"). test-reading-off.js: all
+# seven off is the old page. Each plug-in owner adds test-<plug-in>.js and it runs here.
+echo "[reading-settings] all off is the old page; plug-in suites; preview host"
+for t in reading-off outline changes reading opening; do
+  [[ -f "${SCRIPT_DIR}/integrations/safari/quick-look/test-${t}.js" ]] || continue
+  if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-${t}.js" >/dev/null 2>&1; then
+    ok "${t} suite passes"
+  else
+    no "${t} suite failed (run integrations/safari/quick-look/test-${t}.js for the detail)"
+  fi
+done
+if ! command -v swiftc >/dev/null 2>&1; then
+  echo "  skip: no swiftc, preview host suite not run"
+elif /bin/bash "${SCRIPT_DIR}/integrations/safari/quick-look/test-host.sh" >/dev/null 2>&1; then
+  ok "preview host suite passes (facts, picture states, document memory)"
+else
+  no "preview host suite failed (run integrations/safari/quick-look/test-host.sh for the detail)"
+fi
+
 # 39e. Box-drawing code blocks plug-in (Resources/boxdraw.js); its owner extends test-boxdraw.js.
 echo "[39e] box-drawing plug-in"
 if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-boxdraw.js" >/dev/null 2>&1; then
