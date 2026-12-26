@@ -48,6 +48,6 @@ repokit: stopped: nothing was checked. Fix: go online and run .repokit/run --or-
 Verdict: RED, as expected
 ```
 
-## Not proven here
+## On GitHub
 
-- GitHub judges this pull request with the scripts of the base branch, which are still the long ones. The next pull request is the first one that the short files judge.
+The pull request that adds this section is the first one that the short files judge. Its title was wrong on purpose at first: the check `pr-checks` went red. With a right title it went green.
