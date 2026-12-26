@@ -7,7 +7,7 @@ Two parts of how a document opens. The window of the preview gets a height that 
 ```
 Command: node integrations/safari/quick-look/test-opening.js
 Exit: 0
-Output: 35 lines "ok", opening: PASS
+Output: 34 lines "ok", opening: PASS
 Verdict: PASS
 ```
 
@@ -45,7 +45,23 @@ browser: PASS
 Verdict: PASS
 ```
 
-CHECKS_HERE
+```
+Command: node integrations/safari/quick-look/test-contract.js
+Exit: 0
+Output: contract: PASS
+Command: node integrations/safari/quick-look/test-render.js
+Exit: 0
+Command: node integrations/safari/quick-look/test-reading-off.js
+Exit: 0
+Verdict: PASS
+Command: bash scripts/check.sh
+Exit: 1
+Output: smoke: 194 passed, 1 FAILED (preview host suite: "no wish: height 0. A wish comes through")
+Verdict: RED, and not from this change alone: test-host.sh expects that no plug-in of the app wishes for a height yet
+Command: bash integrations/safari/quick-look/test-host.sh, with the plug-ins of the app emptied in its probe.js (tried, not committed: the file belongs to the contract)
+Exit: 0
+Output: host: PASS
+```
 
 ## The guess against the real height
 
@@ -133,7 +149,25 @@ Each page in the window it asks for: a note, a letter in all five themes, light 
 
 ## Negative control
 
-NEGATIVE_HERE
+```
+Command: node integrations/safari/quick-look/test-opening.js
+Exit: 0 (green before the mutation)
+Mutation 1: one key for every document, KEY + "page" in place of KEY + facts.documentId
+Exit: 1 (under the mutation)
+Output:
+  FAIL: two documents never share a place
+  FAIL: the store holds no text and no path
+opening: 2 FAILED
+Mutation 2: a text column of 26 em in place of 38
+Exit: 1 (under the mutation)
+Output:
+  FAIL: a longer text gets a higher window
+  FAIL: math-fonts.md is guessed within 15 percent (552 for 478)
+opening: 2 FAILED
+Restore: git checkout HEAD -- integrations (after each)
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
 
 ## Limits, and what is still to be seen in the live panel
 
