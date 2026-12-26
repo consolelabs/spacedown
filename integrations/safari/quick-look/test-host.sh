@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# test-host.sh: the Swift side of the preview without a panel. Compiles the provider with a
+# small main and runs it on a temporary folder: the facts it hands to the core, why a picture
+# cannot be shown, and what it remembers about a document. Contract: docs/contract-r1.md.
+#   bash integrations/safari/quick-look/test-host.sh   ->  exit 0 + "host: PASS"
+# Needs swiftc (Xcode or its command line tools). Opens no window and installs nothing.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/sd-host.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+cp "$HERE"/Resources/* "$WORK/"
+# A plug-in that reports what it was given, in place of the features that will use it.
+echo "probe.js" >> "$WORK/load-order.txt"
+cat > "$WORK/probe.js" <<'JS'
+["outline", "changes", "reading", "opening"].forEach(function (id) { SD.register({ id: id }); });
+SD.register({
+  id: "probe", order: 300,
+  transform: function (html, cfg, page) { page.probe = page.pictures(html); return html; },
+  css: function (cfg, page) { return "/*FACTS" + JSON.stringify({ facts: page.facts, pictures: page.probe }) + "FACTS*/"; },
+  top: function () { return "<p id=\"probe-top\"></p>"; },
+  height: function (html) { return html.indexOf("Tall") >= 0 ? 700 : 0; },
+  memory: function (cfg, page) { return page.facts.memory || page.probe["keep.png"] ? { opened: ((page.facts.memory || {}).opened || 0) + 1 } : null; }
+});
+JS
+
+cat > "$WORK/main.swift" <<'SWIFT'
+import Foundation
+
+var failed = 0
+func check(_ name: String, _ ok: Bool) {
+    print(ok ? "  ok: \(name)" : "  FAIL: \(name)")
+    if !ok { failed += 1 }
+}
+let fm = FileManager.default
+let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let docs = root.appendingPathComponent("docs", isDirectory: true)
+try fm.createDirectory(at: docs, withIntermediateDirectories: true)
+func put(_ name: String, _ text: String) -> URL {
+    let url = docs.appendingPathComponent(name)
+    try! Data(text.utf8).write(to: url)
+    return url
+}
+func sparse(_ name: String, _ megabytes: UInt64) {
+    let file = try! FileHandle(forWritingTo: put(name, ""))
+    try! file.truncate(atOffset: megabytes * 1024 * 1024)
+}
+let memory = DocumentMemory(folder: root.appendingPathComponent("memory", isDirectory: true))
+func kept() -> [String] { ((try? fm.contentsOfDirectory(atPath: memory.folder!.path)) ?? []).sorted() }
+
+// Memory
+let a = put("private-title.md", "a")
+check("a document never seen has no memory, and looking makes no folder", memory.read(a) == nil && !fm.fileExists(atPath: memory.folder!.path))
+memory.write("{\"n\":1}", for: a)
+check("what was kept comes back", memory.read(a) == "{\"n\":1}")
+check("the name of a memory file shows neither the name nor the place", kept().count == 1 && !kept()[0].contains("private"))
+let copy = docs.appendingPathComponent("copy.md")
+try fm.copyItem(at: a, to: copy)
+check("a copy is a first open", memory.read(copy) == nil)
+let moved = docs.appendingPathComponent("renamed.md")
+try fm.moveItem(at: a, to: moved)
+check("a renamed document keeps its memory", memory.read(moved) == "{\"n\":1}")
+memory.write("{\"n\":2}", for: moved)
+check("after a rename there is still one memory for it", kept().count == 1 && memory.read(moved) == "{\"n\":2}")
+try fm.removeItem(at: moved)
+_ = put("renamed.md", "saved as a new file")
+check("an editor that saves a new file at the same place keeps the memory", memory.read(moved) == "{\"n\":2}")
+memory.write("{\"n\":3}", for: moved)
+check("and there is still one memory for it", kept().count == 1 && memory.read(moved) == "{\"n\":3}")
+memory.write(String(repeating: "x", count: 2_000_000), for: moved)
+check("a memory over 1 MB is not kept", memory.read(moved) == "{\"n\":3}")
+memory.clear()
+check("clear forgets everything", kept().isEmpty && memory.read(moved) == nil)
+
+let many = (0..<520).map { put("many-\($0).md", "") }
+DispatchQueue.concurrentPerform(iterations: 200) { i in memory.write("{\"i\":\(i)}", for: many[i]) }
+check("previews at the same time do not lose each other's memory",
+      (0..<200).allSatisfy { memory.read(many[$0]) == "{\"i\":\($0)}" })
+DispatchQueue.concurrentPerform(iterations: 200) { i in memory.write("{\"same\":\(i)}", for: many[0]) }
+check("the same document twice at once leaves one whole memory",
+      (memory.read(many[0]) ?? "").hasPrefix("{\"same\":") && (memory.read(many[0]) ?? "").hasSuffix("}") && kept().count == 200)
+for i in 200..<520 { memory.write("{\"i\":\(i)}", for: many[i]) }
+check("500 documents are kept, the ones opened last", kept().count == DocumentMemory.limit
+      && (200..<520).allSatisfy { memory.read(many[$0]) != nil } && memory.read(many[0]) != nil)
+memory.clear()
+
+// Pictures
+_ = put("ok.png", "png"); _ = put("notes.pdf", "pdf"); _ = put("closed.png", "png"); _ = put("keep.png", "png")
+chmod(docs.appendingPathComponent("closed.png").path, 0)
+mkfifo(docs.appendingPathComponent("pipe.png").path, 0o644)
+sparse("big.png", 9)
+for n in 1...4 { sparse("seven\(n).png", 7) }
+let doc = put("doc.md", "x")
+func state(_ s: [String: [String: Any]], _ src: String) -> String { s[src]?["state"] as? String ?? "none" }
+let s = pictureStates(["ok.png", "gone.png", "no-folder/x.png", "closed.png", "big.png", "https://example.com/a.png", "//example.com/b.png",
+                       "notes.pdf", "pipe.png", "file:///tmp/x.png", "", "data:image/png;base64,AA"], relativeTo: doc)
+check("a picture beside the document is ok", state(s, "ok.png") == "ok")
+check("no file, or no folder: missing", state(s, "gone.png") == "missing" && state(s, "no-folder/x.png") == "missing")
+check("a file the preview may not read: denied", state(s, "closed.png") == "denied")
+check("over 8 MB: too-large, with its size", state(s, "big.png") == "too-large" && s["big.png"]?["bytes"] as? Int == 9 * 1024 * 1024)
+check("an address on the web: web", state(s, "https://example.com/a.png") == "web" && state(s, "//example.com/b.png") == "web")
+check("anything else: unsupported, and a pipe does not hold the preview",
+      ["notes.pdf", "pipe.png", "file:///tmp/x.png", ""].allSatisfy { state(s, $0) == "unsupported" })
+check("a data: picture is ok", state(s, "data:image/png;base64,AA") == "ok")
+let seven = (1...4).map { "seven\($0).png" }
+let budget = pictureStates(seven, relativeTo: doc)
+let shown = inlineLocalImages(seven.map { "<img src=\"\($0)\">" }.joined(separator: "\n"), relativeTo: doc).components(separatedBy: "\n")
+check("over 24 MB in one document: the states name the pictures that are left out",
+      seven.indices.allSatisfy { (state(budget, seven[$0]) == "ok") == shown[$0].contains("data:") } && budget.values.contains { $0["state"] as? String == "too-large" })
+
+// The whole way through the core
+func open(_ md: String, _ url: URL, _ settings: [String: Any] = [:]) -> (page: String, facts: [String: Any], pictures: [String: Any], height: Int) {
+    let out = buildPreviewHTML(md, fileURL: url, memory: memory, settings: settings)
+    let page = String(decoding: out.html, as: UTF8.self)
+    let json = page.components(separatedBy: "/*FACTS").last!.components(separatedBy: "FACTS*/").first!
+    let told = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
+    return (page, told["facts"] as? [String: Any] ?? [:], told["pictures"] as? [String: Any] ?? [:], out.height)
+}
+let written = Date(timeIntervalSince1970: 1_700_000_000)
+try fm.setAttributes([.modificationDate: written], ofItemAtPath: doc.path)
+let first = open("# Hi\n\n![a](gone.png) ![b](https://example.com/a.png)", doc, ["textSize": 20])
+check("the core gets surface, text size, last change and now", first.facts["surface"] as? String == "quicklook" && first.facts["textSize"] as? Int == 20
+      && first.facts["modified"] as? Double == 1_700_000_000_000 && abs((first.facts["now"] as? Double ?? 0) / 1000 - Date().timeIntervalSince1970) < 60)
+check("the core gets the state of each picture", ((first.pictures["gone.png"] as? [String: Any])?["state"] as? String) == "missing" && first.pictures.count == 2)
+check("the core never gets the path", !first.page.contains(docs.path) && !first.page.contains("doc.md"))
+check("top stands before the document", first.page.range(of: "probe-top")!.lowerBound < first.page.range(of: "<h1")!.lowerBound)
+check("no wish: height 0. A wish comes through", first.height == 0 && open("# Tall", doc).height == 700)
+check("no memory returned: nothing is written", kept().isEmpty && first.facts["memory"] is NSNull)
+_ = open("![a](keep.png)", doc)
+let second = open("![a](keep.png)", doc)
+check("a memory returned comes back at the next open", (second.facts["memory"] as? [String: Any])?["opened"] as? Int == 1 && kept().count == 1)
+try Data("{broken".utf8).write(to: memory.folder!.appendingPathComponent(kept()[0]))
+check("a broken memory is a first open", open("![a](keep.png)", doc).facts["memory"] is NSNull)
+_ = open("text", doc, ["markChanges": false])
+check("markChanges off: the memory is deleted", kept().isEmpty)
+DispatchQueue.concurrentPerform(iterations: 40) { i in
+    let page = String(decoding: buildPreviewHTML("# Doc\(i)x", settings: [:]).html, as: UTF8.self)
+    if !page.contains(">Doc\(i)x<") { print("  mixed up: \(i)"); exit(1) }
+}
+check("two previews at once do not mix their documents", true)
+
+print(failed == 0 ? "\nhost: PASS" : "\nhost: \(failed) FAILED")
+exit(failed == 0 ? 0 : 1)
+SWIFT
+
+swiftc -swift-version 5 -o "$WORK/host" "$WORK/main.swift" \
+  "$HERE/Sources/MarkdownPreviewProvider.swift" "$HERE/../shared/SpacedownSettings.swift"
+"$WORK/host" "$WORK" 2>/dev/null

@@ -3,5 +3,9 @@ katex.min.js
 highlight.min.js
 ql-render.js
 boxdraw.js
+outline.js
+changes.js
+reading.js
+opening.js
 xray.js
 present.js

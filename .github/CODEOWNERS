@@ -16,6 +16,7 @@
 /integrations/install.sh @tieubao
 /integrations/notary-auth.sh @tieubao
 /integrations/safari/quick-look/preview-skin.sh @tieubao
+/integrations/safari/quick-look/test-host.sh @tieubao
 
 # Vendored-asset and preview helpers
 /assets/livereload-server.py @tieubao

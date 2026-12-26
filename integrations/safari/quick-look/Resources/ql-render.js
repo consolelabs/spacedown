@@ -486,7 +486,7 @@
   }
 
   // cfg: optional settings object (see SD.config below); plugins get it validated.
-  function mdToHtml(src, cfg) {
+  function mdToHtml(src, cfg, page) {
     var fm = splitFrontmatter(String(src == null ? "" : src));
     var code = shieldCode(fm.rest);
     var co = renderCallouts(code.src);
@@ -506,14 +506,16 @@
     html = calloutHTML(html, co.outs);
     html = tightColumns(html);
     html = html.replace(/<li>(\s*)<input /g, '<li class="task-list-item">$1<input ');
-    html = runTransforms(fm.html ? fm.html + "\n" + html : html, config(cfg));
+    cfg = config(cfg);
+    html = runTransforms(fm.html ? fm.html + "\n" + html : html, cfg, page || newPage(cfg));
     return QL_EXTRA_CSS + "\n" + html;
   }
 
   // ---- Plug-in registry and settings (frozen contract: docs/contract-r1.md) ----
   // A feature that is not core rendering (X-ray, Present) lives in its own file, loaded
   // after this one, and calls SD.register. Two kinds of hook:
-  //   render time, DOM-free, return strings: transform, css, controls, toolbar. These run
+  //   render time, DOM-free: transform, css, controls, toolbar, top (strings), height (a
+  //     number), memory (an object). Each gets the page of this render last. These run
   //     everywhere the core runs (JavaScriptCore in the appex, node, osascript).
   //   page time, need a live DOM: init, key, print, reset. They run only where the page
   //     executes scripts, through SD.boot(document, cfg). The Quick Look panel does not.
@@ -534,8 +536,18 @@
     xrayFillers: true,
     xrayFillerWords: ["very", "really", "just", "actually", "basically", "simply", "quite",
       "rather", "somewhat", "literally", "obviously", "clearly", "of course", "in order to"],
-    xrayTicketIds: true
+    xrayTicketIds: true,
+    topLine: true,
+    outlineInPreview: true,
+    markChanges: true,
+    wideTables: true,
+    wrapCode: true,
+    fitWindow: true,
+    resumeReading: true
   };
+  // The keys of the Reading tab. "Restore defaults" there clears exactly these.
+  var READING_KEYS = ["topLine", "outlineInPreview", "markChanges", "wideTables", "wrapCode",
+    "fitWindow", "resumeReading"];
   var ENUMS = {
     theme: ["ia", "tm", "paper", "read", "mono"],
     appearance: ["system", "light", "dark"],
@@ -606,18 +618,18 @@
     });
   }
 
-  function runTransforms(html, cfg) {
+  function runTransforms(html, cfg, page) {
     each("transform", function (p) {
-      var out = p.transform(html, cfg);
+      var out = p.transform(html, cfg, page);
       if (typeof out === "string") html = out;
     });
     return html;
   }
 
-  function collect(hook, cfg) {
+  function collect(hook, cfg, page) {
     var parts = [];
     each(hook, function (p) {
-      var s = p[hook](cfg);
+      var s = p[hook](cfg, page);
       if (typeof s === "string" && s !== "") parts.push(s);
     });
     return parts.join("\n");
@@ -629,10 +641,10 @@
 
   // The page's top-of-body chrome: every plugin's controls (body-level, before the
   // content, so a CSS sibling selector can reach the document), then the toolbar.
-  function chrome(cfg, items) {
+  function chrome(cfg, items, page) {
     var bar = items ? '<div class="sd-ql-toolbar" role="toolbar" aria-label="Preview tools">' +
       items + "</div>" : "";
-    var controls = collect("controls", cfg);
+    var controls = collect("controls", cfg, page);
     return controls && bar ? controls + "\n" + bar : controls + bar;
   }
 
@@ -643,24 +655,153 @@
       '" style="--ql-size:' + cfg.textSize + 'px"';
   }
 
-  // Everything a host needs to build the page, DOM-free.
-  function render(src, partial) {
-    var cfg = config(partial);
-    var items = collect("toolbar", cfg);
-    var css = collect("css", cfg);
+  // ---- Facts from the host, and what a plug-in gives back ----
+
+  function finite(v) { return typeof v === "number" && isFinite(v); }
+
+  // What the host knows about the document, cleaned. A gap or a wrong type reads as "not
+  // known". `surface` and `textSize` repeat the settings, so a plug-in finds all of it here.
+  function facts(given, cfg) {
+    var g = given && typeof given === "object" ? given : {}, memory = null;
+    // A broken memory is a first open.
+    try { memory = typeof g.memory === "string" ? JSON.parse(g.memory) : g.memory; } catch (e) { memory = null; }
     return {
-      body: mdToHtml(src, cfg),
+      surface: cfg.surface,
+      textSize: cfg.textSize,
+      now: finite(g.now) ? g.now : Date.now(),
+      modified: finite(g.modified) ? g.modified : null,
+      documentId: typeof g.documentId === "string" ? g.documentId : "",
+      bodyOnly: g.bodyOnly === true || g.bodyOnly === 1,
+      // The preview reaches no network, whoever asks.
+      offline: g.offline === true || g.offline === 1 || cfg.surface === "quicklook",
+      memory: memory && typeof memory === "object" && !Array.isArray(memory) ? memory : null
+    };
+  }
+
+  var PICTURE_STATES = ["ok", "missing", "web", "denied", "too-large", "unsupported"];
+
+  // One render's scratch object, the last argument of every render hook. A plug-in passes
+  // values on under its own id (page.changes); nothing in it outlives the render.
+  function newPage(cfg, given) {
+    var ask = given && typeof given.pictures === "function" ? given.pictures : null;
+    return {
+      facts: facts(given, cfg),
+      // Why each picture in html can or cannot be shown: { "<src as written>": { state, bytes } }.
+      // The host is asked once with all of them, because it has one budget for the document.
+      // Empty when the host cannot tell.
+      pictures: function (html) {
+        var srcs = [], out = {}, m, re = /<img\b[^>]*?\bsrc="([^"]*)"/g;
+        while ((m = re.exec(html))) srcs.push(m[1]);
+        var told = ask && srcs.length ? ask(srcs) || {} : {};
+        srcs.forEach(function (src) {
+          var t = Object.prototype.hasOwnProperty.call(told, src) ? told[src] : null;
+          if (t && PICTURE_STATES.indexOf(t.state) >= 0) out[src] = { state: t.state, bytes: finite(t.bytes) ? t.bytes : 0 };
+        });
+        return out;
+      }
+    };
+  }
+
+  // Short hash of a text (cyrb53, 53 bits) for telling texts apart. It hides nothing.
+  function fingerprint(text) {
+    var s = String(text), a = 0xdeadbeef, b = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761);
+      b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+
+  // The headings of html, and html with an id on each. The core never calls this: only a
+  // plug-in that is on does, so with the setting off no heading has an id. An id is "sd-h-"
+  // plus the words of the heading, so it cannot meet the id of a control, and it steps aside
+  // (-2, -3) for one the document already uses. A heading that has an id keeps it.
+  function headings(html) {
+    var used = {}, next = {}, list = [], out = "", from = 0, open = null, m;
+    var idRe = /\sid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+    while ((m = idRe.exec(html))) used["#" + unescapeHTML(m[1] || m[2] || m[3] || "")] = 1;
+    // An unclosed comment runs to the end, as in a browser.
+    var re = /<!--(?:[\s\S]*?-->|[\s\S]*)|<(\/?)h([1-6])((?:\s(?:"[^"]*"|'[^']*'|[^'">])*)?)>/gi;
+    while ((m = re.exec(html))) {
+      if (m[2] === undefined) continue;
+      if (!m[1]) { open = { level: +m[2], attrs: m[3], at: m.index, end: re.lastIndex }; continue; }
+      if (!open || open.level !== +m[2]) continue;
+      // KaTeX writes a formula twice; the MathML copy is for screen readers.
+      var text = cellText(html.slice(open.end, m.index).replace(/<math\b[\s\S]*?<\/math>/g, ""))
+        .replace(/\s+/g, " ");
+      var own = /\sid\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/i.exec(open.attrs), id;
+      if (own) id = unescapeHTML(own[1] || own[2] || own[3]);
+      else {
+        var base = "sd-h-" + (text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").slice(0, 60)
+          .replace(/^-|-$/g, "") || "section");
+        id = base;
+        while (used["#" + id]) id = base + "-" + (next["#" + base] = (next["#" + base] || 1) + 1);
+        used["#" + id] = 1;
+        out += html.slice(from, open.at) + "<h" + open.level + ' id="' + escapeText(id) + '"' + open.attrs + ">";
+        from = open.end;
+      }
+      list.push({ level: open.level, id: id, text: text });
+      open = null;
+    }
+    return { html: out + html.slice(from), headings: list };
+  }
+
+  var HEIGHT = [320, 1040]; // points; the host also keeps it on the screen
+
+  // The height the first plug-in wishes for, clamped; 0 when none does.
+  function wishedHeight(html, cfg, page) {
+    var h = 0;
+    each("height", function (p) {
+      var v = h ? 0 : p.height(html, cfg, page);
+      if (finite(v) && v > 0) h = Math.min(HEIGHT[1], Math.max(HEIGHT[0], Math.round(v)));
+    });
+    return h;
+  }
+
+  // What to remember for this document, as JSON; "" keeps nothing.
+  function newMemory(cfg, page) {
+    var out = "";
+    each("memory", function (p) {
+      var v = out ? null : p.memory(cfg, page);
+      if (v && typeof v === "object") out = JSON.stringify(v);
+    });
+    return out;
+  }
+
+  // The place above the title, at body level. sd-aside marks words that are ours and not the
+  // document's: the reading modes of the browser page skip them.
+  function topPlace(cfg, page) {
+    var parts = collect("top", cfg, page);
+    return parts && '<div class="sd-top sd-aside">' + parts + "</div>";
+  }
+
+  // Everything a host needs to build the page, DOM-free. The body comes first: the other
+  // hooks may use what a transform found out about the document.
+  function render(src, partial, given) {
+    var cfg = config(partial);
+    var page = newPage(cfg, given);
+    var body = mdToHtml(src, cfg, page);
+    var items = collect("toolbar", cfg, page);
+    var css = collect("css", cfg, page);
+    return {
+      body: body,
       css: items ? TOOLBAR_CSS + (css ? "\n" + css : "") : css,
-      chrome: chrome(cfg, items),
+      chrome: chrome(cfg, items, page),
+      top: topPlace(cfg, page),
       attrs: htmlAttrs(cfg),
+      height: wishedHeight(body, cfg, page),
+      memory: newMemory(cfg, page),
       config: cfg
     };
   }
 
   // Page time: call init, route keys, run print. Only in a page that runs scripts.
-  function boot(doc, partial) {
-    var cfg = config(partial);
-    each("init", function (p) { p.init(doc, cfg); });
+  function boot(doc, partial, given) {
+    var cfg = config(partial), known = facts(given, cfg);
+    each("init", function (p) { p.init(doc, cfg, known); });
     doc.addEventListener("keydown", function (ev) {
       if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;
       var t = ev.target;
@@ -687,6 +828,10 @@
     DEFAULTS: DEFAULTS,
     ENUMS: ENUMS,
     RANGES: RANGES,
+    READING_KEYS: READING_KEYS,
+    headings: headings,
+    fingerprint: fingerprint,
+    escape: escapeText,
     config: config,
     register: register,
     plugins: function () { return plugins.map(function (p) { return p.id; }); },
