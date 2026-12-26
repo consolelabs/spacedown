@@ -28,6 +28,11 @@ const fixture = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", "t
   const h = height(fixture(f));
   check(f + " is guessed within 15 percent (" + h + " for " + real + ")", near(h, real));
 });
+const rows = (kind, n) => "$$\\begin{" + kind + "}" + Array(n).fill("1 & 2").join("\\\\") + "\\end{" + kind + "}$$\n";
+[["matrix", 4, 4, 607], ["pmatrix", 6, 3, 617], ["aligned", 5, 3, 617], ["cases", 3, 4, 571]].forEach(([kind, n, times, real]) => {
+  const h = height(rows(kind, n).repeat(times));
+  check("the rows of " + kind + " count at their height (" + h + " for " + real + ")", near(h, real));
+});
 check("code, a table, a list and a picture each add height", (() => {
   const base = height(some(3));
   return ["```\na\nb\nc\nd\n```", "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |", "- a\n- b\n- c\n- d", "![a](a.png)"]

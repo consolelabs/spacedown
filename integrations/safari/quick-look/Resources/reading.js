@@ -104,7 +104,7 @@
 
   function pictureCss(cfg) {
     var cli = cfg.surface === "cli", cap = CAPTIONS[cli ? cfg.theme : "panel"], alone = "p:has(>.sd-pic:only-child)";
-    var dark = "--sd-soft:#9b9ba3;--sd-hair:rgba(255,255,255,.2)", open = ".sd-pic>input:checked";
+    var dark = "--sd-soft:#9b9ba3;--sd-hair:rgba(255,255,255,.2)", open = "label.sd-pic>input:checked";
     return ".sd-gone{--sd-soft:#63636a;--sd-hair:rgba(0,0,0,.16)}" +
       '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]) .sd-gone{' + dark + "}}" +
       ':root[data-sd-appearance="dark"] .sd-gone{' + dark + "}" +
@@ -137,7 +137,8 @@
 
   // ---- Tables ----------------------------------------------------------------------------
 
-  var MIN_CHARS = 14; // a column of text is not pressed below this
+  var MIN_CHARS = 14; // a column of text is not pressed below this in a table that scrolls
+  var MAX_CELL = 4000; // a cell of more characters is no table text: its numbers are left alone
   var MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?";
   var DAY_OF = "\\d{1,2}(?:st|nd|rd|th|\\.)?";
   // Numbers, times and dates with a space or a hyphen a line could break at.
@@ -152,6 +153,20 @@
     return text.split("").reduce(function (sum, c) {
       return sum + (thin.test(c) ? 0.5 : small.test(c) ? 0.75 : broad.test(c) ? 1.5 : 1);
     }, 0);
+  }
+
+  // Give each piece from a start tag to its end tag to fn(match of the start, text between). The
+  // end is looked up, not matched, and one that is missing is looked for once: many start
+  // tags without an end take one pass.
+  function pieces(html, start, end, fn) {
+    var out = "", from = 0, none = {}, m;
+    while ((m = start.exec(html))) {
+      var close = end || "</" + m[1] + ">", at = none[close] ? -1 : html.indexOf(close, start.lastIndex);
+      if (at < 0) { none[close] = true; continue; }
+      out += html.slice(from, m.index) + fn(m, html.slice(start.lastIndex, at));
+      start.lastIndex = from = at + close.length;
+    }
+    return out + html.slice(from);
   }
 
   function textOf(html) {
@@ -176,7 +191,7 @@
 
   // Keep numbers, times and dates in one piece: the whole cell, or the words inside a longer one.
   function unbroken(attrs, body) {
-    if (!/\d/.test(body)) return [attrs, body]; // each of them has a digit
+    if (body.length > MAX_CELL || !/\d/.test(body)) return [attrs, body]; // each of them has a digit
     var whole = textOf(body);
     if (whole && whole.replace(UNBROKEN, "") === "") return [addClass(attrs, "sd-nb"), body];
     var code = 0;
@@ -200,12 +215,12 @@
   function wideTables(html, cfg, page) {
     if (html.indexOf('<table class="sd-wide">') < 0) return html;
     var windows = {}, naturals = {}, em = cfg.textSize * tableScale(cfg.theme);
-    html = html.replace(/<table class="sd-wide">([\s\S]*?)<\/table>/g, function (whole, inner) {
+    html = pieces(html, /<table class="sd-wide">/g, "</table>", function (table, inner) {
       var longest = [], piece = [], line = [];
-      inner = inner.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/g, function (row) {
+      inner = pieces(inner, /<tr\b[^>]*>/g, "</tr>", function (tr, row) {
         var i = 0;
-        return row.replace(/<(t[hd])\b([^>]*)>([\s\S]*?)<\/\1>/g, function (cell, tag, attrs, body) {
-          var length = textOf(body).length;
+        return tr[0] + pieces(row, /<(t[hd])\b([^>]*)>/g, "", function (cell, body) {
+          var tag = cell[1], attrs = cell[2], length = textOf(body).length;
           longest[i] = Math.max(longest[i] || 0, length);
           (body.indexOf("<br") < 0 ? [length] : body.split(/<br\b[^>]*>/).map(function (l) { return textOf(l).length; }))
             .forEach(function (n) { line[i] = Math.max(line[i] || 0, n); });
@@ -214,7 +229,7 @@
           i++;
           var kept = unbroken(attrs, body);
           return "<" + tag + kept[0] + ">" + kept[1] + "</" + tag + ">";
-        });
+        }) + "</tr>";
       });
       var floors = longest.map(function (n) { return Math.min(MIN_CHARS, Math.max(1, n)); });
       inner = inner.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/, function (row) {
@@ -254,6 +269,7 @@
   }
 
   var TABLE = "table:not(.sd-frontmatter):not(.sd-data)";
+  var CENTRED = "{transform:translateX(calc(var(--sd-way,-1)*50%))}";
   var RULE = { ia: "var(--ia-table-rule)", paper: "var(--paper-rule-strong)", tm: "var(--tm-fg4)" };
   // The marks sit on the thead: the core and the browser page know the table tag as it is.
   function marked(cls) { return TABLE + ":has(>." + cls + "):not(li *,blockquote *,details *,td *)"; }
@@ -275,21 +291,30 @@
       css += ":root{--sd-room:calc(100vw - 58px)}" +
         (cli ? "html.sd-has-toc:not(.sd-toc-collapsed){--sd-room:calc(100vw - 312px)}" : "") +
         "table:has(>.sd-full) :is(th,td){min-width:0!important}.sd-nb{white-space:nowrap}" +
-        marked("sd-full") + "{position:relative;z-index:1;left:50%;margin-left:0;transform:translateX(calc(-50% - 9px));width:max-content;" +
+        // In right to left text the place of a table counts from its right edge: there "right"
+        // wins over "left", and the table goes back the other way.
+        '[dir="rtl" i]{--sd-way:1}[dir="ltr" i]{--sd-way:-1}[dir="auto" i]:dir(rtl){--sd-way:1}[dir="auto" i]:dir(ltr){--sd-way:-1}' +
+        marked("sd-full") + "{position:relative;z-index:1;left:50%;right:50%;margin-left:0;transform:translateX(calc(var(--sd-way,-1)*50% - 9px));width:max-content;" +
         // All or nothing: the text column, or the whole window as soon as the table is wider.
         "min-width:clamp(100%,calc((var(--sd-natural) - 100%)*999),var(--sd-room));" +
         "max-width:var(--sd-room)!important}#sd-present:checked~.sd-slide{--sd-room:100%}";
       reading.naturals.forEach(function (n) { css += "table:has(>.sd-o" + n + "){--sd-natural:" + n + "px}"; });
-      if (cli) css += marked("sd-full") + ".sd-fit{transform:translateX(-50%)}";
-      for (var n = 1; n <= MIN_CHARS; n++) css += "table .sd-full .sd-m" + n + "{min-width:" + n + "ch!important}";
+      if (cli) css += marked("sd-full") + ".sd-fit" + CENTRED;
+      // The floors are for a table in its own box. In one that fits, a column may shrink to its
+      // longest word, and the room goes to the columns with long text.
+      for (var n = 1; n <= MIN_CHARS; n++) css += "table:not(.sd-loose) .sd-full .sd-m" + n + "{min-width:" + n + "ch!important}";
       if (!cli) {
         reading.windows.forEach(function (w) {
           css += "@media (min-width:" + w + "px){" + inWindow(marked("sd-w" + w) + ".sd-wide", 37, rule) +
-            marked("sd-w" + w) + ".sd-wide{transform:translateX(-50%);border-image:none}}";
+            marked("sd-w" + w) + ".sd-wide" + CENTRED + marked("sd-w" + w) + ".sd-wide{border-image:none}" +
+            marked("sd-w" + w) + ".sd-wide .sd-full :is(th,td){min-width:0!important}}";
         });
       }
     }
-    return "@media screen{" + css + "}";
+    // A narrow window: every table on the page itself is a box that scrolls sideways (present.js),
+    // so the place of its header counts from the table, not from the window.
+    var narrow = "#sd-present:not(:checked)~.sd-slide>" + TABLE + " thead th";
+    return "@media screen{" + css + "@media (max-width:600px){" + narrow + "{top:0}" + narrow + "::before{content:none}}}";
   }
 
   // ---- Line on top -----------------------------------------------------------------------
@@ -409,11 +434,12 @@
   // arrow is only in the CSS. --sd-in is where the line starts, in characters.
   function wrapCode(html) {
     if (html.indexOf("<pre") < 0) return html;
-    return html.replace(/(<pre(?: class="([^"]*)")?><code[^>]*>)([\s\S]*?)(<\/code><\/pre>)/g, function (whole, head, cls, code, foot) {
-      var lines = code.split("\n"), open = [];
+    var foot = "</code></pre>";
+    return pieces(html, /<pre(?: class="([^"]*)")?><code[^>]*>/g, foot, function (pre, code) {
+      var head = pre[0], cls = pre[1], lines = code.split("\n"), open = [];
       var drawn = /\bsd-boxdraw\b/.test(cls || "") ||
         lines.filter(function (l) { return DRAWN_LINE.test(textOf(l)); }).length > 1;
-      if (drawn || !lines.some(function (l) { return textOf(l).length > SHORT_LINE; })) return whole;
+      if (drawn || !lines.some(function (l) { return textOf(l).length > SHORT_LINE; })) return head + code + foot;
       var ends = lines[lines.length - 1] === "";
       if (ends) lines.pop();
       return head + lines.map(function (line, i) {
@@ -496,7 +522,7 @@
   // Measure each table: does it fit, and does the page's toolbar stand over its header?
   function fitTables(doc) {
     var win = doc.defaultView, all = Array.prototype.slice.call(doc.querySelectorAll(TABLE));
-    all.forEach(function (t) { t.classList.remove("sd-scroll", "sd-low"); t.classList.add("sd-fit"); });
+    all.forEach(function (t) { t.classList.remove("sd-scroll", "sd-low", "sd-loose"); t.classList.add("sd-fit"); });
     var bar = doc.querySelector(".sd-toolbar"), edge = bar ? bar.getBoundingClientRect().left : Infinity;
     all.map(function (t) {
       var around = win.getComputedStyle(t.parentNode), max = win.getComputedStyle(t).maxWidth;
@@ -505,8 +531,9 @@
       var at = t.getBoundingClientRect();
       return [t, at.width > room + 1, at.right > edge];
     }).forEach(function (r) {
-      if (r[1]) { r[0].classList.remove("sd-fit"); r[0].classList.add("sd-scroll"); }
-      else if (r[2]) r[0].classList.add("sd-low");
+      if (r[1]) { r[0].classList.remove("sd-fit"); r[0].classList.add("sd-scroll"); return; }
+      r[0].classList.add("sd-loose");
+      if (r[2]) r[0].classList.add("sd-low");
     });
   }
 

@@ -13,7 +13,7 @@
   var SD = global.SD;
   var FEWEST = 3; // headings a document needs to get an outline
   var DEEPEST = 3; // the last heading level in the list
-  var OPEN = "#sd-outline:checked ~ ";
+  var OURS = "body>", OPEN = OURS + "#sd-outline:checked ~ "; // a document may write the same names
 
   var LIGHT = "--sd-ol-btn:#e7e7e9;--sd-ol-btn-ink:#1a1a1a;--sd-ol-on:#1a1a1a;--sd-ol-on-ink:#fff;" +
     "--sd-ol-ground:#fff;--sd-ol-ink:#33363d;--sd-ol-hover:rgba(0,0,0,.06);" +
@@ -29,23 +29,27 @@
     ".sd-ol-btn{padding:3px 9px;border:1px solid transparent;border-radius:4px;cursor:pointer;" +
       "background:var(--sd-ol-btn);color:var(--sd-ol-btn-ink);user-select:none;-webkit-user-select:none}",
     OPEN + ".sd-ql-toolbar .sd-ol-btn{background:var(--sd-ol-on);color:var(--sd-ol-on-ink)}",
-    ".sd-ol-away,.sd-ol{display:none}",
+    OURS + ".sd-ol-away," + OURS + ".sd-ol{display:none}",
     // Under the toolbar (10), over the page.
     OPEN + ".sd-ol-away{display:block;position:fixed;inset:0;z-index:8}",
     OPEN + ".sd-ol{display:block;position:fixed;top:38px;right:12px;z-index:9;box-sizing:border-box;" +
       "width:252px;max-height:calc(100vh - 50px);overflow-y:auto;overscroll-behavior:contain;padding:6px;" +
       "border-radius:10px;background:var(--sd-ol-ground);color:var(--sd-ol-ink);box-shadow:var(--sd-ol-shadow);" +
       "font:13px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:normal}",
-    "#sd-outline ~ .sd-ol a{display:block;padding:5px 10px;border-radius:5px;color:inherit;" +
+    OURS + "#sd-outline ~ .sd-ol a{display:block;padding:5px 10px;border-radius:5px;color:inherit;" +
       "text-decoration:none;overflow-wrap:anywhere}",
-    "#sd-outline ~ .sd-ol a:hover{background:var(--sd-ol-hover)}",
-    "#sd-outline ~ .sd-ol .sd-ol-2{padding-left:22px}",
-    "#sd-outline ~ .sd-ol .sd-ol-3{padding-left:34px}",
-    "#sd-outline ~ .sd-ol .sd-ol-title{font-weight:600}",
+    OURS + "#sd-outline ~ .sd-ol a:hover{background:var(--sd-ol-hover)}",
+    OURS + "#sd-outline ~ .sd-ol .sd-ol-2{padding-left:22px}",
+    OURS + "#sd-outline ~ .sd-ol .sd-ol-3{padding-left:34px}",
+    OURS + "#sd-outline ~ .sd-ol .sd-ol-title{font-weight:600}",
     // A heading that was jumped to stands clear of the toolbar.
     "h1,h2,h3{scroll-margin-top:44px}",
     "@media print{" + OPEN + ".sd-ol-away," + OPEN + ".sd-ol{display:none}}"
   ].join("\n");
+
+  // A heading with the id of a control: a link would stop at the control, so the heading gets
+  // an id from SD.headings like one without.
+  var TAKEN = /(<h[1-6]\b[^<>]*?)\sid\s*=\s*(["']?)sd-(?:outline|xray|present)\2(?=[\s\/>])/gi;
 
   // The CLI builds nav#TOC for its own page, and a bare body gets nothing added.
   function wanted(cfg, page) {
@@ -64,7 +68,7 @@
 
     transform: function (html, cfg, page) {
       if (!wanted(cfg, page)) return html;
-      var found = SD.headings(html);
+      var found = SD.headings(html.replace(TAKEN, "$1"));
       var list = found.headings.filter(function (h) { return h.level <= DEEPEST && h.text.trim() !== ""; });
       if (list.length < FEWEST) return html;
       page.outline = list;

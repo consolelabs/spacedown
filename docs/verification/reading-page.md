@@ -113,9 +113,82 @@ Exit: 0 (green after the restore)
 Verdict: RED, as expected
 ```
 
+## After the review
+
+A review of this page found nine points. Each has a test that was red before its change.
+
+| Found | Now |
+|---|---|
+| Up to 600 points the header of a table lay on its first row | it stands at the top of its table there, and stays in view from 601 points on |
+| A wide table in right to left text lost its last column, in the preview and in the browser page | it takes the whole window, 29 points free on each side |
+| A document could open the layer of a larger picture | only the switch around our own pictures opens it |
+| A `<noscript>`, `<iframe>`, `<xmp>`, `<noembed>` or `<noframes>` moved the marks of the browser page | what stands in them is no passage |
+| Many start tags without an end took over 20 times as long as on `main` | each end tag is looked for once |
+| A document could show a false outline list | the list opens only at body level |
+| A heading with the id of a control had a dead line in the outline | such a heading gets an id of ours |
+| The guess for matrix formulas and callouts was up to 29 percent off | within 15 percent, and closer for text with formulas |
+| Each column of a wide table kept 14 characters, so the last one was narrow | in a table that fits, a column shrinks to its longest word; numbers, times and dates stay whole |
+
+![Before and after: a narrow window, right to left text, the columns of a wide table](reading-page/tables.png)
+
+```
+Command: node docs/verification/reading-page/browser-check.js
+Exit: 0
+Output: browser: PASS (48 checks: the preview and the browser page, in Chromium and in the WebKit of macOS, off screen)
+Verdict: PASS
+```
+
+```
+Command: node docs/verification/opening/heights.js [theme]
+Exit: 0 for each of the five
+Output:
+ia 18: 132 documents. Window: 0 over 15%, worst +3.1%.
+tm 18: 132 documents. Window: 0 over 15%, worst -7.1%.
+paper 18: 132 documents. Window: 0 over 15%, worst +7.6%.
+read 18: 132 documents. Window: 0 over 15%, worst -7.1%.
+mono 18: 132 documents. Window: 0 over 15%, worst -3.8%.
+Verdict: PASS
+```
+
+Time to render 0.1 MB in JavaScriptCore without its compiler, one run each on a busy machine. "Before" is this page before the review.
+
+| Text | main | Before | Now |
+|---|---|---|---|
+| `<table class="sd-wide">` repeated | 24 ms | 1708 ms | 36 ms |
+| `<tr><td>x` repeated in such a table | 49 ms | 2758 ms | 85 ms |
+| One cell of `1 000 ` repeated | 50 ms | 302 ms | 99 ms |
+| `<p a="` repeated | 3791 ms | 28440 ms | 3926 ms |
+| `<pre><code>` repeated | 3894 ms | 8765 ms | 3956 ms |
+| Prose, lists, tables, code | 125 ms | 180 ms | 187 ms |
+
+In a cell of more than 4000 characters, numbers may break at the end of a line.
+
+The new tests on the code before the review:
+
+```
+Command: node docs/verification/reading-page/browser-check.js
+Exit: 1
+Output: browser: 36 FAILED
+Command: node integrations/safari/quick-look/test-reading.js (also test-changes.js, test-opening.js, test-outline.js)
+Exit: 1 for each of the four
+Verdict: RED, as expected
+```
+
+```
+Command: node integrations/safari/quick-look/test-changes.js
+Exit: 0 (green before the mutation)
+Mutation: the browser page counts what stands in a noscript again
+Exit: 1 (under the mutation)
+Output: FAIL: changed: its passages, footnotes too, and the number for the line
+Restore: git checkout HEAD -- integrations
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
+
 ## Known and left
 
 - `spacedown --shot` still warns about a wide table that now fits the window. The corrected measure is ready, but one check in `tests/smoke.sh` asks for that warning on a table that fits now, and that file is frozen: it needs a contract pull request first.
+- The Copy button gives four spaces for a tab at the start of a line, because the Markdown engine writes the text of a code block that way, as before.
 - The heights and the browser page were measured in Chromium, the pictures come from the WebKit of macOS, off screen.
 
 ## Still to be seen in the live panel
@@ -129,4 +202,5 @@ for t in integrations/safari/quick-look/test-*.js; do node $t; done
 export SPACEDOWN_TEST_BROWSER=<a Chromium-family browser>
 node docs/verification/opening/heights.js
 node docs/verification/opening/browser-check.js
+node docs/verification/reading-page/browser-check.js
 ```

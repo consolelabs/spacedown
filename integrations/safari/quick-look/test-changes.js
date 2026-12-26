@@ -212,6 +212,21 @@ console.log("memory (G10)");
   check("a document too long to keep is a first open each time", big.memory === "{}" && big.open(many("b"), 1).changes.count === 0);
 }
 
+// ---- broken HTML ----
+{
+  const text = (last) => "# T\n\n<xmp><p>a</p></xmp>\n\n<p class=it's>One</p>\n\n<p title='x'>Two</p>\n\n" + last + "\n", r = reader();
+  r.open(text("Three"), 0);
+  const now = r.open(text("Four"), 1);
+  check("a quote without an end hides no passage after it, and an xmp has none", same(now.marks, ["Four"]) && now.body.includes("<xmp><p>a</p></xmp>"), JSON.stringify(now.marks));
+  // Before, the first took over 20 times as long.
+  [["quotes", '<p a="'], ["end tags", "<blockquote>", "</p>"], ["tables", "<table>"]].forEach(([name, tag, end = ""]) => {
+    const n = Math.ceil(1e5 / (tag + end).length), src = tag.repeat(n) + end.repeat(n), from = Date.now();
+    SD.plugin("changes").transform(src, SD.config({}), { facts: { now: T0, memory: null } });
+    const ms = Date.now() - from;
+    check("many " + name + " without a partner take one pass (" + ms + " ms)", ms < 500);
+  });
+}
+
 // ---- many edits on the fixtures, against lists of passages ----
 console.log("random edits");
 {
@@ -399,7 +414,8 @@ async function pageTest() {
   if (!browser || process.platform !== "darwin") { console.log("  skip: no headless Chromium-family browser found"); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-changes-"));
   const doc = path.join(dir, "trip.md"), copy = path.join(dir, "copy.md");
-  const LONG = TRIP + "\n- outer\n  - inner\n\n1. first\n\n   second\n\nText with a note[^a] and one[^b].\n\n[^a]: The first note.\n[^b]: The second note.\n";
+  // What a browser reads as plain text is no passage: the marks after it stay where they belong.
+  const LONG = TRIP + "\n<noscript><p>x</p></noscript>\n\n<iframe><p>x</p></iframe>\n\n<xmp><p>x</p></xmp>\n\n- outer\n  - inner\n\n1. first\n\n   second\n\nText with a note[^a] and one[^b].\n\n[^a]: The first note.\n[^b]: The second note.\n";
   const LONG2 = LONG.replace("small island", "large island").replace("17:30", "18:10").replace("- outer", "- outer two").replace("done\n", "done # all\n").replace("The second note", "Another note").replace("| Leaves |", "| Departs |");
   // [what, text, minute, more]: each is one page; the browser goes from one to the next.
   const steps = [

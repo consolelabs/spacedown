@@ -23,7 +23,7 @@ check("the Outline button stands left of X-ray",
   page.chrome.indexOf(">Outline</label>") < page.chrome.indexOf('class="sd-xr-toggle"'));
 check("the switch, the list and the cover are at body level, before the toolbar",
   /^<input type="checkbox" id="sd-outline" hidden><label class="sd-ol-away" for="sd-outline"[^>]*><\/label><nav /.test(page.chrome));
-check("the list starts closed", !/id="sd-outline"[^>]*checked/.test(page.chrome) && /\.sd-ol-away,\.sd-ol\{display:none\}/.test(page.css));
+check("the list starts closed", !/id="sd-outline"[^>]*checked/.test(page.chrome) && /body>\.sd-ol-away,body>\.sd-ol\{display:none\}/.test(page.css));
 check("the list holds headings of level 1 to 3 in order",
   JSON.stringify(items.map((i) => i.text)) === '["Trip","Before we go","Bags","The route"]');
 check("deeper headings step in, only the title is bold",
@@ -55,11 +55,17 @@ const own = SD.render('<h2 id="50%25 &quot;x">One</h2>\n\n## Two\n\n## Three', {
 check("an id of the document cannot leave the link", links(own).length === 3 &&
   links(own)[0].href === "50%2525 &quot;x");
 
+const taken = SD.render('<h1 id="sd-outline">One</h1>\n\n<h2 class="a" id=sd-xray>Two</h2>\n\n<h2 id=\'sd-present\'>Three</h2>\n\n<h2 id="sd-present-2">Four</h2>', {});
+check("a heading with the id of one of our controls gets another, and its link", links(taken).map((i) => i.href).join() === "sd-h-one,sd-h-two,sd-h-three,sd-present-2" &&
+  links(taken).every((i) => taken.body.split(' id="' + i.href + '"').length === 2) && !/id=.?sd-(outline|xray|present)\b(?!-)/.test(taken.body));
+check("a list a document writes does not open as ours", page.css.split("\n").filter((rule) => /\.sd-ol(-away)?[ {]/.test(rule))
+  .every((rule) => /^(@media print\{)?body>/.test(rule)));
+
 check("neither button nor list is printed",
-  /@media print\{#sd-outline:checked ~ \.sd-ol-away,#sd-outline:checked ~ \.sd-ol\{display:none\}\}/.test(page.css) &&
+  /@media print\{body>#sd-outline:checked ~ \.sd-ol-away,body>#sd-outline:checked ~ \.sd-ol\{display:none\}\}/.test(page.css) &&
   /@media print\{\.sd-ql-toolbar\{display:none\}\}/.test(page.css));
 check("no script and no address outside the page", !/<script|\son\w+=|https?:|url\(/i.test(page.chrome) &&
-  !/https?:|url\(/i.test(/--sd-ol-btn[\s\S]*?@media print\{#sd-outline[^\n]*/.exec(page.css)[0]));
+  !/https?:|url\(/i.test(/--sd-ol-btn[\s\S]*?@media print\{body>#sd-outline[^\n]*/.exec(page.css)[0]));
 check("no hook failed", SD.errors.length === 0);
 
 if (fail) { console.error("\noutline: " + fail + " FAILED"); process.exit(1); }

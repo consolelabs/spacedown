@@ -74,6 +74,8 @@ r = show("[![Map](map.svg)](https://example.com)", { state: "ok" });
 check("a picture inside a link keeps its link", /<a href="https:\/\/example\.com"><img [^>]*><\/a>/.test(r.body) && !r.body.includes("sd-pic"));
 r = show("[link](x) ![Map](map.svg)", { state: "ok" });
 check("a picture after a link still opens", r.body.includes("sd-pic"));
+check("only our own switch opens a picture, not one a document writes",
+  r.css.includes("label.sd-pic>input:checked+img{") && !/[^l]\.sd-pic>input:checked/.test(r.css));
 check("an img in code or a comment is left alone",
   !/sd-pic/.test(show("`<img src=\"a.png\">`\n\n<!-- <img src=\"a.png\"> -->", { state: "ok" }).body));
 
@@ -122,6 +124,17 @@ check("a row that is marked as new is treated as any other row", (() => {
 })());
 check("a table in its own box leaves room on its left for the bar of a new row",
   /\.sd-wide\{display:block;[^}]*padding-left:18px;margin-left:-18px/.test(SD.render(trip).css));
+check("in a table that fits, a column may shrink to its longest word", new RegExp("@media \\(min-width:" + from(trip) + "px\\)\\{.*?\\.sd-full :is\\(th,td\\)\\{min-width:0!important\\}").test(r.css) &&
+  SD.render(trip, { surface: "cli" }).css.includes("table:not(.sd-loose) .sd-full .sd-m14{min-width:14ch!important}"));
+const inside = (css, rule) => css.slice(css.indexOf("@media (max-width:600px)")).includes(rule);
+check("up to 600 points a table scrolls in its own box, so its header stops at the top of the table", [{}, { surface: "cli" }].every((s) => {
+  const css = SD.render("| a | b |\n|---|---|\n| 1 | 2 |\n", s).css, own = "#sd-present:not(:checked)~.sd-slide>table:not(.sd-frontmatter):not(.sd-data) thead th";
+  return inside(css, own + "{top:0}" + own + "::before{content:none}");
+}));
+check("in right to left text a wide table goes to the other side of its place", [{}, { surface: "cli" }].every((s) => {
+  const css = SD.render(trip, s).css;
+  return /left:50%;right:50%;[^}]*transform:translateX\(calc\(var\(--sd-way,-1\)\*50% - 9px\)\)/.test(css) && css.includes('[dir="rtl" i]{--sd-way:1}');
+}));
 const right = SD.render(trip.replace("|---|", "|---:|")).body;
 check("a column keeps its alignment", /<th[^>]* align="right"/.test(right));
 check("body only (Word export): nothing is added", (() => {
@@ -184,6 +197,19 @@ check("tags without an end take one pass", ["<pre>", "<code ", "<!--", "<math>"]
   SD.plugin("reading").transform(tag.repeat(100000), SD.config({ wrapCode: false, wideTables: false }), { facts: {}, pictures: () => ({}) });
   return Date.now() - from < 1000;
 }));
+
+// Many start tags and no end: about as fast as the page without these parts. The factor is wide,
+// the machine may be busy; before, each of these took over 20 times as long.
+[["tables", '<table class="sd-wide">'], ["rows", "<tr><td>x", '<table class="sd-wide">'], ["cells", "<th>", '<table class="sd-wide"><tr>', "</td></tr></table>"],
+  ["code", "<pre><code>"]].forEach(([name, tag, before = "", after = ""]) => {
+  const src = before + tag.repeat(Math.ceil(2e5 / tag.length)) + after, cfg = SD.config({}), page = { facts: {}, reading: {}, pictures: () => ({}) };
+  const from = Date.now();
+  SD.plugin("reading").transform(src, cfg, page);
+  SD.plugin("opening").height(src, cfg, page);
+  const ms = Date.now() - from;
+  check(name + " without an end take one pass (" + ms + " ms)", ms < 700);
+});
+check("a very long cell of numbers does not grow", SD.render(trip.replace("Thursday", "1 000 ".repeat(5000))).body.length < 40000);
 
 // ---- Long lines of code ----
 const codeOf = (html) => /<code[^>]*>([\s\S]*?)<\/code>/.exec(html)[1];

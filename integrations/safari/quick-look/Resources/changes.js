@@ -43,12 +43,14 @@
   // What stands in these is not text of the document. The number of a footnote (a) changes
   // with every note above it.
   var SKIP = { script: /<\/script/gi, style: /<\/style/gi, textarea: /<\/textarea/gi, title: /<\/title/gi,
-    template: /<\/template/gi, button: /<\/button/gi, a: /<\/a/gi };
+    template: /<\/template/gi, button: /<\/button/gi, a: /<\/a/gi,
+    // A browser reads what stands in these as plain text.
+    iframe: /<\/iframe/gi, xmp: /<\/xmp/gi, noembed: /<\/noembed/gi, noframes: /<\/noframes/gi };
   // The tags that say where a passage starts, ends or changes. All others stay in the text and
   // go in one step at the end (plain): code and formulas are mostly tags, and the script
   // engine of the preview may run without its compiler, where each step here counts.
   // TAG looks at the first letter only, a longer pattern takes three times as long.
-  var TAG = /<(?:!--|span class="katex">|(\/?)([abhiloptu][a-z0-9]*|script|style)(?=[\s\/>]))/gi;
+  var TAG = /<(?:!--|span class="katex">|(\/?)([abhiloptu][a-z0-9]*|script|style|xmp|noembed|noframes)(?=[\s\/>]))/gi;
   var KNOWN = {};
   [PASSAGE, BOX, SKIP, { input: 1, img: 1 }].forEach(function (names) {
     Object.keys(names).forEach(function (name) { KNOWN[name] = 1; });
@@ -95,12 +97,13 @@
   // (a paragraph, code, an inner list) is not part of it. All text in a table row is the row.
   // The label of a callout ("Note") belongs to the first passage of the callout.
   function passages(html) {
-    var all = [], open = [], lists = 0, quotes = 0, label = null, n = -1, from = 0, m, tag;
+    var all = [], open = [], count = {}, lists = 0, quotes = 0, label = null, n = -1, from = 0, broken = false, m, tag;
 
     // The passage that text or a block at this place belongs to.
-    function holder() {
-      for (var i = open.length - 1; i >= 0; i--) if (open[i].passage) return open[i].passage;
-      return null;
+    function holder() { return open.length ? open[open.length - 1].holder : null; }
+    function start(tag, n, passage) {
+      count[tag] = (count[tag] || 0) + 1;
+      open.push({ tag: tag, n: n, passage: passage, holder: passage || holder() });
     }
     function add(s) {
       var p = holder();
@@ -108,6 +111,7 @@
     }
     function closeLast(at, end) {
       var o = open.pop(), p = o.passage;
+      count[o.tag]--;
       if (p && p.n === o.n) {
         p.end = end;
         if (!p.own) p.own = at;
@@ -117,6 +121,7 @@
     }
     // Close the last open tag of this name, and what is still open in it.
     function close(tag, limit, at, end) {
+      if (!count[tag]) return;
       for (var i = open.length - 1; i >= 0 && !(limit && limit[open[i].tag]); i--) {
         if (open[i].tag !== tag) continue;
         while (open.length > i + 1) closeLast(at, at);
@@ -143,9 +148,17 @@
       }
       from = TAG.lastIndex + 1;
       if (html.charAt(from - 1) !== ">") {
+        // A quote without an end: from there on a tag ends at the next ">", and without one
+        // there is no more text. So the end of the document is looked for once.
         ATTRS.lastIndex = from - 1;
-        var rest = ATTRS.exec(html);
-        if (rest) { attrs = rest[0].slice(0, -1); from = ATTRS.lastIndex; }
+        var rest = broken ? null : ATTRS.exec(html);
+        if (!rest) {
+          broken = true;
+          ATTRS.lastIndex = html.indexOf(">", from - 1) + 1;
+          if (!ATTRS.lastIndex) break;
+        }
+        attrs = html.slice(from - 1, ATTRS.lastIndex - 1);
+        from = ATTRS.lastIndex;
       }
       TAG.lastIndex = from;
       if (m[1]) {
@@ -173,7 +186,7 @@
       if (BOX[tag]) {
         if (tag === "ul" || tag === "ol") lists++;
         if (tag === "blockquote") quotes++;
-        open.push({ tag: tag, n: -1, passage: null });
+        start(tag, -1, null);
         continue;
       }
       n++;
@@ -181,7 +194,7 @@
       if (firstParagraph) {
         // The paragraph takes the place of its item. Text after it in the item is nobody's.
         for (var i = open.length - 1; open[i].passage !== up; i--);
-        open[i].passage = { tag: "li", n: -1, own: at, text: "" };
+        open[i].passage = open[i].holder = { tag: "li", n: -1, own: at, text: "" };
         up.tag = tag; up.attrs = attrs; up.n = n; up.at = at; up.inside = from;
       } else if (!up || item) {
         passage = { n: n, tag: tag, attrs: attrs, at: at, inside: from, own: 0, end: 0,
@@ -190,7 +203,7 @@
         else if (tag === "p" && /\sclass="sd-callout-head"/.test(attrs)) label = passage;
         all.push(passage);
       }
-      open.push({ tag: tag, n: n, passage: passage });
+      start(tag, n, passage);
     }
     while (open.length) closeLast(html.length, html.length);
 
@@ -424,9 +437,10 @@
     var skipped = Object.keys(SKIP).filter(function (tag) { return tag !== "a"; }).join(",") + ",.sd-aside";
     // The text of the document: the slides of present.js, and the notes under it.
     doc.querySelectorAll("body > .sd-slide, body > #footnotes").forEach(function (root) {
-      // Words Spacedown adds, such as the box for a missing picture, are not the document's.
+      // Words Spacedown adds, such as the box for a missing picture, are not the document's. A
+      // noscript is text here; only the preview, which runs no script, shows what is in it.
       var copy = root.cloneNode(true);
-      copy.querySelectorAll(".sd-aside").forEach(function (el) { el.remove(); });
+      copy.querySelectorAll(".sd-aside,noscript").forEach(function (el) { el.remove(); });
       html += copy.outerHTML;
       root.querySelectorAll(names).forEach(function (el) {
         if (!el.closest(skipped)) elements.push({ el: el, root: root });

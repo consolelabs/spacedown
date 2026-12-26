@@ -16,6 +16,7 @@
 
   var WINDOW = 820, SIDES = 52; // the window, and the side padding of html
   var ENOUGH = 5000; // far past the tallest window the rest no longer matters
+  var MAX_CELL = 20000; // characters of a cell; the rest cannot change the height of the window
 
   // Mean advance of a letter, a space, a capital and a bold letter.
   var IA = [0.572, 0.45, 0.61, 0.575], SERIF = [0.484, 0.24, 0.68, 0.56], MONO = [0.6, 0.6, 0.6, 0.6];
@@ -92,24 +93,31 @@
   }
 
   // Height of a formula in em, from its MathML: a fraction or a limit stacks its parts, a
-  // matrix its rows, anything else is as tall as its tallest part.
+  // matrix its rows (those of aligned and cases stand further apart), anything else is as tall
+  // as its tallest part.
   function mathHeight(html) {
     var stack = [{ parts: [] }], re = /<annotation[\s\S]*?<\/annotation>|<(\/?)(m\w+)[^>]*?(\/?)>/g, m;
     while ((m = re.exec(html))) {
       if (!m[2] || m[3]) continue;
-      if (!m[1]) { stack.push({ name: m[2], parts: [] }); continue; }
+      if (!m[1]) { stack.push({ name: m[2], parts: [], open: /rowspacing="0\.(25|36)/.test(m[0]) }); continue; }
       if (stack.length < 2) break;
-      var node = stack.pop(), parts = node.parts, sum = 0, most = 0;
+      var node = stack.pop(), parts = node.parts, sum = 0, most = 0, rows = 0;
       parts.forEach(function (h) {
         if (h > 1.25 && node.name === "mfrac") h *= 0.7; // set smaller inside a fraction
         sum += h; most = Math.max(most, h);
+        rows += Math.max(node.open ? 1.54 : 1.28, 0.7 * h);
       });
-      var tall = !parts.length ? 1.25 : node.name === "mfrac" ? 0.9 * sum : node.name === "mtable" ? 0.7 * sum
+      var tall = !parts.length ? 1.25 : node.name === "mfrac" ? 0.9 * sum : node.name === "mtable" ? rows
         : /^m(under|over|underover)$/.test(node.name) ? parts[0] + 0.8 * (parts.length - 1)
           : /^msu/.test(node.name) ? parts[0] + 0.2 : most;
       stack[stack.length - 1].parts.push(tall);
     }
     return Math.max.apply(null, [1.25].concat(stack[0].parts));
+  }
+
+  // The text up to the last of these end tags. No piece ends behind it, so nothing looks for one.
+  function ended(html, a, b) {
+    return html.slice(0, Math.max(html.lastIndexOf(a) + a.length, b ? html.lastIndexOf(b) + b.length : 0));
   }
 
   // Code and what reading.js keeps in one piece (sd-nb) has no place to break at.
@@ -120,15 +128,18 @@
   }
 
   // Automatic table layout: each column between its longest word and its longest cell.
-  function tableHeight(html, width, em, pictures) {
+  function tableHeight(html, width, em, pictures, fits) {
     var full = /<thead class="sd-full/.test(html);
     if (/sd-wide/.test(html)) html = solidCells(html);
     var props = /^<table[^>]*sd-frontmatter/.test(html), pad = props ? 14 : em, columns = [];
-    var rows = (html.match(/<tr\b[\s\S]*?<\/tr>/g) || []).map(function (row) {
+    var rows = (ended(html, "</tr>").match(/<tr\b[\s\S]*?<\/tr>/g) || []).map(function (row) {
+      row = ended(row, "</td>", "</th>");
       var cells = [], re = /<t[hd]\b([^>]*)>([\s\S]*?)<\/t[hd]>/g, m;
       while ((m = re.exec(row))) {
+        m[2] = m[2].slice(0, MAX_CELL);
         var key = props && !cells.length, size = key ? 13 : em, side = props && !key ? 2 * pad : pad;
-        var floor = (full ? /\bsd-m(\d+)/ : /min-width:(\d+)ch/).exec(m[1]), text = plain(m[2].replace(/<br\s*\/?>/g, "\n"));
+        // In a table that fits the window a column may shrink to its longest word.
+        var floor = !fits && (full ? /\bsd-m(\d+)/ : /min-width:(\d+)ch/).exec(m[1]), text = plain(m[2].replace(/<br\s*\/?>/g, "\n"));
         var longest = function (parts) {
           return parts.reduce(function (w, p) { return Math.max(w, wordWidth(p, MONO) * size); }, 0);
         };
@@ -250,7 +261,8 @@
       var tall = mathHeight(part) * box.size;
       box.words = true;
       if (/^<span class="katex-display/.test(part)) { flush(); solid(tall); space(0.15 * em); return; }
-      text().add(plain(part.replace(/<annotation[\s\S]*?<\/annotation>/g, "")).length * 0.5 * box.size, Math.max(tall, height()));
+      // KaTeX writes the letters twice, for the eye and for a screen reader.
+      text().add(plain(part.replace(/<annotation[\s\S]*?<\/annotation>/g, "")).length * 0.3 * box.size, Math.max(tall, height()));
     }
 
     var re = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^'"<>])*)>|[^<]+|</gi, m;
@@ -277,11 +289,12 @@
       else if (name === "table") {
         var props = /sd-frontmatter/.test(tag), size = em * (props ? 0.875 : theme.table), room = column - box.left;
         var natural = /\bsd-o(\d+)/.exec(whole), needs = /\bsd-w(\d+)/.exec(whole);
+        var fits = !!needs && +needs[1] <= WINDOW && boxes.length === 1;
         if (natural && +natural[1] > room && boxes.length === 1) room = WINDOW - FREE;
-        var high = tableHeight(whole, room, size, pictures);
+        var high = tableHeight(whole, room, size, pictures, fits);
         flush();
         // The height of such a box follows the window, so it is settled at the end.
-        if (/sd-wide/.test(tag) && !(needs && +needs[1] <= WINDOW && boxes.length === 1)) {
+        if (/sd-wide/.test(tag) && !fits) {
           boxed.push(high);
           high = Math.min(high, BOX * TALLEST);
         }
@@ -316,7 +329,7 @@
       } else if (/class="sd-line"/.test(tag)) {
         push(name, { size: 0.76 * em, line: 1.6, below: 1.444 * em }); // the line on top
       } else if (name === "p") {
-        push(name, caption ? { size: 0.82 * em, line: 1.5, below: 1.312 * em } : { below: (box.name === "li" ? 0.7 : 1.6) * em });
+        push(name, caption ? { size: 0.82 * em, line: 1.5, below: 1.312 * em } : { below: /sd-callout-head/.test(tag) ? 4 : (box.name === "li" ? 0.7 : 1.6) * em });
         caption = false;
       } else if (name === "ul" || name === "ol") {
         push(name, box.name === "li" ? { left: 2.2 * em, above: 0.2 * em }
