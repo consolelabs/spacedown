@@ -10,7 +10,7 @@
 # and the CLI page (spacedown --offline --shot) both typeset the math fixture, with every
 # KaTeX font the page uses loaded and none failed. The panel page keeps its CSP; a font the CSP
 # blocks shows in the browser console and fails check 3. Needs node and a Chromium-family
-# browser (SPACEDOWN_TEST_BROWSER, Helium, Chrome or Chromium); check 3 is skipped without one.
+# browser (SPACEDOWN_TEST_BROWSER, Helium, Chrome or Chromium); check 3 is skipped without one, and on a real Mac (tests/browser-ok.sh).
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${1:-}"
@@ -32,7 +32,7 @@ if grep -q "| KaTeX (script, stylesheet and woff2 fonts, one version) | $PIN |" 
 fonts_in_css="$(grep -o 'url(fonts/[^)]*\.woff2)' "$QL/Resources/katex.min.css" | sed 's/url(fonts\///; s/)//' | sort -u)"
 missing=0; for f in $fonts_in_css; do [[ -f "$ROOT/assets/katex/fonts/$f" ]] || missing=$((missing + 1)); done
 n_css="$(printf '%s\n' "$fonts_in_css" | wc -l | tr -d ' ')"
-n_dir="$(ls "$ROOT/assets/katex/fonts" | grep -c '\.woff2$')"
+n_dir="$(find "$ROOT/assets/katex/fonts" -name '*.woff2' | wc -l | tr -d ' ')"
 [[ $missing -eq 0 && "$n_css" == "$n_dir" ]] && ok "the stylesheet names $n_css woff2 fonts, all in assets/katex/fonts, none extra" || no "stylesheet fonts $n_css vs directory $n_dir, $missing missing"
 
 echo "[2] build-ql-katex"
@@ -51,11 +51,12 @@ fi
 
 echo "[3] the panel page and the CLI page draw the math with the fonts"
 BROWSER_BIN="${SPACEDOWN_TEST_BROWSER:-}"
-for c in "$BROWSER_BIN" "/Applications/Helium.app/Contents/MacOS/Helium" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
+NO_BROWSER="$(/bin/bash "$ROOT/tests/browser-ok.sh")"
+[[ -n "$NO_BROWSER" ]] || for c in "$BROWSER_BIN" "/Applications/Helium.app/Contents/MacOS/Helium" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
   [[ -n "$c" && -x "$c" ]] && { BROWSER_BIN="$c"; break; }
 done
 if [[ -z "$BROWSER_BIN" || ! -x "$BROWSER_BIN" ]] || ! command -v node >/dev/null 2>&1; then
-  echo "  skip: no node or no Chromium-family browser"
+  echo "  ${NO_BROWSER:-skip: no node or no Chromium-family browser}"
 else
   # Panel page: SD.render, then the head in buildPreviewHTML's order, with its CSP.
   node -e '
@@ -81,16 +82,16 @@ else
     prof="$(mktemp -d "$T/prof.XXXXXX")"
     "$BROWSER_BIN" --headless=new "--user-data-dir=$prof" --disable-gpu --virtual-time-budget=8000 --host-resolver-rules="MAP * ~NOTFOUND" \
       --dump-dom "file://${f%.html}-p.html" >| "${f%.html}.dom" 2>/dev/null &
-    local pid=$! i
-    for i in $(seq 1 60); do grep -q '</html>' "${f%.html}.dom" 2>/dev/null && break; sleep 0.5; done
+    local pid=$!
+    for _ in $(seq 1 60); do grep -q '</html>' "${f%.html}.dom" 2>/dev/null && break; sleep 0.5; done
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
     grep -o 'data-fonts="[^"]*"' "${f%.html}.dom" | head -1 | sed 's/data-fonts="//; s/"$//'
   }
   verdict() { # <label> <probe value>
-    local label="$1" v="$2" loaded err used typeset red chk
-    IFS='|' read -r loaded err used typeset red chk <<<"$v"
-    if [[ -n "$v" && "${loaded:-0}" -ge 10 && "$err" == "0" && "$red" == "0" && "${typeset:-0}" -ge 8 && "$chk" == "true" ]]; then
-      ok "$label: $typeset formulas typeset, $loaded KaTeX font faces loaded ($used families used), 0 failed, 0 KaTeX errors"
+    local label="$1" v="$2" loaded err used drawn red chk
+    IFS='|' read -r loaded err used drawn red chk <<<"$v"
+    if [[ -n "$v" && "${loaded:-0}" -ge 10 && "$err" == "0" && "$red" == "0" && "${drawn:-0}" -ge 8 && "$chk" == "true" ]]; then
+      ok "$label: $drawn formulas typeset, $loaded KaTeX font faces loaded ($used families used), 0 failed, 0 KaTeX errors"
     else
       no "$label: fonts loaded|failed|families|formulas|errors|Main-ok = '${v:-no DOM}'"
     fi
@@ -109,7 +110,7 @@ else
   "$BROWSER_BIN" --headless=new "--user-data-dir=$prof" --disable-gpu --hide-scrollbars --window-size=900,900 --virtual-time-budget=8000 \
     --enable-logging=stderr --v=0 "--screenshot=$OUT/panel-math.png" "file://$T/panel.html" >/dev/null 2>"$T/panel.log" &
   pid=$!
-  for i in $(seq 1 60); do [[ -s "$OUT/panel-math.png" ]] && { sleep 1; break; }; sleep 0.5; done
+  for _ in $(seq 1 60); do [[ -s "$OUT/panel-math.png" ]] && { sleep 1; break; }; sleep 0.5; done
   kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
   [[ -s "$OUT/panel-math.png" ]] && ok "panel screenshot: $OUT/panel-math.png" || no "panel screenshot not written"
   blocked="$(grep -ac 'Loading the font' "$T/panel.log")"

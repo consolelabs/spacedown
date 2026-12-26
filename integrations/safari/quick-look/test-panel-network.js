@@ -6,9 +6,10 @@
 // leaves the machine. Two controls open the same document without the protection, so a row
 // nobody would fetch cannot pass as a row that was stopped.
 //   node integrations/safari/quick-look/test-panel-network.js  ->  exit 0 + "panel network: PASS"
-// Needs swiftc and Helium, Chrome or Chromium (BROWSER overrides). Exit 3: one is missing.
+// Needs swiftc and Helium, Chrome or Chromium (BROWSER overrides). Exit 3: one is missing, or this
+// is a real Mac, where no test opens a browser (tests/browser-ok.sh).
 const fs = require("fs"), os = require("os"), path = require("path"), net = require("net");
-const { execFileSync, spawn } = require("child_process");
+const { execFileSync, spawn, spawnSync } = require("child_process");
 const { loadCore } = require("./load-core");
 
 const ROOT = path.join(__dirname, "../../..");
@@ -17,6 +18,8 @@ let fail = 0;
 function check(name, cond, detail) {
   if (cond) console.log("  ok: " + name); else { console.error("  FAIL: " + name + (detail ? "\n    " + detail : "")); fail++; }
 }
+const noBrowser = spawnSync("/bin/bash", [path.join(ROOT, "tests/browser-ok.sh")], { encoding: "utf8" }).stdout.trim();
+if (noBrowser) { console.error("panel network: " + noBrowser); process.exit(3); }
 const browser = [process.env.BROWSER, "/Applications/Helium.app/Contents/MacOS/Helium",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"]
   .find((b) => b && fs.existsSync(b));

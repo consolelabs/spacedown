@@ -69,6 +69,9 @@ fail=0
 ok() { echo "  ok: $*"; pass=$((pass+1)); }
 no() { echo "  FAIL: $*" >&2; fail=$((fail+1)); }
 
+# The skip line on a real Mac, where no test opens a browser; empty in a test machine and in CI.
+NO_BROWSER="$(/bin/bash "${SCRIPT_DIR}/tests/browser-ok.sh" || true)"
+
 # strip_code <html>: the page without its <script> and <style> blocks. The CLI page carries the
 # render core for the plug-ins' page-time hooks (SD.boot), whose source names the markup it emits,
 # so a check that asserts a piece of markup is ABSENT looks at the document, not the scripts.
@@ -879,7 +882,7 @@ echo "[39g] the Quick Look page asks the network for nothing"
 set +e; node "${SCRIPT_DIR}/integrations/safari/quick-look/test-panel-network.js" >/dev/null 2>&1; rc=$?; set -e
 case $rc in
   0) ok "panel network suite passes" ;;
-  3|127) echo "  skip: needs node, swiftc and a Chromium browser" ;;
+  3|127) echo "  ${NO_BROWSER:-skip: needs node, swiftc and a Chromium browser}" ;;
   *) no "panel network suite failed (run integrations/safari/quick-look/test-panel-network.js for the detail)" ;;
 esac
 
@@ -1433,7 +1436,7 @@ fi  # parity
 # The behaviour checks need a Chromium-family browser with --headless=new. SPACEDOWN_TEST_BROWSER names one;
 # otherwise the usual places are tried. Without one the behaviour checks are skipped, not failed.
 READ_BROWSER="${SPACEDOWN_TEST_BROWSER:-}"
-if [[ -z "$READ_BROWSER" ]]; then
+if [[ -z "$READ_BROWSER" && -z "$NO_BROWSER" ]]; then
   for cand in "/Applications/Helium.app/Contents/MacOS/Helium" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
               "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" \
               "$(command -v google-chrome 2>/dev/null || true)" "$(command -v chromium 2>/dev/null || true)"; do
@@ -1487,7 +1490,7 @@ PY
 
 if want reading; then
 if [[ -z "$READ_BROWSER" ]]; then
-  echo "[read-7..13] skipped: no headless Chromium-family browser found (set SPACEDOWN_TEST_BROWSER)"
+  echo "[read-7..13] ${NO_BROWSER:-skipped: no headless Chromium-family browser found (set SPACEDOWN_TEST_BROWSER)}"
 else
   drive_page reading-en
   drive_page reading-vi
@@ -1793,10 +1796,15 @@ else
 fi
 
 echo "[--shot] screenshot and wide-table warning"
-set +e
-shot_out=$("$SPACEDOWN" "${TMP}/shot-narrow.md" --out "${TMP}/shot-narrow.html" --shot "${TMP}/shot-narrow.png" 2>&1); shot_rc=$?
-set -e
-if [[ $shot_rc -eq 4 && "$shot_out" == *"none found"* ]]; then
+shot_out=""; shot_rc=0
+if [[ -z "$NO_BROWSER" ]]; then
+  set +e
+  shot_out=$("$SPACEDOWN" "${TMP}/shot-narrow.md" --out "${TMP}/shot-narrow.html" --shot "${TMP}/shot-narrow.png" 2>&1); shot_rc=$?
+  set -e
+fi
+if [[ -n "$NO_BROWSER" ]]; then
+  echo "  $NO_BROWSER"
+elif [[ $shot_rc -eq 4 && "$shot_out" == *"none found"* ]]; then
   echo "  skip: no Helium, Chrome or Chromium installed"
 else
   if [[ $shot_rc -eq 0 && -s "${TMP}/shot-narrow.png" && "$shot_out" == *"${TMP}/shot-narrow.png" && "$shot_out" != *"WARN wide table"* ]]; then
@@ -2015,7 +2023,7 @@ fi
 
 echo "[katex-offline] headless browser with the network blocked typesets every formula and shows the numbers"
 if [[ -z "$READ_BROWSER" ]]; then
-  echo "  skip: no headless Chromium-family browser found"
+  echo "  ${NO_BROWSER:-skip: no headless Chromium-family browser found}"
 else
   offline_prof="$(mktemp -d "${TMP}/offline-prof.XXXXXX")"
   "$READ_BROWSER" --headless=new "--user-data-dir=${offline_prof}" --disable-gpu --virtual-time-budget=5000 \
@@ -2041,7 +2049,7 @@ fi
 
 echo "[core-4b] in a browser the page boots the plug-ins without errors"
 if [[ -z "$READ_BROWSER" ]]; then
-  echo "  skip: no headless Chromium-family browser found"
+  echo "  ${NO_BROWSER:-skip: no headless Chromium-family browser found}"
 else
   { cat "${TMP}/math-offline.html"; printf '<script>document.documentElement.setAttribute("data-sd-boot", SD.plugins().join(",") + "|" + SD.errors.length + "|" + typeof marked);</script>\n'; } > "${TMP}/boot-probe.html"
   boot_prof="$(mktemp -d "${TMP}/boot-prof.XXXXXX")"

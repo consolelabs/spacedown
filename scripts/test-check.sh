@@ -3,9 +3,10 @@
 #
 #   1. check.sh and tests.sh refuse a bad option
 #   2. check.sh runs tests.sh, and every test file has a line there or in the smoke suite
-#   3. AGENTS.md and docs/dev/testing.md point at scripts/check.sh
-#   4. the settings file wires both guards and the lesson index
-#   5. the lesson index is short and links every note, and every note has its frontmatter
+#   3. no test opens a browser on a real Mac: each one that can asks tests/browser-ok.sh
+#   4. AGENTS.md and docs/dev/testing.md point at scripts/check.sh
+#   5. the settings file wires both guards and the lesson index
+#   6. the lesson index is short and links every note, and every note has its frontmatter
 # Runs no check itself, so it is fast. bash 3.2 safe.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -37,6 +38,26 @@ for f in tests/*-test.sh tests/*-test.js scripts/test-*.sh integrations/safari/q
     esac
     if grep -Eq -- "$(basename "${f%.*}")(\.| |\")" "$where"; then ok "$where runs $f"; else bad "$where does not run $f"; fi
 done
+
+# A hidden browser still shows on the desktop of the person who works on that Mac.
+for f in $(grep -lE -- '--headless|Helium\.app|--shot|"shot"' tests/*.sh tests/*.js scripts/test-*.sh integrations/safari/quick-look/test-*.js); do
+    [ "$f" != scripts/test-check.sh ] || continue
+    if grep -Fq "browser-ok.sh" "$f"; then ok "$f asks before it opens a browser"; else bad "$f can open a browser and does not ask tests/browser-ok.sh"; fi
+done
+stub="$(mktemp -d "${TMPDIR:-/tmp}/test-check.XXXXXX")" || exit 1
+trap 'rm -rf "$stub"' EXIT
+printf '#!/bin/sh\necho "$FAKE_VMM"\n' >"$stub/sysctl" && chmod +x "$stub/sysctl"
+asks() { # asks <0 real Mac, 1 guest> <CI> <SPACEDOWN_TEST_BROWSER>
+    FAKE_VMM="$1" CI="$2" SPACEDOWN_TEST_BROWSER="$3" PATH="$stub:$PATH" /bin/bash tests/browser-ok.sh
+}
+if line="$(asks 0 "" "")"; then bad "browser-ok.sh lets a test open a browser on a real Mac"; else
+    case "$line" in "skip: "*) ok "a real Mac opens no browser, and says so" ;; *) bad "browser-ok.sh prints no skip line" ;; esac
+fi
+if asks 1 "" "" && asks 0 true "" && asks 0 "" /some/browser; then
+    ok "a test machine, CI and SPACEDOWN_TEST_BROWSER open one"
+else
+    bad "browser-ok.sh refuses a test machine, CI or SPACEDOWN_TEST_BROWSER"
+fi
 
 for cmd in "tests/smoke.sh" "tests/katex-one-test.sh" "tests/size-budget-test.sh" "tests/safari-agent-test.sh" "tests/hljs-bundle-test.js" "actionlint"; do
     if grep -Fq -- "$cmd" AGENTS.md; then ok "AGENTS.md lists $cmd"; else bad "AGENTS.md does not list $cmd"; fi

@@ -325,7 +325,10 @@ console.log("random edits");
 }
 
 // ---- the page of the CLI ----
+// No test opens a browser on a real Mac: noBrowser is then the skip line (tests/browser-ok.sh).
+const noBrowser = spawnSync("/bin/bash", [path.join(__dirname, "../../../tests/browser-ok.sh")], { encoding: "utf8" }).stdout.trim();
 function findBrowser() {
+  if (noBrowser) return undefined;
   return [process.env.SPACEDOWN_TEST_BROWSER, "/Applications/Helium.app/Contents/MacOS/Helium",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium",
     "/usr/bin/google-chrome", "/usr/bin/chromium"].find((b) => b && fs.existsSync(b));
@@ -365,7 +368,7 @@ function panelPage(out) {
 async function panelTest() {
   console.log("the page of the preview");
   const browser = findBrowser();
-  if (!browser) { console.log("  skip: no headless Chromium-family browser found"); return; }
+  if (!browser) { console.log("  " + (noBrowser || "skip: no headless Chromium-family browser found")); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-changes-"));
   const deep = "\n- outer\n  - inner\n    1. third\n\n> quote\n>\n> > two\n>\n> - in a quote\n>\n>   ```\n>   code\n>   ```\n\n" +
     "| Day | From | To | Leaves | What we do there on that day of the trip |\n|---|---|---|---|---|\n| Friday | Olmeda | Tormes | 09:15 | Beach until lunch, then the long walk to the next station |\n\n" +
@@ -413,7 +416,7 @@ async function panelTest() {
 async function pageTest() {
   console.log("the page of the CLI");
   const browser = findBrowser();
-  if (!browser || process.platform !== "darwin") { console.log("  skip: no headless Chromium-family browser found"); return; }
+  if (!browser || process.platform !== "darwin") { console.log("  " + (noBrowser || "skip: no headless Chromium-family browser found")); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-changes-"));
   const doc = path.join(dir, "trip.md"), copy = path.join(dir, "copy.md");
   // What a browser reads as plain text is no passage: the marks after it stay where they belong.

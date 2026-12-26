@@ -4,7 +4,7 @@
 //   node tests/mcp-test.js <path to bin/spacedown> <scratch dir>
 // Env: SPACEDOWN_PREFS is read by the server's child renders, so the caller sets it.
 "use strict";
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
@@ -104,8 +104,11 @@ const isErr = (r) => !!r && r.isError === true && r.content && r.content[0] && r
 
   // shot (needs Helium, Chrome or Chromium)
   const png = path.join(TMP, "mcp-shot.png");
-  res = await call("shot", { path: path.join(FIX, "mcp-shot.md"), out: path.join(TMP, "mcp-shot.html"), png, width: 900 });
-  if (isErr(res) && /none found/.test(res.content[0].text)) {
+  const browser = spawnSync("/bin/bash", [path.join(__dirname, "browser-ok.sh")], { encoding: "utf8" });
+  if (browser.status === 0) res = await call("shot", { path: path.join(FIX, "mcp-shot.md"), out: path.join(TMP, "mcp-shot.html"), png, width: 900 });
+  if (browser.status !== 0) {
+    console.log("  " + browser.stdout.trim());
+  } else if (isErr(res) && /none found/.test(res.content[0].text)) {
     console.log("  skip: no Helium, Chrome or Chromium installed (shot)");
   } else {
     const w = (res && res.structuredContent && res.structuredContent.warnings) || [];
