@@ -16,10 +16,10 @@ Selected words go to the clipboard with the name of the file and the line, ready
 
 ## Seen in virtual machines
 
-On macOS 27.3.1 with this build, and before the join with the diagrams on 27.2.1 too:
+On macOS 27.3.1 and 27.2.1, the last round with a test build of this version:
 
 - The entry is in the menu, also when the app was never opened. A line, code, table rows and several passages arrive as they should, and so does a selection over a diagram or over an `.mdx` box, from the preview and from the page.
-- The Service starts the app without a window: the only one it has is fully clear, and the app quits after the copy. The next normal start shows the welcome. In 3 of 8 starts one look at the system, each about 0.08 s apart, found our app in front; then Finder was back by itself. The preview stays open with its selection.
+- The Service starts the app without a window: the only one it has is fully clear, and the app quits after the copy. The next normal start shows the welcome. In 4 of 10 starts one look at the system, each about 0.08 s apart, found our app in front; then Finder was back by itself. The preview stays open with its selection.
 - Words from TextEdit and from an ordinary page in Safari come as a plain quote without a file name.
 - In Safari: mouse, keyboard, Tab and Return, Esc, scrolling, the lower edge of the window, a table, Command A, a refused clipboard, dark and print. Skim, Bionic and BeeLine are the same pixels as in 1.3.1.
 - Settings in light and dark. "Open Keyboard Settings" opens the sheet Keyboard Shortcuts.
