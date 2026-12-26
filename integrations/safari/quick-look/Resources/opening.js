@@ -320,14 +320,21 @@
       .forEach(function (e) { store.removeItem(e.key); });
   }
 
-  // The passages on the page, without those of the outline.
+  // The passages of the document, without the outline and the words Spacedown adds.
   function passages(doc) {
     return Array.prototype.filter.call(doc.querySelectorAll(PASSAGES), function (el) {
-      return !el.closest("nav") && el.getClientRects().length > 0;
+      return !el.closest("nav,.sd-aside") && el.getClientRects().length > 0;
     });
   }
 
-  function textMark(el) { return SD.fingerprint(el.textContent.replace(/\s+/g, " ").trim()); }
+  // A word Spacedown adds ("New") comes and goes, so it is no part of the passage.
+  function textMark(el) {
+    if (el.querySelector(".sd-aside")) {
+      el = el.cloneNode(true);
+      Array.prototype.forEach.call(el.querySelectorAll(".sd-aside"), function (add) { add.remove(); });
+    }
+    return SD.fingerprint(el.textContent.replace(/\s+/g, " ").trim());
+  }
 
   // The passage at the top of the window, and how much of it is already above.
   function placeNow(doc) {

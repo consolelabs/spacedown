@@ -80,7 +80,7 @@ function browser(texts, o) {
   const store = { get length() { return keys().length; }, key: (i) => keys()[i], getItem: (k) => k in o.store ? o.store[k] : null,
     setItem: (k, v) => { if (o.full) throw new Error("full"); o.store[k] = v; }, removeItem: (k) => { delete o.store[k]; } };
   Object.defineProperty(win, "localStorage", { get() { if (o.blocked) throw new Error("blocked"); return o.none ? null : store; } });
-  const els = texts.map((textContent, i) => ({ textContent, closest: () => null, getClientRects: () => [1],
+  const els = texts.map((textContent, i) => ({ textContent, closest: () => null, querySelector: () => null, getClientRects: () => [1],
     getBoundingClientRect: () => ({ top: i * high - win.scrollY, height: high }) }));
   const doc = { defaultView: win, querySelectorAll: () => els, addEventListener: (t, f) => { on[t] = f; } };
   const before = booted.errors.length;

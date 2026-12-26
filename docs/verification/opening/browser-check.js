@@ -62,6 +62,12 @@ const KEYS = 'Object.keys(localStorage).filter((k) => k.startsWith("sd-place-"))
     check("and each document has its own (" + hills + ")", hills === await t.eval(TOP) && (await t.eval(KEYS)) === 2);
     await t.close();
 
+    const plain = fs.readFileSync(path.join(tmp, "elsewhere.html"), "utf8"), marked = path.join(tmp, "marked.html");
+    fs.writeFileSync(marked, plain.replace(/(<p[^>]*>)(Passage 20 )/, '$1<span class="sd-aside">New </span>$2'));
+    t = await open("file://" + marked);
+    check("a word Spacedown adds does not hide the passage", (await t.eval(TOP)).startsWith("New Passage 20"));
+    await t.eval("scrollTo(0, 2345)"); await t.wait(400); await t.close();
+
     put("a", "notes.md", story("Coast", 60, "A new beginning. ".repeat(60) + "\n\nAnd one more.\n\n"));
     t = await open(page(a, "same.html"));
     check("new text above it: still the same passage", stopped === await t.eval(TOP));
