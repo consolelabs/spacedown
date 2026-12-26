@@ -109,5 +109,5 @@ This release and every release before it are MIT licensed.
 
 [Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.3.0...HEAD
 [1.3.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0
-[1.2.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.2.0
+[1.2.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0
 [1.1.0]: https://github.com/consolelabs/spacedown/releases/tag/v1.1.0
