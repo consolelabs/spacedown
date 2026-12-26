@@ -23,8 +23,8 @@ NODE_VERSION=26.15.1
 node_arm64_sha256=6c0bb15defe2f5ce840456c1fbb47a9e53a5783ae6a6da0014b73bb81f0d2d20
 ACTIONLINT_VERSION=1.7.12
 actionlint_arm64_sha256=aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f
-SHELLCHECK_VERSION=0.12.0
-shellcheck_arm64_sha256=4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a
+SHELLCHECK_VERSION=0.11.0 # the version pr-checks has (.github/workflows/repokit.yml)
+shellcheck_arm64_sha256=56affdd8de5527894dca6dc3d7e0a99a873b0f004d7aabc30ae407d3f48b0a79
 CHROME_VERSION=159.0.8154.112
 chrome_arm64_sha256=5e17989f49537c43cc79c976d395f59fdae24d3e5c819922fd7ead662d9ad743
 
