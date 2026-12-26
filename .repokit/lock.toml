@@ -120,14 +120,6 @@ changelog_dir = ".changes/"
   digest = "sha256:fb3be1a42d9e9da0abaf2d578a10917c9005bbd9ef92edbc82e80b3e37eeba1a"
 
 [[file]]
-  path = ".githooks/pre-commit"
-  status = "written"
-
-[[file]]
-  path = ".githooks/pre-push"
-  status = "written"
-
-[[file]]
   path = ".github/ISSUE_TEMPLATE/task.yml"
   status = "kept"
 
@@ -150,6 +142,11 @@ changelog_dir = ".changes/"
 [[file]]
   path = ".github/workflows/repokit.yml"
   status = "written"
+
+[[file]]
+  path = ".repokit/run"
+  status = "written"
+  digest = "sha256:ebea534d536a7cfd07920d2d09ecb620bddcd43731548242a7a8e07a3f45af1e"
 
 [[file]]
   path = "AGENTS.md"
@@ -196,27 +193,11 @@ changelog_dir = ".changes/"
   status = "written"
 
 [[file]]
-  path = "scripts/agent-guard.sh"
-  status = "written"
-
-[[file]]
-  path = "scripts/agent-lessons.sh"
-  status = "written"
-
-[[file]]
   path = "scripts/check-features-sync.sh"
   status = "written"
 
 [[file]]
-  path = "scripts/check-no-private-data.sh"
-  status = "written"
-
-[[file]]
   path = "scripts/check-no-tenant-leak.sh"
-  status = "written"
-
-[[file]]
-  path = "scripts/check-owners.sh"
   status = "written"
 
 [[file]]
@@ -228,23 +209,7 @@ changelog_dir = ".changes/"
   status = "written"
 
 [[file]]
-  path = "scripts/doctor.sh"
-  status = "written"
-
-[[file]]
-  path = "scripts/negative-control.sh"
-  status = "written"
-
-[[file]]
   path = "scripts/negctl.sh"
-  status = "written"
-
-[[file]]
-  path = "scripts/pr-merge.sh"
-  status = "written"
-
-[[file]]
-  path = "scripts/pr-shape.sh"
   status = "written"
 
 [[file]]
@@ -254,7 +219,3 @@ changelog_dir = ".changes/"
 [[file]]
   path = "scripts/release-notes.sh"
   status = "kept"
-
-[[file]]
-  path = "scripts/secret-scan.sh"
-  status = "written"
