@@ -140,7 +140,7 @@ Each time the extension has drawn a preview it posts the Darwin notification `Sp
 With `facts.name` the core puts each line of text in a link without an address, `<a data-l="notes.md:12">words</a>`, for "Copy with place". It is the one mark that a copy from the preview keeps when half a word is selected, so the name is in each of them. The number is the line in the file.
 
 - The core cuts the name down to the last part of a path. No folder is ever in the page.
-- A link of the document gets the attribute itself. There is no mark where the line is not sure, on words beside a picture (the style of a picture asks for its neighbours), in links and blocks written as HTML, in front matter, and in documents over 1,000,000 characters.
+- A link of the document gets the attribute itself. There is no mark where the line is not sure, on words beside a picture (the style of a picture asks for its neighbours), in links and blocks written as HTML, in front matter, and in documents over 200,000 characters.
 - Every `transform` hook sees the marks. Without them the page is the same as before (`test-marks.js`), so a plug-in that measures text takes the tags out first.
 - `a[data-l]:not([href])` has no look of its own. A rule for links on a page of ours must leave it out.
 

@@ -6,7 +6,8 @@ This brings in the work of #108. The commit of its author is part of the branch;
 
 ## Not seen yet
 
-- The drawn diagrams, the larger picture on a click, the diagram that takes the window, the `.mdx` box and the copy button on a diagram have not been seen in the live preview or in a browser. What stands below reads the HTML and the style rules. Pictures follow in a later push.
+- The browser page of the CLI: the copy button on a diagram, a diagram beside the outline and the box of a component there are checked by tests that read the HTML and the style rules, not by eye.
+- A diagram in its larger view that is larger than the window, so that it scrolls.
 - macOS 13 was not run. With iA Writer installed these files have its type, which the extension listed before; that was read from its Info.plist, not tried.
 - `test-changes.js`, `test-panel-network.js` and the smoke sections that open a browser were not run on this Mac; the check machine runs them.
 
@@ -43,7 +44,33 @@ macOS 27.3.1 in a VM, an early build of this branch with the two types, four fil
 
 ![The same text as .mdx, .mdown, .mkd and .md in the preview](mdx-mermaid/file-types-27.3.1.png)
 
-## Time
+## The live preview
+
+Unsigned builds of this branch in two VMs. The pictures on 27.3.1 are from the commit before the limit of the line marks went down.
+
+macOS 27.3.1: a flow chart with a broken diagram below it, the same chart after a click, a wide diagram and a pie, a sequence and a Gantt chart, an `.mdx` file; then dark.
+
+![Diagrams and an .mdx file on macOS 27.3.1](mdx-mermaid/look-27.3.1.png)
+
+macOS 27.2.1:
+
+![Diagrams and an .mdx file on macOS 27.2.1](mdx-mermaid/look-27.2.1.png)
+
+## Time of the line marks
+
+From the key to the finished page, middle of 6 to 8 presses, with the signed 1.3.1 in the same round. The limit was: at most 100 ms more.
+
+| System, document | 1.3.1 | This branch, with marks |
+|---|---|---|
+| 27.3.1, 0.5 MB | 1,521 and 1,546 ms | 1,177, 1,388, 1,397 and 1,331 ms |
+| 27.2.1, 100 KB | 1,849 ms | 1,815 ms |
+| 27.2.1, 200 KB | 2,476 ms | 2,517 ms |
+| 27.2.1, 300 KB | 3,301 ms | 3,435 ms: too slow |
+| 27.2.1, 0.5 MB | 6,020 ms | 6,540 ms: too slow |
+
+So `MAX_MARKED` went from 1,000,000 to 200,000 characters. With that, 0.5 MB takes 5,866 ms on 27.2.1 (middle of 4). Only 100, 200, 300 and 500 KB were measured, so the true border lies between 200 and 300 KB.
+
+## Time of the new steps
 
 With the compiler of the script engine off, as in the preview, on this Mac.
 
@@ -57,7 +84,8 @@ With the compiler of the script engine off, as in the preview, on this Mac.
 ## Known
 
 - 3 of 49,000 random `.mdx` texts lost a word. All three have a loose `$` or backtick, two of them in a block of HTML.
-- The wished height of the window reckons a wide diagram at the width of the column.
+- The wished height of the window reckons a wide diagram at the width of the column, and leaves out the edge of a component's box, so the window of an `.mdx` file comes out a little short.
+- The grey line under a diagram that is shown as code stands close to the block.
 
 ## Negative control
 

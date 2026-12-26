@@ -791,7 +791,8 @@
   // the tokens of marked, whose `raw` texts join to the source. Until every pass that reads text
   // is done, a mark is a sign: a character no document has (one that has it gets no marks).
   var ON = "\x01", END = "\x02", OFF = "\x03", CODE = "\x04", LINK = "\x05", SIGNS = /[\x01-\x05]/;
-  var MAX_MARKED = 1000000; // characters; the marks of a longer document would take too long
+  // Characters. On macOS 27.2 the marks cost 41 ms at 200,000, 134 at 300,000 and 520 at 500,000.
+  var MAX_MARKED = 200000;
   var MARK_CSS = "a[data-l]:not([href]){all:unset!important}"; // it looks like the text around it
   var WORDS = { text: 1, escape: 1, codespan: 1, wikilink: 1 }, AROUND = { strong: 1, em: 1, del: 1 };
 
