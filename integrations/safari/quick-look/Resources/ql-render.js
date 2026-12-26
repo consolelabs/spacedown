@@ -499,8 +499,15 @@
   // reach the output, so the browser's parse of the output is the parse checked here.
   // Trusted markup (KaTeX, highlight.js, frontmatter, callouts, plug-ins) is added after
   // this pass and does not go through it.
-  var SAN_GLOBAL = { "class": 1, id: 1, title: 1, lang: 1, dir: 1, role: 1 };
-  var SAN_TAGS = {
+  // The tables are looked up by names from the document, so they have no prototype: on a
+  // plain object "constructor" is always found.
+  function sanTable(o) {
+    var t = Object.create(null);
+    for (var k in o) t[k] = o[k] && typeof o[k] === "object" ? sanTable(o[k]) : o[k];
+    return t;
+  }
+  var SAN_GLOBAL = sanTable({ "class": 1, id: 1, title: 1, lang: 1, dir: 1, role: 1 });
+  var SAN_TAGS = sanTable({
     a: { href: 1, name: 1, rel: 1 }, abbr: {}, article: {}, aside: {}, b: {}, bdi: {}, bdo: {},
     blockquote: {}, br: {}, caption: {}, center: {}, cite: {}, code: {}, col: { span: 1, width: 1 },
     colgroup: { span: 1, width: 1 }, dd: {}, del: {}, details: { open: 1 }, dfn: {},
@@ -515,11 +522,11 @@
     td: { colspan: 1, rowspan: 1, align: 1 }, tfoot: {},
     th: { colspan: 1, rowspan: 1, align: 1, scope: 1 }, thead: {}, tr: {}, tt: {}, u: {},
     ul: {}, "var": {}, wbr: {}
-  };
-  var SAN_VOID = { br: 1, col: 1, hr: 1, img: 1, input: 1, wbr: 1 };
+  });
+  var SAN_VOID = sanTable({ br: 1, col: 1, hr: 1, img: 1, input: 1, wbr: 1 });
   // Dropped with everything up to their end tag: the browser does not parse markup inside.
-  var SAN_RAWTEXT = { script: 1, style: 1, iframe: 1, noscript: 1, textarea: 1, title: 1,
-    xmp: 1, noembed: 1, noframes: 1 };
+  var SAN_RAWTEXT = sanTable({ script: 1, style: 1, iframe: 1, noscript: 1, textarea: 1, title: 1,
+    xmp: 1, noembed: 1, noframes: 1 });
   var SAN_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
     colon: ":", Tab: "\t", NewLine: "\n", sol: "/", lpar: "(", rpar: ")", period: ".",
     comma: ",", num: "#", semi: ";", excl: "!" };
@@ -539,7 +546,7 @@
   // browser reads exactly the value sanUrl checked.
   function sanAttrEsc(s, keepNamed) {
     return s.replace(keepNamed ? /&(?![A-Za-z][A-Za-z0-9]*;)/g : /&/g, "&amp;")
-      .replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   // A URL is kept when it has no scheme (relative, #fragment) or an allowed one. The value
@@ -589,7 +596,7 @@
   }
 
   function sanTag(tag, attrs) {
-    var allowed = SAN_TAGS[tag], out = "<" + tag, seen = {};
+    var allowed = SAN_TAGS[tag], out = "<" + tag, seen = Object.create(null);
     if (tag === "input") {
       var type = attrs.filter(function (a) { return a[0] === "type"; })[0];
       if (!type || sanDecode(type[1] || "").trim().toLowerCase() !== "checkbox") return "";

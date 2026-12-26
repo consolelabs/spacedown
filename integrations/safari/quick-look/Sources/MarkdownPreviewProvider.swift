@@ -127,14 +127,26 @@ private let imageMIME: [String: String] = [
 private let imageBudget = 24 * 1024 * 1024
 private let imageMaxSingle = 8 * 1024 * 1024
 
+/// An attribute value as the sanitizer escaped it, back to the text it stands for.
+private func unescapeAttribute(_ s: String) -> String {
+    s.replacingOccurrences(of: "&#39;", with: "'")
+     .replacingOccurrences(of: "&quot;", with: "\"")
+     .replacingOccurrences(of: "&lt;", with: "<")
+     .replacingOccurrences(of: "&gt;", with: ">")
+     .replacingOccurrences(of: "&amp;", with: "&")
+}
+
 /// Rewrite local `<img src>` to `data:` URIs, resolving relative paths against the
 /// document's own directory. Quick Look hands the panel raw HTML with no base URL, so a
 /// relative src otherwise resolves against nothing and draws a broken placeholder. A
 /// remote src is left alone; the panel gave no network access in testing, and the page
 /// CSP blocks it in engines that enforce CSP.
+/// This runs after SD.sanitize, so the pattern takes a tag only in the one shape the
+/// sanitizer writes (a space, the name, a double-quoted value, repeated): src= inside
+/// another attribute's text never matches.
 func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
     guard html.contains("<img"),
-          let re = try? NSRegularExpression(pattern: "<img\\b[^>]*?\\bsrc=\"([^\"]*)\"") else { return html }
+          let re = try? NSRegularExpression(pattern: "<img(?: [a-z-]+=\"[^\"]*\")*? src=\"([^\"]*)\"") else { return html }
     let dir = docURL.deletingLastPathComponent()
     var out = html
     var spent = 0
@@ -143,7 +155,7 @@ func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
     // Reverse: replacing from the end keeps the earlier ranges valid.
     for m in matches.reversed() {
         guard let srcRange = Range(m.range(at: 1), in: html) else { continue }
-        let raw = String(html[srcRange])
+        let raw = unescapeAttribute(String(html[srcRange]))
         guard !raw.isEmpty, !raw.contains("://"), !raw.hasPrefix("data:"), !raw.hasPrefix("#") else { continue }
         let path = raw.removingPercentEncoding ?? raw
         let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path, relativeTo: dir)

@@ -37,6 +37,7 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 - The Skim mode defaults to Dim only (#41).
 - The Console Labs brand replaces the old one across the docs, the site and the app (#83).
 - The privacy policy matches the command-line tool (#82).
+- HTML written inside a document keeps text formatting, headings, lists, tables, links, images, `<details>` and task checkboxes. Other elements, inline styles and inline SVG are left out.
 
 ### Fixed
 

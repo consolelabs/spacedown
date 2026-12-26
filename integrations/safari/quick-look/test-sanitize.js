@@ -138,6 +138,13 @@ check("SD.sanitize is exposed and idempotent", typeof ctx.SD.sanitize === "funct
   ctx.SD.sanitize(ctx.SD.sanitize('<p class="a">x &amp; <b>y</b></p>')) === '<p class="a">x &amp; <b>y</b></p>');
 check("SD.sanitize drops a script with its content", typeof ctx.SD.sanitize === "function" && ctx.SD.sanitize("a<script>X()</script>b") === "ab");
 
+check("an apostrophe in an attribute value is escaped", body('<abbr title="it\'s">x</abbr>\n').includes('title="it&#39;s"'));
+// "constructor" and "__proto__" sit on every plain object, so a table lookup must not find them.
+const proto = body("a <constructor> b\n\nc **d** e\n");
+check("<constructor> in prose drops only the tag", proto.includes("a  b") && proto.includes("<strong>d</strong>"));
+check("an attribute named constructor or __proto__ is dropped",
+  ctx.SD.sanitize('<p constructor="1" __proto__="2" class="k">t</p>') === '<p class="k">t</p>');
+
 // What documents legitimately use survives, in the shapes the later passes match.
 console.log("sanitize: legitimate markup kept");
 const ok = body([
@@ -192,6 +199,80 @@ if (cliAt > 0) {
     }
     check("cli: " + name, problems.length === 0, problems.join("; "));
   });
+
+  // The CLI embeds local images after the sanitizer, so these rows need a real image beside
+  // the document. The payload text may stay inside a quoted value; it must never become an
+  // attribute. parseTags reads a tag as the browser does.
+  console.log("sanitize: local images beside the document");
+  const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="20"></svg>';
+  ["logo.svg", "it's a & b.svg"].forEach((f) => fs.writeFileSync(path.join(tmp, f), SVG));
+  const DATA = "data:image/svg+xml;base64," + Buffer.from(SVG).toString("base64");
+  const parseTags = (html) => [...html.matchAll(/<([A-Za-z][^\s\/>]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g)].map((t) => {
+    const attrs = {}, rawValues = [];
+    for (const a of t[2].matchAll(/([^\s=\/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+      const v = a[2] ?? a[3] ?? a[4] ?? "", n = a[1].toLowerCase();
+      rawValues.push(v);
+      if (!(n in attrs)) attrs[n] = decode(v).replace(/&#39;/g, "'");
+    }
+    return { name: t[1].toLowerCase(), attrs, rawValues, raw: t[0] };
+  });
+  const cliTags = (name, src) => {
+    const md = path.join(tmp, name + ".md"), out = path.join(tmp, name + ".html");
+    fs.writeFileSync(md, src);
+    execFileSync(bin, [md, "--out", out, "--no-open", "--no-standalone"], { stdio: "ignore" });
+    return parseTags(fs.readFileSync(out, "utf8"));
+  };
+  const inAttr = (attr, target) => "<img " + attr + "=\"src='" + target + "' onerror=SDPWN() \" src=\"n.png\">";
+  const inAlt = inAttr("alt", "logo.svg");
+  const LOCAL = ["alt", "title", "id", "class", "aria-label", "role", "lang"].map((a) => ["in " + a, inAttr(a, "logo.svg") + "\n"]).concat([
+    ["in alt, absolute path", inAttr("alt", path.join(tmp, "logo.svg")) + "\n"],
+    ["in alt, file: address", inAttr("alt", "file://" + path.join(tmp, "logo.svg")) + "\n"],
+    ["in alt, spaces round the =", "<img alt=\"src = 'logo.svg' onerror=SDPWN() \" src=\"n.png\">\n"],
+    ["in alt, entity quotes", "<img alt=\"src=&quot;logo.svg&quot; onerror=SDPWN() \" src=\"n.png\">\n"],
+    ["in alt, after the real src", "<img src=\"logo.svg\" alt=\"src='logo.svg' onerror=SDPWN() \">\n"],
+    ["in a table cell", "| a |\n|---|\n| " + inAlt + " |\n"],
+    ["in a callout", "> [!note] t\n> " + inAlt + "\n"],
+    ["in a footnote", "Note[^1].\n\n[^1]: " + inAlt + "\n"],
+    ["in a heading", "# h " + inAlt + "\n"],
+    ["in a frontmatter fallback", "---\n```\n" + inAlt + "\n---\n# h\n"],
+    ["in a hand-written frontmatter table", '<table class="sd-frontmatter"><tr><td class="sd-fm-key">k</td><td class="sd-fm-val">' +
+      "<img src=\"n.png\" alt=\"a (1) b (2) src='logo.svg' onerror=SDPWN() \"></td></tr></table>\n"],
+  ]);
+  LOCAL.forEach(([name, src], i) => {
+    const tags = cliTags("local-" + i, src), problems = [];
+    for (const t of tags) {
+      if (Object.keys(t.attrs).some((a) => /^on|sdpwn/.test(a))) problems.push("handler in " + t.raw);
+      if (t.rawValues.some((v) => /[<>]/.test(v))) problems.push("markup inside an attribute in " + t.raw);
+    }
+    if (!tags.some((t) => t.name === "img" && Object.values(t.attrs).some((v) => v.includes("onerror=SDPWN()")))) {
+      problems.push("the text left its attribute");
+    }
+    check("local image: " + name, problems.length === 0, problems.join("; "));
+  });
+  const image = (name, src) => cliTags(name, src).filter((t) => t.name === "img")[0].attrs;
+  let im = image("embed-plain", '<img alt="Logo" src="logo.svg">\n');
+  check("a local image is embedded, with the width of its SVG", im.src === DATA && im.width === "100" && im.alt === "Logo", JSON.stringify(im));
+  im = image("embed-width", '<img src="logo.svg" width="40" alt="Logo">\n');
+  check("a width the document gives is kept", im.src === DATA && im.width === "40", JSON.stringify(im));
+  im = image("embed-text", '<img alt="the src=" title=" width=" src="logo.svg">\n');
+  check("text that looks like an attribute does not hide the real one", im.src === DATA && im.width === "100" && im.alt === "the src=", JSON.stringify(im));
+  im = image("embed-name", "![x](<it's a & b.svg>)\n");
+  check("a file name with ' and & is found", im.src === DATA, JSON.stringify(im));
+
+  // The folder index prints file and folder names, which can hold markup too.
+  console.log("sanitize: folder index page");
+  const dir = path.join(tmp, "f <b onclick=SDPWN()> & 'q'");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "<img src=x onerror=SDPWN()>.md"), "# a\n");
+  fs.writeFileSync(path.join(dir, "<i onclick=SDPWN()>empty.md"), ""); // an empty file does not render: the other row
+  fs.writeFileSync(path.join(dir, 'R&D "plan".md'), "# b\n");
+  const index = path.join(tmp, "index.html");
+  execFileSync(bin, [dir, "--out", index, "--no-open"], { stdio: "ignore" });
+  const idx = fs.readFileSync(index, "utf8");
+  check("no file or folder name becomes a tag", !/<[^>]*SDPWN/.test(idx), (idx.match(/<[^>]*SDPWN[^>]*>/g) || []).join("; "));
+  check("file and folder names read as written", idx.includes("&lt;img src=x onerror=SDPWN()&gt;.md</a>") &&
+    idx.includes("&lt;i onclick=SDPWN()&gt;empty.md <span") && idx.includes("R&amp;D &quot;plan&quot;.md</a>") &&
+    idx.includes("f &lt;b onclick=SDPWN()&gt; &amp; &#39;q&#39;</span>"));
 }
 
 if (fail) { console.error("sanitize: FAIL (" + fail + ")"); process.exit(1); }

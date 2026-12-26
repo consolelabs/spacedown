@@ -279,7 +279,11 @@ function run(argv) {
         function (row, key, val) {
           if ((val.match(ENUM_RE) || []).length >= 2) {
             var k = 0;
-            val = val.replace(ENUM_RE, function (w, marker) { k++; return k === 1 ? w : "<br>" + marker + " "; });
+            // Text only: a <br> inside a tag would land in an attribute value.
+            val = val.replace(/<[^>]*>|[^<]+/g, function (part) {
+              return part.charAt(0) === "<" ? part
+                : part.replace(ENUM_RE, function (w, marker) { k++; return k === 1 ? w : "<br>" + marker + " "; });
+            });
           }
           if (plain(val).trim().length >= 160) {
             long = true;
@@ -366,14 +370,24 @@ function run(argv) {
     return isFile(path) ? path : null;
   }
 
+  // This runs after SD.sanitize, so it reads a tag only in the one shape the sanitizer writes
+  // (a space, the name, a double-quoted value, repeated) and walks it attribute by attribute.
+  // A looser pattern also matches src= written inside another attribute's text, and a quote
+  // added there ends that attribute.
+  var ATTR_RE = / ([a-z-]+)="([^"]*)"/g;
   function embedImages(html) {
-    return html.replace(/<img\b[^>]*?>/gi, function (tag) {
-      var m = /\bsrc\s*=\s*(["'])(.*?)\1/i.exec(tag);
-      if (!m) return tag;
-      var uri = opt.absImages ? absTarget(m[2]) : embedTarget(m[2]);
+    return html.replace(/<img((?: [a-z-]+="[^"]*")*)>/g, function (tag, attrs) {
+      var target = null, hasWidth = false;
+      attrs.replace(ATTR_RE, function (whole, name, value) {
+        if (name === "src") target = plain(value);
+        if (name === "width") hasWidth = true;
+      });
+      var uri = opt.absImages ? absTarget(target) : embedTarget(target);
       if (!uri) return tag;
-      var width = imgWidth[m[2]] && !/\swidth\s*=/i.test(tag) ? ' width="' + imgWidth[m[2]] + '"' : "";
-      return tag.replace(m[0], function () { return "src=" + m[1] + uri + m[1] + width; });
+      var width = imgWidth[target] && !hasWidth ? ' width="' + imgWidth[target] + '"' : "";
+      return "<img" + attrs.replace(ATTR_RE, function (whole, name) {
+        return name === "src" ? ' src="' + escAttr(uri) + '"' + width : whole;
+      }) + ">";
     });
   }
 
