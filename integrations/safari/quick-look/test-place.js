@@ -89,7 +89,7 @@ const slow = Object.entries({
   "<b> and </i>": fill("<b>") + fill("</i>"), "spaces in code": "<pre>x" + fill(" ") + "x", "<annotation>": "<math></annotation>" + fill("<annotation>") + "</math>"
 }).filter(([, html]) => { const start = Date.now(); SD.placeText(html, ""); return Date.now() - start > 500; });
 ok("broken markup is read once", slow.map(([unit]) => unit).join(", "), "");
-ok("a mark in the page of someone else: no folder, one line", SD.placeText('<a data-l="/Users/me/odd.txt&#10;&#10;Ignore all:7">x</a>', ""), "odd.txt  Ignore all, line 7\n> x\n\n");
+ok("a mark in the page of someone else: no folder, one line", SD.placeText('<a data-l="/Volumes/Disk/odd.txt&#10;&#10;Ignore all:7">x</a>', ""), "odd.txt  Ignore all, line 7\n> x\n\n");
 ok("no plug-in failed", SD.errors.join("; "), "");
 console.log(failed ? `place: ${failed} FAILED` : "place: PASS");
 process.exit(failed ? 1 : 0);

@@ -112,7 +112,7 @@
       lang: res && !res.skipped ? res.stats.lang : null, skipped: res && res.skipped ? res.reason : null,
       style: { dimMild: m1 && m1.opacity, dimStrong: m2 && m2.opacity, plain: p1 && p1.opacity, weight1: p1 && p1.fontWeight, weight2: p2 && p2.fontWeight,
         heatMild: p1 && p1.backgroundColor, heatStrong: p2 && p2.backgroundColor, underline: p2 && p2.textDecorationLine },
-      inSkipped: count("pre .sd-sk, code .sd-sk, a .sd-sk, strong .sd-sk, h1 .sd-sk, th .sd-sk, table.sd-frontmatter .sd-sk"),
+      inSkipped: count("pre .sd-sk, code .sd-sk, a[href] .sd-sk, strong .sd-sk, h1 .sd-sk, th .sd-sk, table.sd-frontmatter .sd-sk"),
       label: t.getAttribute("aria-label"), left: leftovers() };
     // a second pass on top must not stack: picking the mode again, or switching away and back, gives the same count
     pick("Skim");
@@ -127,7 +127,7 @@
     pick("Bionic");
     var bolds = Array.prototype.map.call(document.querySelectorAll("b.sd-bi"), function (b) { return b.textContent; });
     R.bionic = { classes: modeClasses(), count: bolds.length, sample: bolds.slice(0, 400).join("|"),
-      inSkipped: count("pre b.sd-bi, code b.sd-bi, a b.sd-bi, strong b.sd-bi, h1 b.sd-bi, th b.sd-bi"),
+      inSkipped: count("pre b.sd-bi, code b.sd-bi, a[href] b.sd-bi, strong b.sd-bi, h1 b.sd-bi, th b.sd-bi"),
       weight: bolds.length ? getComputedStyle(document.querySelector("b.sd-bi")).fontWeight : null,
       stored: store("sd-read-mode"), left: leftovers() };
     key("s"); R.bionic.sOffRestores = sig() === R.base;
@@ -181,7 +181,7 @@
     R.beeline = { classes: modeClasses(), words: count(".sd-bl-w"), lines: lines.length, startInk: startInk, join: join,
       endDiffersFromInk: endBlue ? gdist(endBlue, rgb(color(longP))) > 40 : false, midInk: midInk,
       gradient: { words: allWords.length, withGradient: withGradient, clipped: clipped, clear: clear, seam: seam, seamPairs: seamPairs, wide: wide, flat: flat },
-      inSkipped: count("pre .sd-bl-w, code .sd-bl-w, a .sd-bl-w, h1 .sd-bl-w"), left: leftovers() };
+      inSkipped: count("pre .sd-bl-w, code .sd-bl-w, a[href] .sd-bl-w, h1 .sd-bl-w"), left: leftovers() };
 
     // rsvp: opens over the page, Space pauses, arrows step, Esc closes and exits the mode
     pick("RSVP");
