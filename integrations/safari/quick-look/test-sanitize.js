@@ -165,6 +165,11 @@ console.log("sanitize: the names of our controls");
   check("nor the outline, nor the classes of a formula", ctx.SD.sanitize('<nav id="TOC"><b class="katex">a</b><b class="katex-display x">b</b></nav>') === '<nav><b>a</b><b class="x">b</b></nav>');
   check("not in another spelling", ["&#115;d-gone", "sd&#45;gone", "sd-gone&Tab;x", "\u00a0x\fsd-gone", "x&#12;sd-gone"].every((v) =>
     !/sd-gone/.test(ctx.SD.sanitize('<p class="' + v + '">t</p>'))) && !/id=/.test(ctx.SD.sanitize('<p id="&#x73;d-xray">t</p><p id=&#84;OC>t</p>')));
+  // A leftover id of the editor whose page style we carry: it had a fixed place over our toolbar.
+  check("the warning box of the editor has no style and no id", ctx.SD.sanitize('<div id="code-csp-warning">t</div>') === "<div>t</div>" &&
+    !fs.readFileSync(path.join(assets, "vscode-preview-head.html"), "utf8").includes("code-csp-warning"));
+  const top = (surface) => ctx.SD.render('<a id="TOC"></a>\n\n[top](#TOC)\n', { surface }).body.includes('<a id="TOC">');
+  check("an own id TOC stays where we have no outline with that id", top("quicklook") && top("app") && !top("cli"));
   check("a class with nothing left is not written", ctx.SD.sanitize('<p class="sd-gone sd-aside">t</p>') === "<p>t</p>");
   check("other ids and classes stay", ctx.SD.sanitize('<p id="notes" class="lead sdk toc">t</p>') === '<p id="notes" class="lead sdk toc">t</p>');
   check("a checkbox of a document is only a checkbox", ctx.SD.sanitize('<label class="sd-pic" for="sd-xray"><input type="checkbox" id="sd-xray" checked hidden style="x"></label>') ===

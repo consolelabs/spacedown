@@ -533,7 +533,7 @@
     comma: ",", num: "#", semi: ";", excl: "!" };
 
   // Our controls and marks are found by id and class (sd-*, the outline TOC, formulas), so a
-  // document may write none of these names. Three classes pass, each on one element: the CLI
+  // document may write none of these names. Only the CLI page has an outline with the id TOC. Three classes pass, each on one element: the CLI
   // writes them into the Markdown itself.
   var SAN_OURS = /^sd-/, SAN_FROM_CLI = sanTable({ "sd-scroll": "div", "sd-eq": "div", "sd-data": "table" });
 
@@ -610,7 +610,7 @@
     return null;
   }
 
-  function sanTag(tag, attrs) {
+  function sanTag(tag, attrs, keepToc) {
     var allowed = SAN_TAGS[tag], out = "<" + tag, seen = Object.create(null);
     if (tag === "input") {
       var type = attrs.filter(function (a) { return a[0] === "type"; })[0];
@@ -625,7 +625,7 @@
       // The core's placeholders (SD...ENDSD) are swapped for KaTeX markup after this pass;
       // inside an attribute that markup would break out of the quotes. Drop the attribute.
       if (v.indexOf("ENDSD") >= 0) continue;
-      if (name === "id" && (SAN_OURS.test(v) || v === "TOC")) continue;
+      if (name === "id" && (SAN_OURS.test(v) || v === "code-csp-warning" || v === "TOC" && !keepToc)) continue;
       if (name === "class" && !(v = sanClasses(v, tag))) continue;
       if (name === "href" && !sanUrl(v, false)) continue;
       if (name === "src" && !sanUrl(v, true)) continue;
@@ -634,7 +634,7 @@
     return out + ">";
   }
 
-  function sanitize(html) {
+  function sanitize(html, keepToc) {
     var s = String(html == null ? "" : html), out = "", i = 0, n = s.length, m;
     while (i < n) {
       var lt = s.indexOf("<", i);
@@ -677,7 +677,7 @@
         i = after ? after.end : n;
         continue;
       }
-      if (SAN_TAGS[tag]) out += sanTag(tag, parsed.attrs);
+      if (SAN_TAGS[tag]) out += sanTag(tag, parsed.attrs, keepToc);
     }
     return out;
   }
@@ -693,7 +693,7 @@
     // into one paragraph. Matches the pandoc path's +hard_line_breaks.
     // Sanitize marked's output, the only stage that carries document HTML, before the
     // trusted passes below add KaTeX, highlight.js and callout markup.
-    var html = sanitize(global.marked.parse(unshieldCode(m.src, code.saved), { breaks: true }));
+    var html = sanitize(global.marked.parse(unshieldCode(m.src, code.saved), { breaks: true }), config(cfg).surface !== "cli");
     // Highlight BEFORE math is substituted back. The other order let hljs unescape and
     // re-escape whole KaTeX spans that sat inside a fence, filling the code block with
     // tag soup: `$x$` in a js fence became about 1.5KB of escaped markup.
@@ -1073,7 +1073,7 @@
     plugin: function (id) { return plugins.filter(function (p) { return p.id === id; })[0] || null; },
     errors: errors,
     render: render,
-    sanitize: sanitize,
+    sanitize: function (html) { return sanitize(html); },
     boot: boot,
     reset: reset
   };
