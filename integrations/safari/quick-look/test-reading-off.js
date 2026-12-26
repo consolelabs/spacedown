@@ -15,6 +15,8 @@ const fixtures = path.join(root, "tests", "fixture");
 const files = fs.readdirSync(fixtures).filter((f) => f.endsWith(".md")).map((f) => path.join(fixtures, f))
   .concat(path.join(root, "scripts", "showcase.md"), path.join(root, "docs", "contract-r1.md"));
 
+// A document with links to its headings: they get no new address either.
+const LINKS = "# One\n\n[two](#two) [three](#three)\n\n## Two\n\n## Three\n";
 const now = loadCore().SD;
 const before = loadCore().SD;
 ["outline", "changes", "reading", "opening"].forEach((id) => before.register({ id }));
@@ -22,8 +24,8 @@ const off = {};
 now.READING_KEYS.forEach((k) => { off[k] = false; });
 
 let fail = 0;
-for (const file of files) {
-  const src = fs.readFileSync(file, "utf8").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/<img\b[^>]*>/g, "");
+for (const file of files.concat("links to headings")) {
+  const src = (files.includes(file) ? fs.readFileSync(file, "utf8") : LINKS).replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/<img\b[^>]*>/g, "");
   const facts = () => ({ now: 1e12, modified: 9e11, memory: { any: 1 }, documentId: "x" });
   const a = before.render(src, off, facts()), b = now.render(src, off, facts());
   const differ = SAME.filter((part) => a[part] !== b[part]);

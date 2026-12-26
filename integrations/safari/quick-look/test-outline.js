@@ -66,6 +66,36 @@ check("neither button nor list is printed",
   /@media print\{\.sd-ql-toolbar\{display:none\}\}/.test(page.css));
 check("no script and no address outside the page", !/<script|\son\w+=|https?:|url\(/i.test(page.chrome) &&
   !/https?:|url\(/i.test(/--sd-ol-btn[\s\S]*?@media print\{body>#sd-outline[^\n]*/.exec(page.css)[0]));
+// Links to a heading, written with the name GitHub or our browser page gives it.
+const JUMPS = "# Trip & more\n\n[a](#trip--more) [b](#Trip-more) [c](#the-r%C3%BAta) [d](#same-1) [e](#nowhere) [f](#mine) " +
+  "[g](https://x.test/#same) [h](#100-sure) [i](#v1.2) [j](#deep)\n\n" +
+  "## The Rúta\n\n## Same\n\n## Same\n\n## 100% \"sure\"\n\n## v1.2\n\n#### Deep\n\n<p id=\"mine\">x</p>\n\n## Mine\n";
+const goes = (body) => { const at = {}; for (const m of body.matchAll(/<a href="([^"]*)">([a-z])<\/a>/g)) at[m[2]] = m[1]; return at; };
+const jump = SD.render(JUMPS, {}), to = goes(jump.body);
+const target = (letter) => (new RegExp('<h\\d id="' + (to[letter] || "").slice(1) + '">([^<]*)<').exec(jump.body) || [])[1];
+check("a link to a heading finds it: the name GitHub gives", target("a") === "Trip &amp; more" && target("c") === "The Rúta" &&
+  target("h") === "100% &quot;sure&quot;" && target("j") === "Deep");
+check("a link to a heading finds it: the name our browser page gives", target("b") === "Trip &amp; more" && target("i") === "v1.2");
+check("the second heading with the same words is -1", target("d") === "Same" && jump.body.indexOf('id="' + to.d.slice(1) + '"') > jump.body.indexOf(">Same<") + 1);
+check("a link to nothing, to another page or to an id of the document stays as written",
+  to.e === "#nowhere" && to.g === "https://x.test/#same" && to.f === "#mine");
+check("a short document has no outline, but its links work", (() => {
+  const p = SD.render("# A\n\n[x](#b)\n\n## B", {});
+  return goes(p.body).x === "#sd-h-b" && p.body.includes('<h2 id="sd-h-b">') && !/sd-ol|sd-outline/.test(p.chrome + p.css) && /scroll-margin-top/.test(p.css);
+})());
+check("a link in code or in a title is text", (() => {
+  const p = SD.render('# B\n\n`<a href="#b">`\n\n<p title=\'<a href="#b">\'>t</p>', {});
+  return !/sd-h-/.test(p.body);
+})());
+check("turned off: a document with links is the page without the plug-in", (() => {
+  const bare = loadCore();
+  bare.SD.register({ id: "outline" });
+  const off = { outlineInPreview: false };
+  return SD.render(JUMPS, off).body === bare.SD.render(JUMPS, off).body;
+})());
+check("the browser page and a bare body keep the link as written", ["surface", ""].every((k) =>
+  goes(SD.render(JUMPS, k ? { surface: "cli" } : {}, k ? undefined : { bodyOnly: true }).body).a === "#trip--more"));
+
 check("no hook failed", SD.errors.length === 0);
 
 if (fail) { console.error("\noutline: " + fail + " FAILED"); process.exit(1); }

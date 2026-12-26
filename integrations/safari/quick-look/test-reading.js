@@ -75,6 +75,11 @@ check("a picture gets a switch that needs no script",
 check("open: the same picture fills the window, no second copy", count(r.body, /<img/g) === 1 &&
   /:checked\+img\{position:fixed;inset:0;[^}]*object-fit:contain/.test(r.css));
 r = show("[![Map](map.svg)](https://example.com)", { state: "ok" });
+check("the caption style leaves a picture and a box alone", (() => {
+  // The rule for the paragraph after a picture, read as a browser does: which paragraphs does it take?
+  const css = show("![x](a.png)", { state: "ok" }).css, rule = /p:has\(>\.sd-pic:only-child\)\+p([^{]*)\{[^}]*opacity/.exec(css);
+  return !!rule && rule[1] === ":not(:has(>.sd-gone,>.sd-pic:only-child))";
+})());
 check("a picture inside a link keeps its link", /<a href="https:\/\/example\.com"><img [^>]*><\/a>/.test(r.body) && !r.body.includes("sd-pic"));
 r = show("[link](x) ![Map](map.svg)", { state: "ok" });
 check("a picture after a link still opens", r.body.includes("sd-pic"));
