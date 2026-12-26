@@ -1,6 +1,6 @@
 # Docs index
 
-The root [README.md](../README.md) is the product page: what the app shows and how to install it. The command line tool and the MCP server have their guide in [cli.md](cli.md). A coding agent needs only [AGENTS.md](../AGENTS.md) at the repo root; it reads the pages here on demand. This page lists every doc by who reads it.
+The root [README.md](../README.md) is the product page: what the app shows and how to install it. The command line tool and the MCP server have their guide in [cli.md](product/cli.md). A coding agent needs only [AGENTS.md](../AGENTS.md) at the repo root; it reads the pages here on demand. This page lists every doc by who reads it.
 
 ## Layout
 
@@ -11,6 +11,7 @@ The root [README.md](../README.md) is the product page: what the app shows and h
 | [implementation-notes/](implementation-notes/) | Maintainers | Per-change notes: only what differed from the brief |
 | [verification/](verification/) | Anyone tracing a change | Proof files, one per PR. Dated records: add, never rewrite |
 | [implementation-notes/](implementation-notes/) | Maintainers and contributors | Per change: the decisions the brief did not make, tradeoffs, open questions |
+| [product/](product/) | Users | The guide to the command line tool |
 | [team/](team/) | Maintainers | How to release, and who owns each script |
 | [images/](images/) | The README | Screenshots |
 | [app-store/](app-store/) | Maintainers | The App Store listing data and screenshots |
@@ -22,7 +23,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | Doc | What it covers |
 |---|---|
 | [../README.md](../README.md) | Download, what the preview shows, the first steps with the command line tool |
-| [cli.md](cli.md) | The `spacedown` command: install, every flag, themes, exit codes, the MCP server, `spacedown docx` |
+| [cli.md](product/cli.md) | The `spacedown` command: install, every flag, themes, exit codes, the MCP server, `spacedown docx` |
 | [PRIVACY.md](PRIVACY.md) | The privacy policy: Spacedown collects no data, and what each part loads |
 | [../NOTICE](../NOTICE) | The license: AGPL-3.0-only after v1.1.0, which versions stay MIT, and the license of contributions |
 | [../TRADEMARKS.md](../TRADEMARKS.md) | The Spacedown name and icon: what you can do with them, and when a build needs a different name |

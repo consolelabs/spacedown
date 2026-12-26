@@ -63,7 +63,7 @@ Homebrew also installs `spacedown`, a command that opens the same document as a 
 spacedown notes.md
 ```
 
-With the `.dmg`, [link the command yourself](docs/cli.md#install).
+With the `.dmg`, [link the command yourself](docs/product/cli.md#install).
 
 An agent that writes Markdown can use it to look at its own page before you do. Add this to the agent's MCP settings:
 
@@ -71,7 +71,7 @@ An agent that writes Markdown can use it to look at its own page before you do. 
 {"mcpServers": {"spacedown": {"command": "spacedown", "args": ["mcp"]}}}
 ```
 
-[All commands and flags](docs/cli.md) · [Build the app](docs/dev/build-app.md) · [Contribute](CONTRIBUTING.md) · [Ask or report a bug](https://github.com/consolelabs/spacedown/issues)
+[All commands and flags](docs/product/cli.md) · [Build the app](docs/dev/build-app.md) · [Contribute](CONTRIBUTING.md) · [Ask or report a bug](https://github.com/consolelabs/spacedown/issues)
 
 ---
 

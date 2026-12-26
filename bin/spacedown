@@ -238,7 +238,7 @@ EOF
 
 # The no-pandoc .docx: render the body fragment with the Quick Look core, wrap it, textutil it.
 docx_textutil() {
-  local src="$1" out="$2" work frag title
+  local src="$1" out="$2" work title
   command -v textutil >/dev/null 2>&1 || die 2 "docx: neither pandoc nor textutil found (brew install pandoc)"
   work="$(mktemp -d "${TMPDIR:-/tmp}/spacedown-docx.XXXXXX")"
   title="$(basename "$src")"; title="${title%.*}"
@@ -533,7 +533,7 @@ run_shot_browser() {
     "$bin" "${args[@]}" "--screenshot=${outfile}" "$url" >/dev/null 2>&1 &
   fi
   pid=$!
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     if [[ "$kind" == "dom" ]]; then
       grep -q '</html>' "$outfile" 2>/dev/null && { ready=1; break; }
     else

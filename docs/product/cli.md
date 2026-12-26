@@ -1,6 +1,6 @@
 # The spacedown command line tool
 
-The full guide to `spacedown`: install, commands, flags, the MCP server and the Word export. The short page is the root [README.md](../README.md).
+The full guide to `spacedown`: install, commands, flags, the MCP server and the Word export. The short page is the root [README.md](../../README.md).
 
 This page describes the version in this repo. The app carries the command since 1.3.0.
 
