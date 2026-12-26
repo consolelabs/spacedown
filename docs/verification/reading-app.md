@@ -6,15 +6,20 @@ The two parts of the app come together: the group "Space bar" on General, which 
 |---|---|---|
 | "Wide tables use the whole window" | the table of the sample fitted the text column, so the row changed nothing | the table needs more than the text column and fits the window, in each of the five themes |
 | The lower edge of the sample | the heading "Olmeda" was cut in half | the next heading starts below the edge, also with single rows off |
+| Settings on a small screen | up to 712 points high, no scroll: "Restore defaults" could lie below the edge | never taller than the visible screen, and it scrolls |
+| Quit during a check | the sample file stayed in the temporary folder | the next check takes away samples older than a minute |
+| Clock set back during a check | the check waited until the next start | it ends at once with "Cannot tell yet" |
+| Window back from the Dock | no new check when the app was in front already | a check runs |
+| VoiceOver on a row of Reading | the small line was the next item | it is the hint of the switch |
 
-`tests/reading-tab-test.sh` measures both in a web view that is never on the screen, with the page style and the fonts the build adds.
+`tests/reading-tab-test.sh` measures the first two in a web view that is never on the screen, with the page style and the fonts the build adds. It also puts the real Settings window, never shown, on a screen of 500 and of 2000 points. `tests/space-bar-test.sh` now drives the real model with its hidden sample too: windows that say they are visible, and the notification of the extension posted by the test. The name of a sample starts with `spacedown-check-`, kept in `SpaceBarCheck.samplePrefix`, so that the extension can know it.
 
 ## Green run
 
 ```
 Command: bash scripts/check.sh
 Exit: 0
-Output: smoke: all 194 passed; space-bar-test: all 45 passed; reading-tab-test: all 40 passed; check: 0 failed
+Output: smoke: all 194 passed; space-bar-test: all 62 passed; reading-tab-test: all 54 passed; check: 0 failed
 Verdict: PASS
 ```
 
@@ -30,7 +35,7 @@ Exit: 0
 Verdict: PASS (built and signed ad hoc, nothing installed)
 ```
 
-The same three commands on a trial merge with the contract corrections (#120) and the reading page (#121):
+Before the points from the review were added, the same three commands on a trial merge with the contract corrections (#120) and the reading page (#121):
 
 ```
 Command: bash scripts/check.sh; NO_INSTALL=1 bash integrations/build-safari.sh; each test-*.js
@@ -56,6 +61,17 @@ Exit: 0 (green after the restore)
 Verdict: RED, as expected
 ```
 
+Six more breaks, each in its own copy of the branch, each command exit 1:
+
+| Break | Command | Red |
+|---|---|---|
+| a closing window does not end the check | `bash tests/space-bar-test.sh` | 4 |
+| coming to the front never asks again | the same | 7 |
+| the sample file is not deleted | the same | 3 |
+| old samples stay | the same | 1 |
+| scripts may run in the sample page | `bash tests/reading-tab-test.sh` | 1 |
+| no height cap for Settings | the same | 2 |
+
 ## Pictures
 
 Drawn off screen by `docs/verification/reading-tab/shots.sh` on the trial merge, with the resources of its built extension. The pictures in `reading-tab/` show the tab before the reading page was there.
@@ -69,11 +85,17 @@ The sample in the five themes, left with all on, right with "Wide tables" off:
 
 ![Five themes](reading-app/themes.png)
 
+Settings on a screen of 500 points, drawn from the real window (the web page is left out of such a drawing):
+
+![General and Reading, small screen](reading-app/small-screen.png)
+
 "Fit the window to the document" and "Continue where you stopped" act when a document opens, so the sample does not change with them.
 
 ## Still to be seen live, in a virtual machine
 
 - The lists in the two proofs above: the signed app hears its own extension, the sample draws in the sandbox.
+- Settings on a small screen: it scrolls, and a change of tab keeps the window on the screen.
+- VoiceOver reads the small line of a Reading row as the hint of its switch. No test covers this.
 - A row switched in Settings shows on the next press of the space bar.
 
 ## Reproduce
