@@ -13,6 +13,7 @@ cp "$HERE"/Resources/* "$WORK/"
 # A plug-in that reports what it was given, in place of the features that will use it.
 echo "probe.js" >> "$WORK/load-order.txt"
 cat > "$WORK/probe.js" <<'JS'
+["outline", "changes", "reading", "opening"].forEach(function (id) { SD.register({ id: id }); });
 SD.register({
   id: "probe", order: 1, // before a plug-in puts something in the place of a picture
   transform: function (html, cfg, page) { page.probe = page.pictures(html); return html; },
