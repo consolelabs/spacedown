@@ -28,7 +28,9 @@
     read: { face: SERIF, column: 40, line: 1.6, table: 0.82, heads: PLAIN },
     mono: { face: MONO, column: 42, line: 1.6, table: 0.82, heads: PLAIN }
   };
-  var CODE = 0.94, CODE_LINE = 1.357, H2_ABOVE = 32, LIST_BELOW = 16;
+  // A table on the whole window keeps 58 points free; one in its own box is 80vh high at most.
+  var TALLEST = 1040, SHORTEST = 320, FREE = 58, BOX = 0.8;
+  var CODE = 0.94, CODE_LINE = 1.357, CODE_SIDES = 34, H2_ABOVE = 32, LIST_BELOW = 16;
   var WIDE = "[\\u1100-\\u11ff\\u2e80-\\u9fff\\uac00-\\ud7af\\uf900-\\ufaff\\uff00-\\uff60]";
   var IS_WIDE = new RegExp(WIDE), ALL_WIDE = new RegExp(WIDE, "g");
   var ENTITY = /&(?:#\d+|#x[\da-f]+|\w+);/gi;
@@ -110,20 +112,29 @@
     return Math.max.apply(null, [1.25].concat(stack[0].parts));
   }
 
+  // Code and what reading.js keeps in one piece (sd-nb) has no place to break at.
+  function solidCells(html) {
+    return html.replace(/<(code|span class="sd-nb")[^>]*>([\s\S]*?)<\/(?:code|span)>/g, function (w, tag, text) {
+      return plain(text).replace(/[\s-]/g, "x");
+    });
+  }
+
   // Automatic table layout: each column between its longest word and its longest cell.
   function tableHeight(html, width, em, pictures) {
+    var full = /<thead class="sd-full/.test(html);
+    if (/sd-wide/.test(html)) html = solidCells(html);
     var props = /^<table[^>]*sd-frontmatter/.test(html), pad = props ? 14 : em, columns = [];
     var rows = (html.match(/<tr\b[\s\S]*?<\/tr>/g) || []).map(function (row) {
       var cells = [], re = /<t[hd]\b([^>]*)>([\s\S]*?)<\/t[hd]>/g, m;
       while ((m = re.exec(row))) {
         var key = props && !cells.length, size = key ? 13 : em, side = props && !key ? 2 * pad : pad;
-        var floor = /min-width:(\d+)ch/.exec(m[1]), text = plain(m[2].replace(/<br\s*\/?>/g, "\n"));
+        var floor = (full ? /\bsd-m(\d+)/ : /min-width:(\d+)ch/).exec(m[1]), text = plain(m[2].replace(/<br\s*\/?>/g, "\n"));
         var longest = function (parts) {
           return parts.reduce(function (w, p) { return Math.max(w, wordWidth(p, MONO) * size); }, 0);
         };
         var most = longest(text.split("\n")), least = longest(text.split(/[\s-]+/));
-        if (floor || /sd-narrow/.test(m[1])) least = Math.max(least, (floor ? +floor[1] : 22) * 0.6 * size);
-        if (key || /sd-tight/.test(m[1])) least = most;
+        if (floor || !full && /sd-narrow/.test(m[1])) least = Math.max(least, (floor ? +floor[1] : 22) * 0.6 * size);
+        if (key || /sd-tight|sd-nb/.test(m[1])) least = most;
         var c = columns[cells.length] = columns[cells.length] || { least: 0, most: 0 };
         if (/<img\b/.test(m[2])) most = Math.max(most, width);
         c.least = Math.max(c.least, least + side);
@@ -155,6 +166,27 @@
     }, 2);
   }
 
+  // Lines of a line of code that goes on below (reading.js): `at` is where it starts, and what
+  // goes on starts three characters further in.
+  function codeLines(text, at, room) {
+    var lines = 1, x = 0, left = room;
+    (text.match(/[^\s-]*-+|[^\s-]+|\s+/g) || []).forEach(function (piece) {
+      if (/^\s/.test(piece)) { x += piece.length; return; }
+      if (x > 0 && x + piece.length > left) { lines++; x = 0; left = room - at - 3; }
+      for (x += piece.length; x > left; x -= left) { lines++; left = room - at - 3; }
+    });
+    return lines;
+  }
+
+  function codeHeight(html, room) {
+    var text = html.replace(/\n<\/span>(?=<span class="sd-cl|<\/code>)/g, "\n").replace(/<[^>]*>/g, "").replace(/\n$/, "").split("\n");
+    if (!/<span class="sd-cl/.test(html)) return text.length;
+    return text.reduce(function (sum, line) {
+      line = line.replace(ENTITY, "x");
+      return sum + codeLines(line, Math.min(24, /^\s*/.exec(line)[0].length), room);
+    }, 0);
+  }
+
   function attribute(tag, name) {
     var m = new RegExp("\\s" + name + "=[\"']?([^\"'\\s>]+)").exec(tag);
     return m ? m[1] : "";
@@ -174,7 +206,7 @@
   function pageHeight(html, cfg, pictures) {
     var em = cfg.textSize, theme = THEMES[cfg.theme] || THEMES.ia, face = theme.face;
     var column = Math.min(theme.column * em, WINDOW - SIDES - 3.2 * em);
-    var y = 2.2 * em, gap = 0, lines = null, caption = false, code = 0;
+    var y = 2.2 * em, gap = 0, lines = null, caption = false, code = 0, boxed = [];
     var box = { name: "body", left: 0, size: em, line: theme.line }, boxes = [box];
 
     function text() { return lines || (lines = Lines(column - box.left)); }
@@ -236,20 +268,44 @@
         continue;
       }
       // Elements measured in one piece.
-      if (/^(style|script|svg|table|pre)$/.test(name) || (name === "details" && !/\sopen\b/.test(tag)) ||
+      if (/^(style|script|svg|table|pre|samp)$/.test(name) || (name === "details" && !/\sopen\b/.test(tag)) ||
         (name === "span" && /class="katex/.test(tag))) {
         re.lastIndex = endOf(html, m.index, name);
         whole = html.slice(m.index, re.lastIndex);
       }
       if (name === "span") { if (whole) formula(whole); }
       else if (name === "table") {
-        var props = /sd-frontmatter/.test(tag);
+        var props = /sd-frontmatter/.test(tag), size = em * (props ? 0.875 : theme.table), room = column - box.left;
+        var natural = /\bsd-o(\d+)/.exec(whole), needs = /\bsd-w(\d+)/.exec(whole);
+        if (natural && +natural[1] > room && boxes.length === 1) room = WINDOW - FREE;
+        var high = tableHeight(whole, room, size, pictures);
         flush();
-        solid(tableHeight(whole, column - box.left, em * (props ? 0.875 : theme.table), pictures));
+        // The height of such a box follows the window, so it is settled at the end.
+        if (/sd-wide/.test(tag) && !(needs && +needs[1] <= WINDOW && boxes.length === 1)) {
+          boxed.push(high);
+          high = Math.min(high, BOX * TALLEST);
+        }
+        solid(high);
         space(props ? 24 : 20);
+      } else if (name === "samp" && /sd-gone/.test(tag)) {
+        // The box for a picture that is not there: a title and a step, beside a sign.
+        var step = 0;
+        (whole.match(/<b>[^<]*|<span>[^<]+/g) || []).forEach(function (part) {
+          var words = Lines(column - box.left - 74);
+          addText(words, part.replace(/^<[^>]*>/, ""), face, false, 0.82 * em, 1.23 * em);
+          step += words.end();
+        });
+        flush();
+        if (box.gone) space(8);
+        solid(30 + step);
+        box.gone = true;
+        if (/sd-more/.test(tag)) space(1.6 * em);
+      } else if (name === "samp") {
+        box.words = true;
+        addText(text(), whole.replace(/<[^>]*>/g, ""), face, box.bold, box.size, height());
       } else if (name === "pre") {
         flush();
-        solid(34 + whole.replace(/<[^>]*>/g, "").replace(/\n$/, "").split("\n").length * em * CODE *
+        solid(34 + codeHeight(whole, Math.floor((column - box.left - CODE_SIDES) / (0.6 * CODE * em))) * em * CODE *
           (/sd-boxdraw/.test(tag) ? 1.2 : CODE_LINE));
         space(LIST_BELOW);
       } else if (name === "details" && whole) { flush(); solid(height()); } // closed: one line shows
@@ -257,6 +313,8 @@
         var head = theme.heads[name] || [1, theme.line, name === "h1" ? 0 : 1.8, name < "h3" ? 1.6 : 0.2];
         var size = head[0] * em;
         push(name, { size: size, line: head[1], bold: true, above: name === "h2" ? H2_ABOVE : head[2] * size, below: head[3] * size });
+      } else if (/class="sd-line"/.test(tag)) {
+        push(name, { size: 0.76 * em, line: 1.6, below: 1.444 * em }); // the line on top
       } else if (name === "p") {
         push(name, caption ? { size: 0.82 * em, line: 1.5, below: 1.312 * em } : { below: (box.name === "li" ? 0.7 : 1.6) * em });
         caption = false;
@@ -267,13 +325,20 @@
       else if (name === "blockquote") push(name, { left: 2 * em + 1, above: 1.6 * em, below: 1.6 * em, edge: 0.1 * em });
       else if (name === "hr") { flush(); space(1.8 * em); solid(2); space(1.8 * em); }
       else if (/^(div|section|article|figure|figcaption|summary|center|details|dl|dt|dd)$/.test(name)) push(name, {});
-      else if (name === "br") text().br(height());
+      else if (name === "br") { if (!box.gone || lines) text().br(height()); }
       else if (name === "img") picture(tag);
-      else if (name === "input") text().add(1.3 * em, height());
+      else if (name === "input") { if (!/Larger picture/.test(tag)) text().add(1.3 * em, height()); }
       else if (name === "code") code++;
     }
     flush();
-    return y + gap + 4 * em;
+    y += gap + 4 * em;
+    // Boxes of 80vh: find the window that holds the page it gives them.
+    var rest = boxed.reduce(function (sum, h) { return sum - Math.min(h, BOX * TALLEST); }, y), page = y;
+    for (var i = 0; boxed.length && i < 20; i++) {
+      var most = BOX * Math.min(TALLEST, Math.max(SHORTEST, page));
+      page = boxed.reduce(function (sum, h) { return sum + Math.min(h, most); }, rest);
+    }
+    return page;
   }
 
   function fit(html, cfg, page) {

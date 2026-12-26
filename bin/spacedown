@@ -564,10 +564,13 @@ do_shot() {
 window.addEventListener("load", function () {
   var marks = [], culprits = [];
   Array.prototype.forEach.call(document.querySelectorAll("table"), function (t, i) {
-    var box = t.parentElement;
-    var w = Math.max(t.scrollWidth, Math.round(t.getBoundingClientRect().width));
-    var c = box.clientWidth;
-    if (c > 0 && (w > c + 1 || t.scrollWidth > t.clientWidth + 1)) {
+    // A table may be wider than the text and still fit: it takes the window (sd-full). What
+    // counts is that something has to scroll sideways: the table, the box around it, the page.
+    var box = t.parentElement, own = t.scrollWidth > t.clientWidth + 1, at = t.getBoundingClientRect();
+    var w = Math.max(t.scrollWidth, Math.round(at.width));
+    var c = own && t.querySelector(":scope > .sd-full") ? t.clientWidth : box.clientWidth;
+    var boxed = getComputedStyle(box).overflowX !== "visible" && w > c + 1;
+    if (c > 0 && (own || boxed || at.right > document.documentElement.clientWidth + 1)) {
       marks.push((i + 1) + ":" + w + "/" + c);
       // Culprit: the body cell with the widest min-content (its longest unbreakable run, e.g. an
       // inline code span or a URL), because that sets the column floor. Measured on an off-screen

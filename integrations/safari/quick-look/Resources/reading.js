@@ -39,7 +39,7 @@
 
   // The box: what is wrong, and one next step. src is plain text. <samp>, because X-ray leaves
   // the words of a program alone; sd-aside, because the reading modes skip words that are ours.
-  function box(src, state, bytes, surface) {
+  function box(src, state, bytes, surface, more) {
     var at = place(src), title, step;
     if (state === "web") {
       var address = src.replace(/^(https?:)?\/\//i, "");
@@ -64,7 +64,7 @@
       title = at.name + " cannot be shown here";
       step = "Save it as a PNG or JPEG file beside the document to see it here.";
     }
-    return '<samp class="sd-gone sd-aside">' + ICON + "<span><b>" + SD.escape(title) + "</b><span>" +
+    return '<samp class="sd-gone sd-aside' + (more ? " sd-more" : "") + '">' + ICON + "<span><b>" + SD.escape(title) + "</b><span>" +
       SD.escape(step) + "</span></span></samp>";
   }
 
@@ -72,10 +72,13 @@
   // A click on a picture in one of these already does something, or the picture must stay a child.
   var KEEPS_CLICK = { a: 1, summary: 1, label: 1, button: 1, picture: 1 };
 
+  // Words that go on in the paragraph of a picture, after a line break or not.
+  var TEXT_NEXT = /^(?:\s|<br\s*\/?>)*(?:[^\s<]|<(?:a|b|em|i|strong|code|mark|del|span|sub|sup|kbd)\b(?!><img))/i;
+
   function pictures(html, cfg, page) {
     if (!/<img\b/i.test(html)) return html;
     var states = page.pictures(html), depth = 0;
-    return html.replace(TAG_RE, function (tag, closing, name, attrs) {
+    return html.replace(TAG_RE, function (tag, closing, name, attrs, at) {
       if (!name) return tag;
       name = name.toLowerCase();
       if (KEEPS_CLICK[name]) { depth = closing ? Math.max(0, depth - 1) : depth + 1; return tag; }
@@ -84,7 +87,8 @@
       var known = src && Object.prototype.hasOwnProperty.call(states, src[1]) ? states[src[1]] : null;
       // The browser loads a web picture, unless the page is for a reader with no network.
       if (known && known.state !== "ok" && (known.state !== "web" || page.facts.offline)) {
-        return box(decode(src[1]), known.state, known.bytes, cfg.surface);
+        return box(decode(src[1]), known.state, known.bytes, cfg.surface,
+          TEXT_NEXT.test(html.slice(at + tag.length, at + tag.length + 200)));
       }
       return depth ? tag : '<label class="sd-pic"><input type="checkbox" aria-label="Larger picture">' + tag + "</label>";
     });
@@ -108,6 +112,8 @@
       "border:1px dashed var(--sd-hair);border-radius:6px;background:none;font:inherit;font-size:.82em;line-height:1.5;" +
       "text-align:left;color:var(--sd-soft);overflow-wrap:anywhere}" +
       ".sd-gone+.sd-gone,.sd-gone+br+.sd-gone{margin-top:8px}" +
+      // 1.6em of the text, the space below a paragraph.
+      ".sd-more{margin-bottom:1.95em}.sd-gone+br{display:none}" +
       ".sd-gone svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.4;" +
       "stroke-linejoin:round;stroke-linecap:round}" +
       ".sd-gone span{display:block;min-width:0}.sd-gone b{font-weight:600;color:var(--ql-ink)}" +
@@ -124,7 +130,8 @@
       "padding:14px;object-fit:contain;background:var(--ql-paper);filter:none!important;cursor:zoom-out}" +
       "html:has(" + open + "){overflow:hidden;overflow-anchor:none}" +
       "body:has(" + open + "){padding-bottom:1000vh!important}" +
-      "table:has(" + open + "){transform:none!important;clip-path:none!important}}" +
+      "table:has(" + open + "){transform:none!important;clip-path:none!important}" +
+      "th:has(" + open + "){position:static!important}}" +
       "@media print{.sd-pic>input{display:none}}";
   }
 
@@ -132,9 +139,9 @@
 
   var MIN_CHARS = 14; // a column of text is not pressed below this
   var MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?";
-  var DAY = "\\d{1,2}(?:st|nd|rd|th|\\.)?";
+  var DAY_OF = "\\d{1,2}(?:st|nd|rd|th|\\.)?";
   // Numbers, times and dates with a space or a hyphen a line could break at.
-  var UNBROKEN = new RegExp("\\b" + DAY + "[ -]" + MONTH + "(?:,?[ -]\\d{4})?\\b|\\b" + MONTH + " " + DAY +
+  var UNBROKEN = new RegExp("\\b" + DAY_OF + "[ -]" + MONTH + "(?:,?[ -]\\d{4})?\\b|\\b" + MONTH + " " + DAY_OF +
     "(?:,? \\d{4})?\\b|\\b\\d{1,2}(?:[:.]\\d{2})? [ap]\\.?m\\b\\.?|\\b\\d{1,3}(?: \\d{3})+(?:[.,]\\d+)?(?: [%\u20AC$\u00A3\u20AB])?" +
     "|\\b\\d[\\d.,]* [%\u20AC$\u00A3\u20AB]|[\u20AC$\u00A3\u20AB] \\d[\\d.,]*", "gi");
 
@@ -148,14 +155,16 @@
   }
 
   function textOf(html) {
+    if (html.indexOf("<") < 0 && html.indexOf("&") < 0) return html.trim();
     return decode(html.replace(/<math\b[\s\S]*?<\/math>/g, "").replace(/<[^>]*>/g, "")).trim();
   }
 
   // The width of the longest piece of a cell that cannot break. Code in a cell never breaks.
   function longestPiece(html, theme) {
     function solid(s) { return s.replace(/[\s-]/g, "x"); }
-    var text = textOf(html.replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, function (w) { return solid(textOf(w)) + "x"; }))
-      .replace(UNBROKEN, solid);
+    if (html.indexOf("<code") >= 0) html = html.replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, function (w) { return solid(textOf(w)) + "x"; });
+    var text = textOf(html);
+    if (/\d/.test(text)) text = text.replace(UNBROKEN, solid);
     return Math.max.apply(null, text.split(/\s+|[-\u2010-\u2014]|[\u3000-\u9FFF\uAC00-\uD7AF]/)
       .map(function (p) { return widthOf(p, theme); }));
   }
@@ -167,6 +176,7 @@
 
   // Keep numbers, times and dates in one piece: the whole cell, or the words inside a longer one.
   function unbroken(attrs, body) {
+    if (!/\d/.test(body)) return [attrs, body]; // each of them has a digit
     var whole = textOf(body);
     if (whole && whole.replace(UNBROKEN, "") === "") return [addClass(attrs, "sd-nb"), body];
     var code = 0;
@@ -183,19 +193,23 @@
   function tableScale(theme) { return theme === "ia" || theme === "paper" ? 0.875 : 0.82; }
 
   // The core marks a table that cannot fit the text column well (sd-wide). Such a table takes the
-  // window: sd-full on its thead, one floor per column on its first row (sd-m<n>), and sd-w<n>, the window
-  // width from which it needs no box of its own. The panel has no script to measure, so that
-  // width is a guess on the large side. The page measures.
+  // window: sd-full on its thead, one floor per column on its first row (sd-m<n>), sd-w<n>, the window
+  // width from which it needs no box of its own, and sd-o<n>, its width with every cell on one
+  // line. The panel has no script to measure, so sd-w is a guess on the large side (the page
+  // measures); sd-o only has to say whether the table is wider than the text column.
   function wideTables(html, cfg, page) {
-    var windows = {}, em = cfg.textSize * tableScale(cfg.theme);
+    if (html.indexOf('<table class="sd-wide">') < 0) return html;
+    var windows = {}, naturals = {}, em = cfg.textSize * tableScale(cfg.theme);
     html = html.replace(/<table class="sd-wide">([\s\S]*?)<\/table>/g, function (whole, inner) {
-      var longest = [], piece = [];
+      var longest = [], piece = [], line = [];
       inner = inner.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/g, function (row) {
         var i = 0;
         return row.replace(/<(t[hd])\b([^>]*)>([\s\S]*?)<\/\1>/g, function (cell, tag, attrs, body) {
           var length = textOf(body).length;
           longest[i] = Math.max(longest[i] || 0, length);
-          piece[i] = Math.max(piece[i] || 0, / class="sd-tight"/.test(attrs) 
+          (body.indexOf("<br") < 0 ? [length] : body.split(/<br\b[^>]*>/).map(function (l) { return textOf(l).length; }))
+            .forEach(function (n) { line[i] = Math.max(line[i] || 0, n); });
+          piece[i] = Math.max(piece[i] || 0, / class="sd-tight"/.test(attrs)
             ? widthOf(textOf(body), cfg.theme) : longestPiece(body, cfg.theme));
           i++;
           var kept = unbroken(attrs, body);
@@ -213,9 +227,12 @@
       // 58 points of margin; the empty space after the last column may use some of it.
       var width = Math.ceil((need - em + 58) / 10) * 10;
       windows[width] = 1;
-      return '<table class="sd-wide">' + inner.replace("<thead>", '<thead class="sd-full sd-w' + width + '">') + "</table>";
+      var natural = Math.ceil(em * line.reduce(function (sum, n) { return sum + n * 0.6 + 1; }, -1) / 10) * 10;
+      naturals[natural] = 1;
+      return '<table class="sd-wide">' + inner.replace("<thead>", '<thead class="sd-full sd-w' + width + " sd-o" + natural + '">') + "</table>";
     });
     page.reading.windows = Object.keys(windows).map(Number);
+    page.reading.naturals = Object.keys(naturals);
     return html;
   }
 
@@ -223,10 +240,10 @@
   // rows that pass above it. The clip keeps the cover inside the table, so it hides nothing
   // before the header has to stay. Its lower edge repeats the table's top rule.
   function inWindow(sel, top, rule) {
-    return sel + "{display:table;overflow:visible;max-height:none;padding-left:0;margin-left:0;clip-path:inset(0 -60px -2px)}" +
+    return sel + "{display:table;overflow:visible;max-height:none;padding-left:0;margin-left:0;clip-path:inset(0 -100vw -2px)}" +
       sel + " thead th{top:" + top + "px}" +
       (top ? sel + ' thead th::before{content:"";position:absolute;left:0;right:0;bottom:100%;' +
-        "box-sizing:border-box;height:" + (top + 1) + "px;border-bottom:1px solid " + rule + ";background:var(--ql-paper)}" : "");
+        "box-sizing:border-box;height:" + (top + 1) + "px;border-bottom:1px solid " + rule + ";background:var(--ql-paper)}" + sel + " thead th:first-child::before{box-shadow:-18px 0 var(--ql-paper)}" : "");
   }
   // One that does not: it scrolls in its own box, and the header stays there. The 18 points on
   // the left are room for the bar beside a new row, which the box would cut off.
@@ -245,7 +262,9 @@
     var cli = cfg.surface === "cli", reading = page && page.reading;
     var rule = cli ? RULE[cfg.theme] || "var(--sd-rule)" : "var(--ql-rule)";
     var css = TABLE + " thead th{position:sticky;top:0;z-index:2}" + TABLE +
-      ' thead th::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:' + rule + "}";
+      ' thead th::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:' + rule + "}" +
+      // The bar of a new row stands left of the table; it goes away under the header too.
+      TABLE + " thead th:first-child{box-shadow:-18px 0 var(--ql-paper)}";
     // The browser page of this theme fills its header cells already.
     if (!(cli && cfg.theme === "tm")) css += TABLE + " thead th{background-color:var(--ql-paper)}";
     if (cli) css += TABLE + ":not(:has(>.sd-full)){max-width:100%!important}" + inBox(TABLE + ".sd-scroll") + inWindow(TABLE + ".sd-fit", 0, rule) + inWindow(TABLE + ".sd-fit.sd-low", 52, rule);
@@ -256,8 +275,11 @@
       css += ":root{--sd-room:calc(100vw - 58px)}" +
         (cli ? "html.sd-has-toc:not(.sd-toc-collapsed){--sd-room:calc(100vw - 312px)}" : "") +
         "table:has(>.sd-full) :is(th,td){min-width:0!important}.sd-nb{white-space:nowrap}" +
-        marked("sd-full") + "{position:relative;left:50%;margin-left:0;transform:translateX(calc(-50% - 9px));width:max-content;min-width:100%;" +
+        marked("sd-full") + "{position:relative;left:50%;margin-left:0;transform:translateX(calc(-50% - 9px));width:max-content;" +
+        // All or nothing: the text column, or the whole window as soon as the table is wider.
+        "min-width:clamp(100%,calc((var(--sd-natural) - 100%)*999),var(--sd-room));" +
         "max-width:var(--sd-room)!important}#sd-present:checked~.sd-slide{--sd-room:100%}";
+      reading.naturals.forEach(function (n) { css += "table:has(>.sd-o" + n + "){--sd-natural:" + n + "px}"; });
       if (cli) css += marked("sd-full") + ".sd-fit{transform:translateX(-50%)}";
       for (var n = 1; n <= MIN_CHARS; n++) css += "table .sd-full .sd-m" + n + "{min-width:" + n + "ch!important}";
       if (!cli) {
@@ -276,15 +298,27 @@
   var WORDS_A_MINUTE = 230, SHORT = 50;
   var DOT = " \u00B7 ";
 
+  // The text without what is not read. The end of each piece is looked up, not matched: the
+  // script engine of the preview may run without its compiler, and formulas are long.
+  function withoutCode(html) {
+    var start = /<(table class="sd-frontmatter(?=")|(?:pre|code|math|style|script)\b)|<!--/g, out = "", from = 0, m;
+    while ((m = start.exec(html))) {
+      var close = m[1] ? "</" + m[1].split(" ")[0] + ">" : "-->", end = html.indexOf(close, m.index);
+      if (end < 0) continue;
+      out += html.slice(from, m.index) + " ";
+      start.lastIndex = from = end + close.length;
+    }
+    return out + html.slice(from);
+  }
+
   // Words to read (no code, no frontmatter), and tasks all and open. Chinese and Japanese have no
   // spaces: two characters count as a word.
   function countText(html) {
-    var text = html.replace(/<table class="sd-frontmatter">[\s\S]*?<\/table>|<(pre|code|math|style|script)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/g, " ")
+    var text = withoutCode(html)
       .replace(/<\/?(?:a|b|em|i|strong|span|sup|sub|mark|del)\b[^>]*>/g, "").replace(/<[^>]*>/g, " ")
       .replace(/&[a-z0-9#]+;/gi, "'").replace(/[\u3040-\u30FF\u3400-\u9FFF]{1,2}/g, " x ");
-    var words = 0, tasks = 0, open = 0;
-    text.split(/\s+/).forEach(function (w) { if (/[\p{L}\p{N}]/u.test(w)) words++; });
-    html.replace(/<li class="task-list-item"[^>]*>(?:\s|<(?:div|p)\b[^>]*>)*<input\b[^>]*>/g, function (li) {
+    var words = (text.match(/[\p{L}\p{N}]\S*/gu) || []).length, tasks = 0, open = 0;
+    if (html.indexOf("task-list-item") >= 0) html.replace(/<li class="task-list-item"[^>]*>(?:\s|<(?:div|p)\b[^>]*>)*<input\b[^>]*>/g, function (li) {
       tasks++;
       if (!/<input\b[^>]*\bchecked\b/.test(li)) open++;
     });
@@ -333,10 +367,10 @@
   }
 
   function lineCss() {
-    var dark = "--sd-soft:#9b9ba3;--sd-new:#6cb2ff";
-    return ".sd-line{--sd-soft:#63636a;--sd-new:#1f7ae0;margin:0 0 1.9em;font-size:.76em;line-height:1.6;" +
+    var dark = "--sd-soft:#9b9ba3;--sd-link:#6cb2ff";
+    return ".sd-line{--sd-soft:#63636a;--sd-link:#1f7ae0;margin:0 0 1.9em;font-size:.76em;line-height:1.6;" +
       "color:var(--sd-soft);font-variant-numeric:tabular-nums}.sd-line[hidden]{display:none}" +
-      ".sd-line a{color:var(--sd-new)!important;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
+      ".sd-line a{color:var(--sd-link)!important;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
       '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]) .sd-line{' + dark + "}}" +
       ':root[data-sd-appearance="dark"] .sd-line{' + dark + "}" +
       "#sd-present:checked~.sd-top .sd-line{display:none}@media print{.sd-line{display:none}}";
@@ -369,6 +403,7 @@
   // One span for each line, with its line break inside, so copied text has no extra break. The
   // arrow is only in the CSS. --sd-in is where the line starts, in characters.
   function wrapCode(html) {
+    if (html.indexOf("<pre") < 0) return html;
     return html.replace(/(<pre(?: class="([^"]*)")?><code[^>]*>)([\s\S]*?)(<\/code><\/pre>)/g, function (whole, head, cls, code, foot) {
       var lines = code.split("\n"), open = [];
       var drawn = /\bsd-boxdraw\b/.test(cls || "") ||

@@ -20,6 +20,8 @@ const clamp = (h) => Math.min(1040, Math.max(320, h));
       const doc = path.join(root, f);
       const page = panelPage(fs.readFileSync(doc, "utf8"), { theme, textSize }, path.dirname(doc));
       fs.writeFileSync(file, page.html);
+      // A table in its own box is as high as the window allows, so measure in the window asked for.
+      await t.call("Emulation.setDeviceMetricsOverride", { width: 820, height: page.render.height, deviceScaleFactor: 1, mobile: false });
       await t.go("file://" + file);
       const real = await t.eval("Math.ceil(document.body.getBoundingClientRect().height)");
       rows.push({ f, real, raw: Math.round(raw), page: raw / real - 1, window: page.render.height / clamp(real) - 1 });

@@ -120,6 +120,7 @@ console.log("marks (G3, G4, G6, G12)");
   check("the number is the number of marks", p.changes.count === 2 && p.changes.mostly === false && same(p.marks, EDITED));
   check("the first one has the id the line on top links to", p.changes.firstId && p.body.split('id="' + p.changes.firstId + '"').length === 2 &&
     p.body.indexOf('id="' + p.changes.firstId + '"') < p.body.indexOf("large island"));
+  check("the line on top says the number and leads to the first one", p.top.includes('<a href="#' + p.changes.firstId + '">2 new passages</a>') && p.body.includes('id="' + p.changes.firstId + '"'));
   check("without the marks the body is the same", p.body.replace(/ id="sd-new"| data-sd-new="[^"]*"/g, "") === SD.render(EDIT, { markChanges: false }).body);
   check("VoiceOver: the word New stands before each passage, and is no text of the page", /::before[^}]*content:"New"/.test(p.css) && !/>New</.test(p.body));
   check("the bar is 3 points wide and 18 points out", /width:3px/.test(p.css) && /left:calc\(-18px - var\(--sd-new-in/.test(p.css));
@@ -350,10 +351,11 @@ async function panelTest() {
   if (!browser) { console.log("  skip: no headless Chromium-family browser found"); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-changes-"));
   const deep = "\n- outer\n  - inner\n    1. third\n\n> quote\n>\n> > two\n>\n> - in a quote\n>\n>   ```\n>   code\n>   ```\n\n" +
-    "| Day | From | To | Leaves | What we do there on that day of the trip |\n|---|---|---|---|---|\n| Friday | Olmeda | Tormes | 09:15 | Beach until lunch, then the long walk to the next station |\n";
+    "| Day | From | To | Leaves | What we do there on that day of the trip |\n|---|---|---|---|---|\n| Friday | Olmeda | Tormes | 09:15 | Beach until lunch, then the long walk to the next station |\n\n" +
+    "- a list with a table\n\n  | Name | Kind |\n  |---|---|\n  | Vell | town |\n  | Senna | town |\n\n| Stop | Time |\n|---|---|\n| Vell | 10:00 |\n";
   const src = TRIP + deep, r = reader();
   r.open(src, 0);
-  const now = EDIT + deep.replace("inner", "inner two").replace("third", "fourth").replace("> > two", "> > three").replace("in a quote", "in the quote").replace("code\n", "code 2\n").replace("09:15", "09:20");
+  const now = EDIT + deep.replace("inner", "inner two").replace("third", "fourth").replace("> > two", "> > three").replace("in a quote", "in the quote").replace("code\n", "code 2\n").replace("09:15", "09:20").replace("Senna | town", "Senna | village").replace("Stop | Time", "Stop | Leaves");
   const out = r.open(now, 1), plain = SD.render(now, { markChanges: false }, {});
   // The same document without marks, under the marked one, to compare the heights.
   fs.writeFileSync(path.join(dir, "panel.html"), panelPage(out) + `<script>addEventListener("load", function () {
@@ -363,9 +365,12 @@ async function panelTest() {
       var edges = function () { return JSON.stringify([root.scrollHeight].concat([].map.call(document.querySelectorAll("table,pre,p,li"), function (el) { return Math.round(el.getBoundingClientRect().right); }))); };
       var one = { bars: [], tall: edges() };
       var column = document.querySelector(".sd-slide").getBoundingClientRect().left;
+      one.wide = Math.round(innerWidth - document.querySelector("table:has(>.sd-full)").getBoundingClientRect().width);
       document.querySelectorAll("[data-sd-new]").forEach(function (el) {
         var host = el.tagName === "TR" ? el.children[0] : el, r = host.getBoundingClientRect(), s = getComputedStyle(host, "::before");
-        one.bars.push({ tag: host.tagName + " " + el.dataset.sdNew, out: r.left + parseFloat(s.left) - column, w: s.width, h: parseFloat(s.height), of: r.height, word: s.content, cut: (function () {
+        // A table on the whole window has its bar beside the table.
+        var full = el.closest("table:has(>.sd-full)");
+        one.bars.push({ tag: host.tagName + " " + el.dataset.sdNew, out: r.left + parseFloat(s.left) - (full ? full.getBoundingClientRect().left : column), w: s.width, h: parseFloat(s.height), of: r.height, word: s.content, cut: (function () {
           for (var up = host.parentElement; up !== document.body; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible" && up.getBoundingClientRect().left > r.left + parseFloat(s.left) + 0.5) return true;
           return false; })() });
       });
@@ -375,14 +380,15 @@ async function panelTest() {
       log[theme] = one;
     });
     ${PROBE("JSON.stringify(log)")}
-  }); var PLAIN = ${JSON.stringify(plain.chrome + plain.body).replace(/</g, "\\u003c")};</script></body></html>`);
+  }); var PLAIN = ${JSON.stringify(plain.chrome + out.top + plain.body).replace(/</g, "\\u003c")};</script></body></html>`);
   const log = await browse(browser, dir, "panel.html");
   cleanUp(dir);
   check("the browser measured five themes", !!log && Object.keys(log).length === 5);
   if (!log) return;
   for (const [theme, one] of Object.entries(log)) {
-    check(theme + ": every bar is 3 wide, 18 out from the text column at any depth, as high as its passage, not cut off",
-      one.bars.length === 8 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6 && b.w === "3px" && b.h > 8 && b.h < b.of && !b.cut && b.word === '"New"'), JSON.stringify(one.bars));
+    check(theme + ": every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off",
+      one.bars.length === 10 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6 && b.w === "3px" && b.h > 8 && b.h < b.of && !b.cut && b.word === '"New"'), JSON.stringify(one.bars));
+    check(theme + ": the wide table takes the whole window less 29 on each side", one.wide === 58, one.wide);
     check(theme + ": the marks move nothing, no edge and no height", one.tall === one.plain, one.tall + " and " + one.plain);
   }
 }
@@ -428,9 +434,19 @@ async function pageTest() {
         return { x: r.left, w: r.width, top: r.top, bottom: r.bottom, y: y, colour: getComputedStyle(b).backgroundColor }; });
       var els = [].map.call(document.querySelectorAll("[data-sd-new]"), function (e) { var el = e.tagName === "I" ? e.parentElement : e, r = el.getBoundingClientRect();
         var slide = el.closest(".sd-slide, #footnotes").getBoundingClientRect(), before = getComputedStyle(e.tagName === "TR" ? e.children[0] : e, "::before");
-        return { tag: el.tagName, text: el.textContent.replace(/\\s+/g, " ").trim(), top: r.top, bottom: r.bottom, left: slide.left, word: before.content }; });
+        var own = el.cloneNode(true);
+        own.querySelectorAll(".sd-aside").forEach(function (a) { a.remove(); });
+        return { tag: el.tagName, text: own.textContent.replace(/\\s+/g, " ").trim(), top: r.top, bottom: r.bottom, left: slide.left, word: before.content }; });
       var log = JSON.parse(sessionStorage.getItem("log") || "[]");
-      log.push({ name: ${JSON.stringify(name)}, changes: seen, bars: bars, els: els, taller: document.documentElement.scrollHeight - tall, errors: errors.concat(SD.errors),
+      var line = document.querySelector(".sd-line"), link = line && line.querySelector("a"), at = location.href, went = null;
+      if (link) {
+        document.body.style.paddingBottom = "2000px";
+        link.click();
+        went = { top: document.getElementById(seen.firstId).getBoundingClientRect().top, stays: at === location.href };
+        scrollTo(0, 0);
+        document.body.style.paddingBottom = "";
+      }
+      log.push({ line: line && !line.hidden ? line.textContent : "", went: went, name: ${JSON.stringify(name)}, changes: seen, bars: bars, els: els, taller: document.documentElement.scrollHeight - tall, errors: errors.concat(SD.errors),
         first: !!(seen && seen.firstId && document.getElementById(seen.firstId)), toc: (document.getElementById("TOC") || {}).textContent,
         keys: Object.keys(localStorage).filter(function (k) { return k.indexOf("sd-changes:") === 0; }), stored: JSON.stringify(localStorage) });
       sessionStorage.setItem("log", JSON.stringify(log));
@@ -456,6 +472,9 @@ async function pageTest() {
   check("before ten minutes the same, after them read", same(texts(log.again), want) && none(log.read));
   check("mostly new: no bars, a place to go to", log.mostly.changes.mostly && !log.mostly.bars.length && log.mostly.first);
   check("a copy is a first open", none(log.copy));
+  check("the line on top says the number", / \u00B7 5 new passages$/.test(log.changed.line) && /mostly new text$/.test(log.mostly.line) &&
+    [log.first, log.same, log.read, log.copy, log.off].every((p) => !/new/.test(p.line)), JSON.stringify([log.changed.line, log.mostly.line, log.same.line]));
+  check("a click on it shows the first one, on the same page", !!log.changed.went && log.changed.went.stays && log.changed.went.top >= 0 && log.changed.went.top < 200, JSON.stringify(log.changed.went));
   check("off: no marks, and every memory is deleted", log.off.changes === null && !log.off.bars.length && log.off.keys.length === 0 && log.copy.keys.length === 2);
   check("on again: a first open", none(log.on));
   check("a new footnote marks itself and its passage, not the notes after it", log.notes.changes.count === 2, JSON.stringify(texts(log.notes)));

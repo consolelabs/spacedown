@@ -21,10 +21,10 @@ const near = (a, b) => Math.abs(a / b - 1) <= 0.15;
 
 check("a short note gets the smallest window", height("Call the harbour office before noon.") === 320 && height("") === 320);
 check("a long document opens at the full height, as before", height(some(40)) === 1040);
-check("a longer text gets a higher window", [3, 4, 5].map((n) => height(some(n))).every((h, i, all) => h > 320 && h < 1040 && (!i || h > all[i - 1])));
+check("a longer text gets a higher window", [2, 3, 4].map((n) => height(some(n))).every((h, i, all) => h > 320 && h < 1040 && (!i || h > all[i - 1])));
 // Measured in a headless browser at 820 points; heights.js measures the whole repo again.
 const fixture = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", "tests", "fixture", f), "utf8");
-[["math-fonts.md", 478], ["reading-math.md", 495], ["math-offline.md", 811]].forEach(([f, real]) => {
+[["math-fonts.md", 478], ["reading-math.md", 543], ["math-offline.md", 812]].forEach(([f, real]) => {
   const h = height(fixture(f));
   check(f + " is guessed within 15 percent (" + h + " for " + real + ")", near(h, real));
 });
@@ -33,15 +33,25 @@ check("code, a table, a list and a picture each add height", (() => {
   return ["```\na\nb\nc\nd\n```", "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |", "- a\n- b\n- c\n- d", "![a](a.png)"]
     .every((part) => height(some(3) + "\n\n" + part) > base + 60);
 })());
-check("a line of code does not wrap, so its length does not count",
-  height(some(3) + "\n\n```\n" + "x".repeat(400) + "\n```") === height(some(3) + "\n\n```\nx\n```"));
-check("a picture that cannot be shown takes one line", (() => {
+const lines = (n, settings) => height(some(2) + "\n\n```\n" + "x".repeat(n) + "\n```", settings);
+check("a long line of code counts the lines it goes on for", lines(400) > lines(1) + 100 && lines(400) < lines(1) + 200);
+check("with wrapping off its length does not count", lines(400, { wrapCode: false }) === lines(1, { wrapCode: false }));
+const cells = (n, cell) => "| " + Array(n).fill(cell).join(" | ") + " |\n";
+const grid = (n, cell, rows) => cells(n, "Name") + cells(n, "---") + cells(n, cell).repeat(rows);
+// Measured as above: the page of the table in the window asked for.
+check("a table on the whole window is guessed within 15 percent", near(height(grid(4, "Breakfast at the bakery by the station", 3)), 527));
+check("a table in its own box counts four fifths of the window at most", (() => {
+  const h = height("Words.\n\n" + grid(14, "Breakfast at the bakery", 40));
+  return h > 832 && h <= 1040;
+})());
+check("a box for a missing picture counts, and so does its text", (() => {
   const facts = (state) => ({ pictures: () => ({ "a.png": { state, bytes: 90000 } }) });
-  return height(some(3) + "\n\n![a](a.png)", {}, facts("ok")) > height(some(3) + "\n\n![a](a.png)", {}, facts("missing")) + 200;
+  const one = height(some(1) + "\n\n![a](a.png)", {}, facts("missing")), two = height(some(1) + "\n\n![a](a.png)\n\n![a](a.png)", {}, facts("missing"));
+  return two > one + 80 && two < one + 130 && height(some(1) + "\n\n![a](a.png)", {}, facts("ok")) > one + 200;
 })());
 check("closed details count as one line", height(some(3) + "\n\n<details><summary>More</summary>\n\n" + some(9) + "\n\n</details>") < height(some(4)));
 check("larger text needs a higher window", height(some(4), { textSize: 24 }) > height(some(4), { textSize: 14 }));
-check("all five themes are guessed within 15 percent", SD.ENUMS.theme.every((theme) => near(height(some(4), { theme }), { ia: 817, tm: 702, paper: 803, read: 688, mono: 803 }[theme])));
+check("all five themes are guessed within 15 percent", SD.ENUMS.theme.every((theme) => near(height(some(4), { theme }), { ia: 865, tm: 750, paper: 851, read: 736, mono: 851 }[theme])));
 check("text without spaces wraps too", height("漢".repeat(900)) > 700 && height("x".repeat(1400)) > 700);
 check("the line on top counts when there is one", (() => {
   const own = loadCore().SD, before = own.render(some(4)).height;

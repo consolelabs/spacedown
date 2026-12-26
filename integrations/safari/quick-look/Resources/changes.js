@@ -281,10 +281,13 @@
           .replace(/&gt;/g, ">").replace(/&amp;/g, "&") || freeId(html);
         if (!own) id = ' id="' + changes.firstId + '"';
       }
-      var boxed = flag && (p.tag === "pre" || p.tag === "li");
+      // The first cell of a header keeps its ::before for the header that stays in view.
+      var head = flag && p.tag === "tr" && /^\s*<th\b[^>]*>/i.exec(html.slice(p.inside, p.end));
+      if (head) inserts.push([p.inside + head[0].length, "<i" + flag + "></i>"]);
+      var boxed = head || flag && (p.tag === "pre" || p.tag === "li");
       var inTag = boxed ? id : id + flag;
       if (inTag) inserts.push([p.at + 1 + p.tag.length, inTag]);
-      if (boxed) {
+      if (boxed && !head) {
         inserts.push([p.tag === "pre" ? p.at : p.inside, "<div" + flag + ">"]);
         inserts.push([p.tag === "pre" ? p.end : p.own, "</div>"]);
       }
@@ -317,14 +320,12 @@
       var p = depths[key];
       return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * 2.2rem + " + p.quotes + " * (1rem + 1px))}";
     }).join("");
-    // A table that scrolls sideways cuts off what stands outside it: give it the room, and
-    // keep its rules as long as they were.
-    var wide = ":is(.sd-slide,li,blockquote)>table.sd-wide:has(tr[data-sd-new])";
     return [COLOURS, JUMP, indents, WORD,
       "[data-sd-new]:not(tr),tr[data-sd-new]>:first-child{position:relative}",
       AT + "{" + BAR + ";top:.22rem;bottom:.22rem;left:calc(-18px - var(--sd-new-in,0px))}",
-      wide + "{margin-left:-18px;padding-left:18px;width:calc(100% + 18px);max-width:none;box-sizing:border-box;" +
-        "border-image:linear-gradient(90deg,transparent 18px,var(--ql-rule) 18px) 1}",
+      "th>i[data-sd-new]{position:absolute;inset:0;pointer-events:none}",
+      // A table in its own box has room for 18 points on its left (reading.js), at any depth.
+      "table.sd-wide [data-sd-new]{--sd-new-in:0px}",
       // On a slide the text has another size and place.
       "#sd-present:checked~.sd-slide [data-sd-new]::before,#sd-present:checked~.sd-slide tr[data-sd-new]>:first-child::before{display:none}",
       "@media print{" + AT + "{display:none}}"
@@ -442,10 +443,12 @@
       x.row = x.tag === "tr";
       x.inner = x.tag === "li" ? x.el.querySelector(names + "," + Object.keys(BOX).join(",")) : null;
       var word = x.el;
-      if (x.tag === "li" || x.tag === "pre") {
-        // An item has its dash in ::before, and code may be measured: an empty element says it.
+      var head = x.row && x.el.querySelector("th");
+      if (x.tag === "li" || x.tag === "pre" || head) {
+        // An item has its dash in ::before, a header that stays in view its cover, and code may
+        // be measured: an empty element says it.
         word = doc.createElement("i");
-        x.el.insertBefore(word, x.el.firstChild);
+        (head || x.el).insertBefore(word, (head || x.el).firstChild);
       }
       word.setAttribute("data-sd-new", "");
     });
