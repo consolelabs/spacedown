@@ -268,11 +268,11 @@
     function away() {
       win.clearTimeout(timer);
       if (!state) return;
-      var byHand = state === "hand";
+      var lost = state === "hand" || doc.activeElement === button;
       state = "";
       box.remove();
       if (field) { field.remove(); field = null; }
-      if (byHand) reselect();
+      if (lost) reselect();
     }
     // Under the line, or above it where the window ends; beside a Copy button of a block of code.
     function put() {
@@ -364,7 +364,8 @@
     doc.addEventListener("selectionchange", function () {
       if (state === "hand") return;
       var range = rangeNow();
-      if (range && same(range, seen)) return;
+      // Safari drops the selection when the button gets the focus; away() puts it back.
+      if (range ? same(range, seen) : state && doc.activeElement === button) return;
       if (!range) seen = null;
       away();
       if (range && !held) later();
