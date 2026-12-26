@@ -104,6 +104,13 @@ check("wide tables off: the body is the one of 1.2", (() => {
   bare.SD.register({ id: "reading" });
   return SD.render(trip + "\n" + many, { wideTables: false }).body === bare.SD.render(trip + "\n" + many, { wideTables: false }).body;
 })());
+check("a row that is marked as new is treated as any other row", (() => {
+  const two = loadCore().SD;
+  two.register({ id: "changes", order: 20, transform: (h) => h.replace(/<tr>/g, '<tr data-sd-new="1">') });
+  return two.render(trip).body.replace(/ data-sd-new="1"/g, "") === SD.render(trip).body;
+})());
+check("a table in its own box leaves room on its left for the bar of a new row",
+  /\.sd-wide\{display:block;[^}]*padding-left:18px;margin-left:-18px/.test(SD.render(trip).css));
 const right = SD.render(trip.replace("|---|", "|---:|")).body;
 check("a column keeps its alignment", /<th[^>]* align="right"/.test(right));
 check("body only (Word export): nothing is added", (() => {

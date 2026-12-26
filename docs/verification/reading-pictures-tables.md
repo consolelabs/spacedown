@@ -50,8 +50,8 @@ Measured in WebKit at 820 points, sample with seven columns:
 | What | Result |
 |---|---|
 | The table | from 29 to 791, no sideways scroll of the page, all five themes |
-| The same at 700 points | scrolls in its own box, from 29 to 671 |
-| Thirteen columns | own box, 608 of 760 points high (four fifths), header stays |
+| The same at 700 points | scrolls in its own box, text from 29, box to 671 |
+| Thirteen columns | own box, 608 of 760 points high (four fifths), header stays, 18 points of room on the left inside the box for the bar of a changed row |
 | Two tables that fit, before and after | 0 pixels differ |
 | Larger picture opened and closed at scroll 300 | place is 300 again |
 

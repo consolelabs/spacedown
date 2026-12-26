@@ -191,7 +191,7 @@
     var windows = {}, em = cfg.textSize * tableScale(cfg.theme);
     html = html.replace(/<table class="sd-wide">([\s\S]*?)<\/table>/g, function (whole, inner) {
       var longest = [], piece = [];
-      inner = inner.replace(/<tr>[\s\S]*?<\/tr>/g, function (row) {
+      inner = inner.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/g, function (row) {
         var i = 0;
         return row.replace(/<(t[hd])\b([^>]*)>([\s\S]*?)<\/\1>/g, function (cell, tag, attrs, body) {
           var length = textOf(body).length;
@@ -204,7 +204,7 @@
         });
       });
       var floors = longest.map(function (n) { return Math.min(MIN_CHARS, Math.max(1, n)); });
-      inner = inner.replace(/<tr>[\s\S]*?<\/tr>/, function (row) {
+      inner = inner.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/, function (row) {
         var i = 0;
         return row.replace(/<(t[hd])\b([^>]*)>/g, function (cell, tag, attrs) {
           return "<" + tag + addClass(attrs, "sd-m" + floors[i++]) + ">";
@@ -224,14 +224,16 @@
   // rows that pass above it. The clip keeps the cover inside the table, so it hides nothing
   // before the header has to stay. Its lower edge repeats the table's top rule.
   function inWindow(sel, top, rule) {
-    return sel + "{display:table;overflow:visible;max-height:none;clip-path:inset(0 -60px -2px)}" +
+    return sel + "{display:table;overflow:visible;max-height:none;padding-left:0;margin-left:0;clip-path:inset(0 -60px -2px)}" +
       sel + " thead th{top:" + top + "px}" +
       (top ? sel + ' thead th::before{content:"";position:absolute;left:0;right:0;bottom:100%;' +
         "box-sizing:border-box;height:" + (top + 1) + "px;border-bottom:1px solid " + rule + ";background:var(--ql-paper)}" : "");
   }
-  // One that does not: it scrolls in its own box, and the header stays there.
+  // One that does not: it scrolls in its own box, and the header stays there. The 18 points on
+  // the left are room for the bar beside a new row, which the box would cut off.
   function inBox(sel) {
-    return sel + "{display:block;overflow:auto;max-height:80vh;clip-path:none}" +
+    return sel + "{display:block;overflow:auto;max-height:80vh;box-sizing:content-box;" +
+      "padding-left:18px;margin-left:-18px;clip-path:none}" +
       sel + " thead th{top:0}" + sel + " thead th::before{content:none}";
   }
 
@@ -248,17 +250,21 @@
     // The browser page of this theme fills its header cells already.
     if (!(cli && cfg.theme === "tm")) css += TABLE + " thead th{background-color:var(--ql-paper)}";
     if (cli) css += TABLE + ":not(:has(>.sd-full)){max-width:100%!important}" + inBox(TABLE + ".sd-scroll") + inWindow(TABLE + ".sd-fit", 0, rule) + inWindow(TABLE + ".sd-fit.sd-low", 52, rule);
-    else css += inBox(TABLE + ".sd-wide") + inWindow(TABLE + ":not(.sd-wide)", 37, rule);
+    // The rules of the box start where its text starts.
+    else css += inBox(TABLE + ".sd-wide") + TABLE + ".sd-wide{border-image:linear-gradient(90deg,transparent 18px," +
+      "var(--ql-rule) 18px) 1}" + inWindow(TABLE + ":not(.sd-wide)", 37, rule);
     if (reading && reading.windows.length) {
       css += ":root{--sd-room:calc(100vw - 58px)}" +
         (cli ? "html.sd-has-toc:not(.sd-toc-collapsed){--sd-room:calc(100vw - 312px)}" : "") +
         "table:has(>.sd-full) :is(th,td){min-width:0!important}.sd-nb{white-space:nowrap}" +
-        marked("sd-full") + "{position:relative;left:50%;transform:translateX(-50%);width:max-content;min-width:100%;" +
+        marked("sd-full") + "{position:relative;left:50%;margin-left:0;transform:translateX(calc(-50% - 9px));width:max-content;min-width:100%;" +
         "max-width:var(--sd-room)!important}#sd-present:checked~.sd-slide{--sd-room:100%}";
+      if (cli) css += marked("sd-full") + ".sd-fit{transform:translateX(-50%)}";
       for (var n = 1; n <= MIN_CHARS; n++) css += "table .sd-full .sd-m" + n + "{min-width:" + n + "ch!important}";
       if (!cli) {
         reading.windows.forEach(function (w) {
-          css += "@media (min-width:" + w + "px){" + inWindow(marked("sd-w" + w) + ".sd-wide", 37, rule) + "}";
+          css += "@media (min-width:" + w + "px){" + inWindow(marked("sd-w" + w) + ".sd-wide", 37, rule) +
+            marked("sd-w" + w) + ".sd-wide{transform:translateX(-50%);border-image:none}}";
         });
       }
     }
