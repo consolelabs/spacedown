@@ -48,7 +48,7 @@ Get the notarized `Spacedown-<version>.dmg` (or the `.zip`) from [Releases](http
 - **Frontmatter as a table.** A leading YAML block renders as a key and value table. Frontmatter that strict YAML parsers reject still renders.
 - **Callouts.** Obsidian-style `> [!note] Title` blocks render as styled callouts.
 - **Wikilinks.** `[[target]]` and `[[target|title]]` render as links.
-- **Wide tables scroll.** Tables wider than the page scroll sideways instead of squashing.
+- **Wide tables get the window.** A table wider than the text takes the whole window. One that still does not fit scrolls sideways in its own box, and its header stays in view.
 - **Relative images work.** Images resolve against the source file's folder, wherever the HTML lands.
 - **Folder mode.** `spacedown <dir>` renders every top-level Markdown file and writes an index page.
 - **Live reload.** `--watch` re-renders on save and refreshes the open page.
