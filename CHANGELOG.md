@@ -8,23 +8,6 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
-### Added
-
-- A line on top of the document says how long it takes to read, when it was last changed and how many tasks are open.
-- Passages that are new since you last opened the document have a blue bar beside them, and the line on top says how many there are. A click goes to the first one.
-- An Outline button in the Quick Look panel lists the headings. A click goes to one.
-- The Quick Look window opens as high as the document needs.
-- The page in your browser opens where you stopped reading.
-- A click on a picture makes it as large as the window. Another click goes back.
-- The page in your browser has a Copy button on each block of code.
-
-### Changed
-
-- A table that is wider than the text takes the whole window. When that is not enough, it scrolls in its own box.
-- The header of a table stays in view while you scroll through its rows.
-- Long lines of code go on below, behind a small arrow. Copied text has no arrow and no extra line break.
-- A picture that cannot be shown leaves a box with its name and what you can do, not a broken icon.
-
 ## [1.2.0] - 2026-11-21
 
 ### Added
