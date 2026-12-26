@@ -322,6 +322,8 @@ func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
 /// height the core wishes for, 0 for none. With no `memory`, nothing is remembered or forgotten.
 func buildPreviewHTML(_ md: String, fileURL: URL? = nil, memory: DocumentMemory? = nil,
                       settings: [String: Any] = SpacedownSettings.stored()) -> (html: Data, height: Int) {
+    // Every check of the app has a new sample; remembered, they would push out real documents.
+    let memory = fileURL.map(SpacedownSettings.isCheckSample) == true ? nil : memory
     var facts: [String: Any] = ["now": Date().timeIntervalSince1970 * 1000]
     var pictures: MarkdownRenderer.PictureStates?
     if let fileURL = fileURL {
