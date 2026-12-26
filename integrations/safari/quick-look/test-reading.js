@@ -20,7 +20,7 @@ const words = (html) => html.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<
 
 // ---- A picture that is not there ----
 let r = show("![The market](market.jpg)", { state: "missing" });
-check("a missing picture becomes a box, no broken icon", count(r.body, /class="sd-gone"/g) === 1 && !r.body.includes("<img"));
+check("a missing picture becomes a box, no broken icon", count(r.body, /class="sd-gone /g) === 1 && !r.body.includes("<img"));
 check("no file: the name and the next step",
   words(r.body).includes("market.jpg is not here yet|Put it in the same folder as this document.|"));
 r = show("![x](pics/deep%20one.jpg)", { state: "missing" });
@@ -31,6 +31,8 @@ check("on the web: the address and the next step", words(r.body).includes(
 check("on the web: never loaded in the preview", !r.body.includes("<img") && !r.body.includes('src="http'));
 r = show("![x](https://pictures.example.com/market.jpg)", { state: "web" }, { surface: "cli" });
 check("on the web: the browser page loads it as before", r.body.includes('<img src="https://pictures.example.com/market.jpg"'));
+r = show("![x](https://pictures.example.com/market.jpg)", { state: "web" }, { surface: "cli" }, { offline: true });
+check("on the web: the page for --offline shows the box", r.body.includes("sd-gone") && !r.body.includes("<img"));
 r = show("![x](/Volumes/Trip/market.jpg)", { state: "denied" });
 check("outside the home folder: the disk and the next step",
   words(r.body).includes("market.jpg is on another disk|Copy it into your home folder to see it here."));
@@ -50,7 +52,7 @@ check("a host that cannot tell leaves the picture alone", !show("![x](a.png)", n
 [["missing", "%3Cimg%20src=x%20onerror=alert(1)%3E.jpg"], ["missing", "%3Cscript%3E%22'&/a%3Cb%3E.png"],
   ["web", "https://e.com/%22%3E<b>x"], ["web", "https://e.com/?a=1&lt;script&gt;"], ["missing", "%E0%A4%A"]].forEach(([state, src]) => {
   const body = show("<img src=\"" + src.replace(/</g, "&lt;") + "\">", { state }).body;
-  const inside = /<samp class="sd-gone">[\s\S]*?<\/samp>/.exec(body)[0].replace(/^[\s\S]*?<\/svg>/, "");
+  const inside = /<samp class="sd-gone sd-aside">[\s\S]*?<\/samp>/.exec(body)[0].replace(/^[\s\S]*?<\/svg>/, "");
   check("shown as text, never as HTML: " + src,
     !/<(?!\/?(span|b|samp)>)/.test(inside) && count(inside, /<b>/g) === 1 && !/["']/.test(inside));
 });

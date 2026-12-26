@@ -3,13 +3,13 @@
 // not have the four Reading plug-ins at all, and the two must be the same bytes.
 // Pictures are taken out of the documents first: the box for a missing picture and the larger
 // picture are always on and have no setting. The always-on style (sticky table header) changes
-// `css`; the change that adds it takes "css" out of SAME. This file is not frozen.
+// `css`, so `css` is not compared. This file is not frozen.
 // Run: node test-reading-off.js  ->  exit 0 + "reading-off: PASS".
 const fs = require("fs");
 const path = require("path");
 const { loadCore } = require("./load-core");
 
-const SAME = ["body", "css", "chrome", "top", "height", "memory"];
+const SAME = ["body", "chrome", "top", "height", "memory"];
 const root = path.join(__dirname, "..", "..", "..");
 const fixtures = path.join(root, "tests", "fixture");
 const files = fs.readdirSync(fixtures).filter((f) => f.endsWith(".md")).map((f) => path.join(fixtures, f))

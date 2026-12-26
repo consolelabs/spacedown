@@ -14,7 +14,7 @@ cp "$HERE"/Resources/* "$WORK/"
 echo "probe.js" >> "$WORK/load-order.txt"
 cat > "$WORK/probe.js" <<'JS'
 SD.register({
-  id: "probe", order: 300,
+  id: "probe", order: 1, // before a plug-in puts something in the place of a picture
   transform: function (html, cfg, page) { page.probe = page.pictures(html); return html; },
   css: function (cfg, page) { return "/*FACTS" + JSON.stringify({ facts: page.facts, pictures: page.probe }) + "FACTS*/"; },
   top: function () { return "<p id=\"probe-top\"></p>"; },

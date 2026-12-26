@@ -39,7 +39,7 @@
   }
 
   // The box: what is wrong, and one next step. src is plain text. <samp>, because X-ray leaves
-  // the words of a program alone.
+  // the words of a program alone; sd-aside, because the reading modes skip words that are ours.
   function box(src, state, bytes, surface) {
     var at = place(src), title, step;
     if (state === "web") {
@@ -65,7 +65,7 @@
       title = at.name + " cannot be shown here";
       step = "Save it as a PNG or JPEG file beside the document to see it here.";
     }
-    return '<samp class="sd-gone">' + ICON + "<span><b>" + SD.escape(title) + "</b><span>" +
+    return '<samp class="sd-gone sd-aside">' + ICON + "<span><b>" + SD.escape(title) + "</b><span>" +
       SD.escape(step) + "</span></span></samp>";
   }
 
@@ -83,8 +83,8 @@
       if (name !== "img") return tag;
       var src = /\bsrc="([^"]*)"/.exec(attrs);
       var known = src && Object.prototype.hasOwnProperty.call(states, src[1]) ? states[src[1]] : null;
-      // The browser page loads a web picture; init puts the box there when that fails.
-      if (known && known.state !== "ok" && !(known.state === "web" && cfg.surface === "cli")) {
+      // The browser loads a web picture, unless the page is for a reader with no network.
+      if (known && known.state !== "ok" && (known.state !== "web" || page.facts.offline)) {
         return box(decode(src[1]), known.state, known.bytes, cfg.surface);
       }
       return depth ? tag : '<label class="sd-pic"><input type="checkbox" aria-label="Larger picture">' + tag + "</label>";
@@ -284,21 +284,9 @@
     });
   }
 
-  // A web picture that did not come (no network, `--shot --offline`) gets the box too.
-  function watchPictures(doc) {
-    doc.querySelectorAll('img[src^="http:"],img[src^="https:"],img[src^="//"]').forEach(function (img) {
-      function gone() {
-        var spot = img.closest(".sd-pic") || img;
-        if (spot.parentNode) spot.outerHTML = box(img.getAttribute("src"), "web", 0, "cli");
-      }
-      if (img.complete && !img.naturalWidth) gone(); else img.addEventListener("error", gone);
-    });
-  }
-
   function init(doc) {
     if (!doc.querySelectorAll) return;
     var win = doc.defaultView, waiting = 0;
-    watchPictures(doc);
     fitTables(doc);
     if (win.ResizeObserver) {
       new win.ResizeObserver(function () {
