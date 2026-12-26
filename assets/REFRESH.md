@@ -135,5 +135,4 @@ From the repo root, verify the npm archive before extracting the bundle and lice
 )
 ```
 
-Check the CLI with `bin/spacedown --no-open tests/fixture/mermaid.md`. Its indirect
-eval needs the final expression to return the strict-mode bundle's render function.
+`integrations/build-safari.sh` packs it for the app (`pele.lzma`, a third of the size); `diagrams.js` unpacks and loads it at the first diagram of a document. Then run `node integrations/safari/quick-look/test-diagrams.js`: it reads Pele's error codes, line numbers and `--pele-*` colour names.

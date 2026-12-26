@@ -17,7 +17,8 @@ How the parts fit, how to build each one, and where the code lives. Setup from a
                        ▼
         render core: integrations/safari/quick-look/Resources/
         marked + KaTeX + highlight.js + ql-render.js + plug-ins
-        (boxdraw, outline, changes, reading, opening, xray, present), loaded in load-order.txt order
+        (mdx, diagrams, boxdraw, outline, changes, reading, opening, xray, present), loaded in load-order.txt order
+        + Pele (pele.global.js, packed in the app), only for a document with a Mermaid diagram
                        │
                        ▼
         HTML: Quick Look skin (ql-reading.css) in the panel,
