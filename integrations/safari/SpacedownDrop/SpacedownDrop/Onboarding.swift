@@ -5,12 +5,11 @@
 //  First-run checklist window, "Preview a sample" (QLPreviewPanel on Resources/Sample.md)
 //  and the Quick Look troubleshooter. Contract: docs/contract-r1.md.
 //
-//  The app is sandboxed, so it cannot ask Quick Look whether the extension is on. The
-//  window never fakes that: it shows "Check with the sample", opens the real Quick Look
-//  panel on Sample.md, and lets the person say whether it rendered.
+//  The app is sandboxed, so it cannot ask Quick Look whether the extension is on. The first
+//  step shows the answer of the space bar check instead (SpaceBarCheck in SettingsWindow.swift).
 //
 //  Screenshot hooks (no input is ever sent; the window is only opened in a given state):
-//    SPACEDOWN_ONBOARDING_STATE       start | tryit | off | fix | allset
+//    SPACEDOWN_ONBOARDING_STATE       checking | ours | another | unknown | fix
 //    SPACEDOWN_ONBOARDING_APPEARANCE  light | dark
 //    SPACEDOWN_ONBOARDING_PANEL=1     also open the Quick Look panel on the sample
 //  The same three work as launch arguments: --onboarding-state X, --onboarding-appearance X,
@@ -48,17 +47,9 @@ private enum Links {
     static let brewCommand = "brew install --cask consolelabs/tap/spacedown"
     static let resetCommand = "qlmanage -r && qlmanage -r cache"
     static let seenKey = "onboarding.seen"
-    static let confirmedKey = "onboarding.quickLookConfirmed"
 }
 
 // MARK: - Model
-
-enum QuickLookStatus {
-    case unchecked   // never previewed: "Check with the sample"
-    case asked       // panel opened, waiting for the person's answer
-    case confirmed   // the person saw a rendered page
-    case off         // the person saw plain text
-}
 
 enum OnboardingPage { case checklist, fix }
 
@@ -74,7 +65,6 @@ enum ClaimantScan: Equatable {
 
 final class OnboardingModel: ObservableObject {
     @Published var page: OnboardingPage = .checklist
-    @Published var quickLook: QuickLookStatus = .unchecked
     @Published var safari: SafariStatus = .notBundled
     @Published var claimants: ClaimantScan = .scanning
     @Published var cliPath: String?
@@ -82,15 +72,10 @@ final class OnboardingModel: ObservableObject {
     /// Tallest the page may be, set from the screen's visible frame. Taller content scrolls.
     @Published var maxContentHeight: CGFloat = 600
 
-    var onPreview: () -> Void = {}
-    var onOpenQuickLookSettings: () -> Void = {}
+    /// Set before the window exists; a screenshot hook puts a fixed answer here.
+    var spaceBar = SpaceBarModel.shared
     var onOpenSafariSettings: () -> Void = {}
     var onClose: () -> Void = {}
-
-    func answer(rendered: Bool) {
-        quickLook = rendered ? .confirmed : .off
-        UserDefaults.standard.set(rendered, forKey: Links.confirmedKey)
-    }
 
     func copy(_ text: String, id: String) {
         NSPasteboard.general.clearContents()
@@ -105,7 +90,7 @@ final class OnboardingModel: ObservableObject {
 // MARK: - Quick Look panel plumbing
 
 /// A window that takes control of the shared Quick Look panel while it is key.
-final class OnboardingWindow: NSWindow {
+final class SampleWindow: NSWindow {
     override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
 
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
@@ -127,6 +112,25 @@ final class SamplePreview: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDel
 
     func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! {
         url as NSURL?
+    }
+
+    func open() {
+        guard let panel = QLPreviewPanel.shared() else { return }
+        if NSApp.keyWindow is SampleWindow {
+            panel.makeKeyAndOrderFront(nil)
+        } else {
+            // Hook runs keep the app in the background: set the sources directly.
+            panel.dataSource = self
+            panel.delegate = self
+            panel.orderFrontRegardless()
+        }
+        panel.reloadData()
+    }
+
+    static func openQuickLookSettings() {
+        if !NSWorkspace.shared.open(Links.quickLookSettings) {
+            NSWorkspace.shared.open(Links.extensionsSettings)
+        }
     }
 }
 
@@ -204,7 +208,7 @@ final class OnboardingController: NSObject {
     static let shared = OnboardingController()
 
     private let model = OnboardingModel()
-    private var window: OnboardingWindow?
+    private var window: SampleWindow?
     private var hook = Hook()
     private var resizeObserver: NSObjectProtocol?
     private var recenter = false
@@ -230,8 +234,6 @@ final class OnboardingController: NSObject {
 
     func start() {
         installMenuItem()
-        model.onPreview = { [weak self] in self?.previewSample() }
-        model.onOpenQuickLookSettings = { [weak self] in self?.openQuickLookSettings() }
         model.onOpenSafariSettings = { [weak self] in self?.openSafariSettings() }
         model.onClose = { [weak self] in self?.window?.close() }
 
@@ -253,17 +255,15 @@ final class OnboardingController: NSObject {
 
     private func showWindow(activate: Bool, center: Bool = true) {
         refreshProbes()
-        if model.quickLook == .unchecked, UserDefaults.standard.bool(forKey: Links.confirmedKey) {
-            model.quickLook = .confirmed
-        }
         if window == nil {
             let hosting = NSHostingController(rootView: OnboardingView(model: model))
             hosting.sizingOptions = [.preferredContentSize]
-            let win = OnboardingWindow(contentViewController: hosting)
+            let win = SampleWindow(contentViewController: hosting)
             win.styleMask = [.titled, .closable, .miniaturizable]
             win.title = "Welcome to Spacedown"
             win.isReleasedWhenClosed = false
             window = win
+            if hook.state == nil { model.spaceBar.watch(win) }
             // SwiftUI sets the final height after the window exists, and a resize grows the
             // window downward from its top-left corner. Keep it on screen after every resize.
             resizeObserver = NotificationCenter.default.addObserver(
@@ -282,6 +282,7 @@ final class OnboardingController: NSObject {
             window.orderFrontRegardless()
         }
         fitOnScreen()
+        if hook.state == nil { model.spaceBar.run() }
         if shouldCenter {
             // Center once the layout has settled, not on the size the window had at creation.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
@@ -320,18 +321,10 @@ final class OnboardingController: NSObject {
     }
 
     private func showForScreenshot(state: String) {
-        switch state {
-        case "tryit": model.quickLook = .asked
-        case "off": model.quickLook = .off
-        case "fix": model.quickLook = .off; model.page = .fix
-        case "allset": model.quickLook = .confirmed
-        default: model.quickLook = .unchecked
-        }
-        let wanted = model.page
-        let wantedStatus = model.quickLook
+        let answers: [String: SpaceBarCheck.Answer] = ["ours": .ours, "another": .another, "unknown": .unknown, "fix": .another]
+        model.spaceBar = SpaceBarModel(check: SpaceBarCheck(answer: answers[state], checkedAt: Date()))
         showWindow(activate: false, center: false)
-        model.page = wanted
-        model.quickLook = wantedStatus
+        model.page = state == "fix" ? .fix : .checklist
         guard let window = window else { return }
         switch hook.appearance {
         case "dark": window.appearance = NSAppearance(named: .darkAqua)
@@ -347,7 +340,7 @@ final class OnboardingController: NSObject {
             guard let self = self, let window = self.window else { return }
             print("SD_ONBOARDING window=\(window.windowNumber) frame=\(NSStringFromRect(window.frame)) claimants=\(self.model.claimants) safari=\(self.model.safari) cli=\(self.model.cliPath ?? "none") help=\(NSApp.helpMenu?.items.first?.title ?? "none")")
             fflush(stdout)
-            if self.hook.panel { self.openPanel(report: true) }
+            if self.hook.panel { self.openPanel() }
         }
     }
 
@@ -373,34 +366,12 @@ final class OnboardingController: NSObject {
 
     // MARK: Actions
 
-    private func previewSample() {
-        if model.quickLook == .unchecked || model.quickLook == .off { model.quickLook = .asked }
-        model.page = .checklist
-        openPanel(report: false)
-    }
-
-    private func openPanel(report: Bool) {
-        guard let panel = QLPreviewPanel.shared() else { return }
-        if window?.isKeyWindow == true {
-            panel.makeKeyAndOrderFront(nil)
-        } else {
-            // Hook runs keep the app in the background: set the sources directly.
-            panel.dataSource = SamplePreview.shared
-            panel.delegate = SamplePreview.shared
-            panel.orderFrontRegardless()
-        }
-        panel.reloadData()
-        if report {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                print("SD_ONBOARDING panel=\(panel.windowNumber) visible=\(panel.isVisible) frame=\(NSStringFromRect(panel.frame))")
-                fflush(stdout)
-            }
-        }
-    }
-
-    private func openQuickLookSettings() {
-        if !NSWorkspace.shared.open(Links.quickLookSettings) {
-            NSWorkspace.shared.open(Links.extensionsSettings)
+    private func openPanel() {
+        SamplePreview.shared.open()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            guard let panel = QLPreviewPanel.shared() else { return }
+            print("SD_ONBOARDING panel=\(panel.windowNumber) visible=\(panel.isVisible) frame=\(NSStringFromRect(panel.frame))")
+            fflush(stdout)
         }
     }
 
@@ -416,7 +387,7 @@ private struct ContentHeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-private struct OnboardingView: View {
+struct OnboardingView: View {
     @ObservedObject var model: OnboardingModel
 
     @State private var contentHeight: CGFloat = 0
@@ -442,7 +413,7 @@ private struct OnboardingView: View {
     }
 }
 
-private enum Mark { case todo, done, warn }
+private enum Mark { case todo, done }
 
 private struct StepCard<Content: View>: View {
     let number: Int
@@ -450,7 +421,6 @@ private struct StepCard<Content: View>: View {
     let title: String
     var optional = false
     let detail: String
-    var emphasized = false
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -478,7 +448,7 @@ private struct StepCard<Content: View>: View {
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color(nsColor: .controlBackgroundColor))
                 .overlay(RoundedRectangle(cornerRadius: 10)
-                    .stroke(emphasized ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: emphasized ? 1.5 : 1))
+                    .stroke(Color.secondary.opacity(0.2), lineWidth: 1))
         )
     }
 
@@ -487,9 +457,6 @@ private struct StepCard<Content: View>: View {
         case .done:
             Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundColor(.green)
                 .accessibilityLabel("Done")
-        case .warn:
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 20)).foregroundColor(.orange)
-                .accessibilityLabel("Needs attention")
         case .todo:
             Text("\(number)")
                 .font(.system(size: 13, weight: .semibold))
@@ -549,6 +516,12 @@ private struct Header: View {
 
 private struct ChecklistView: View {
     @ObservedObject var model: OnboardingModel
+    @ObservedObject var spaceBar: SpaceBarModel
+
+    init(model: OnboardingModel) {
+        self.model = model
+        spaceBar = model.spaceBar
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -568,49 +541,16 @@ private struct ChecklistView: View {
         .padding(24)
     }
 
-    private var quickLookMark: Mark {
-        switch model.quickLook {
-        case .confirmed: return .done
-        case .off: return .warn
-        default: return .todo
-        }
-    }
-
     private var quickLookCard: some View {
         StepCard(
-            number: 1, mark: quickLookMark, title: "Quick Look extension",
-            detail: "Turn Spacedown on under Quick Look in System Settings. The app cannot read that switch, so the sample is the check.",
-            emphasized: model.quickLook == .asked
+            number: 1, mark: spaceBar.check.answer == .ours ? .done : .todo, title: "Quick Look extension",
+            detail: "Press space on a Markdown file in Finder and read it as a page."
         ) {
-            VStack(alignment: .leading, spacing: 10) {
-                switch model.quickLook {
-                case .unchecked:
-                    StatusLine(symbol: "questionmark.circle", color: .secondary, text: "Check with the sample")
-                    HStack {
-                        Button("Preview a sample") { model.onPreview() }.buttonStyle(.borderedProminent)
-                        Button("Open System Settings") { model.onOpenQuickLookSettings() }
-                    }
-                case .asked:
-                    StatusLine(symbol: "eye", color: .accentColor, text: "Try it now")
-                    Text("The preview panel is open. Does it show a rendered page, with a table and typeset math?")
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Button("Yes, it is rendered") { model.answer(rendered: true) }.buttonStyle(.borderedProminent)
-                        Button("It shows plain text instead") { model.answer(rendered: false) }
-                    }
-                    Button("Preview a sample again") { model.onPreview() }.buttonStyle(.link).font(.caption)
-                case .confirmed:
-                    StatusLine(symbol: "checkmark.circle.fill", color: .green, text: "All set. The sample rendered.")
-                    HStack {
-                        Button("Preview a sample") { model.onPreview() }
-                        Button("Open System Settings") { model.onOpenQuickLookSettings() }
-                    }
-                case .off:
-                    StatusLine(symbol: "xmark.circle.fill", color: .orange, text: "Quick Look still off: the sample showed plain text")
-                    HStack {
-                        Button("Fix it") { model.page = .fix }.buttonStyle(.borderedProminent)
-                        Button("Preview a sample") { model.onPreview() }
-                    }
+            VStack(alignment: .leading, spacing: 6) {
+                SpaceBarStatus(model: spaceBar)
+                if spaceBar.check.answer == .another {
+                    Button("Already on? More to try") { model.page = .fix }.buttonStyle(.link).font(.caption)
+                        .padding(.leading, 25)
                 }
             }
         }
@@ -658,14 +598,14 @@ private struct FixView: View {
         VStack(alignment: .leading, spacing: 14) {
             Button { model.page = .checklist } label: { Label("Checklist", systemImage: "chevron.left") }
                 .buttonStyle(.link)
-            Header(title: "Quick Look still off", subtitle: "Try these in order. Preview the sample after each one.")
+            Header(title: "Read your documents in Spacedown", subtitle: "Try these in order. Preview the sample after each one.")
                 .padding(.bottom, 4)
 
             StepCard(
                 number: 1, mark: .todo, title: "Turn it on in System Settings",
                 detail: "Open Login Items & Extensions, then Quick Look, and switch Spacedown on."
             ) {
-                Button("Open System Settings") { model.onOpenQuickLookSettings() }
+                Button("Open System Settings") { SamplePreview.openQuickLookSettings() }
             }
 
             StepCard(
@@ -685,7 +625,7 @@ private struct FixView: View {
             HStack {
                 Button("Back to checklist") { model.page = .checklist }
                 Spacer()
-                Button("Preview the sample again") { model.onPreview() }
+                Button("Preview the sample again") { model.page = .checklist; model.spaceBar.openSample() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
