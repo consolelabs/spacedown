@@ -51,7 +51,7 @@ export-timeout.md, line 9
 
 ```
 
-On the page in your browser a button under the selection does the same. The folder of the file is never in the text. The line numbers are there in documents up to 1,000,000 characters.
+On the page in your browser a button under the selection does the same. The folder of the file is never in the text. File and line are there in documents up to 200,000 characters. In a longer one you get the words alone from the preview, and the words with the file from the browser page.
 
 **Not in the menu?** The Settings of the app open the place in System Settings that turns it on.
 
