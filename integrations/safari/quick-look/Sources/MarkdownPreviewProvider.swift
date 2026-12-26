@@ -138,9 +138,8 @@ private func unescapeAttribute(_ s: String) -> String {
 
 /// Rewrite local `<img src>` to `data:` URIs, resolving relative paths against the
 /// document's own directory. Quick Look hands the panel raw HTML with no base URL, so a
-/// relative src otherwise resolves against nothing and draws a broken placeholder. A
-/// remote src is left alone; the panel gave no network access in testing, and the page
-/// CSP blocks it in engines that enforce CSP.
+/// relative src otherwise resolves against nothing and draws a broken placeholder. An
+/// address that is not local is left for withoutWebPictures.
 /// This runs after SD.sanitize, so the pattern takes a tag only in the one shape the
 /// sanitizer writes (a space, the name, a double-quoted value, repeated): src= inside
 /// another attribute's text never matches.
@@ -176,12 +175,53 @@ func inlineLocalImages(_ html: String, relativeTo docURL: URL) -> String {
     return out
 }
 
+/// Take every picture that is not local or `data:` out of the page and put its address there
+/// as text. The panel does load web pictures and does not hold to the page CSP (seen live on
+/// macOS 27.2.1), so without this the sender of a document learns when it is opened.
+/// It works on bytes: in a Swift String a joining character can hide a `<` or a `/`. A tag has
+/// the one shape SD.sanitize writes, ` name="value"` repeated, with no quote, `<` or `>` in a
+/// value, so split at the quotes every second part is a value.
+func withoutWebPictures(_ html: String) -> String {
+    let page = Data(html.utf8), open = Data("<img ".utf8), src = Data(" src=".utf8)
+    var out = Data(), done = page.startIndex
+    while let tag = page.range(of: open, in: done..<page.endIndex),
+          let close = page[tag.upperBound...].firstIndex(of: UInt8(ascii: ">")) {
+        let parts = page[(tag.upperBound - 1)..<close].split(separator: UInt8(ascii: "\""), omittingEmptySubsequences: false)
+        let name = stride(from: 0, to: parts.count - 1, by: 2).first { parts[$0] == src }
+        out += page[done..<tag.lowerBound]
+        if let name = name, isWebAddress(parts[name + 1]) {
+            // The value is escaped already, and as text it needs no more than that.
+            out += Data("<small style=\"overflow-wrap:anywhere\">".utf8) + parts[name + 1] + Data("</small>".utf8)
+        } else {
+            out += page[tag.lowerBound...close]
+        }
+        done = page.index(after: close)
+    }
+    out += page[done...]
+    return String(decoding: out, as: UTF8.self)
+}
+
+/// Whether a browser would leave the document's own place for this `src`: any scheme but
+/// `data:`, or two slashes. Read as the URL parser reads it: tabs and line ends count nowhere,
+/// spaces and control characters not at the start, and a backslash is a slash.
+private func isWebAddress(_ value: Data) -> Bool {
+    let address = value.lazy.filter { ![0x09, 0x0A, 0x0D].contains($0) }.drop { $0 <= 0x20 }
+    let slashes: [UInt8] = [UInt8(ascii: "/"), UInt8(ascii: "\\")]
+    let start = Array(address.prefix(2))
+    if start.count == 2, start.allSatisfy(slashes.contains) { return true }
+    let ends = slashes + [UInt8(ascii: ":"), UInt8(ascii: "?"), UInt8(ascii: "#")]
+    let head = Array(address.prefix { !ends.contains($0) })
+    guard address.dropFirst(head.count).first == UInt8(ascii: ":") else { return false }
+    return String(decoding: head, as: UTF8.self).lowercased() != "data"
+}
+
 /// Wrap rendered body + shared CSS into a self-contained HTML page.
 func buildPreviewHTML(_ md: String, fileURL: URL? = nil,
                       settings: [String: Any] = SpacedownSettings.stored()) -> Data {
     let page = MarkdownRenderer.shared.render(md, settings: settings)
     var body = page.body
     if let fileURL = fileURL { body = inlineLocalImages(body, relativeTo: fileURL) }
+    body = withoutWebPictures(body)
     var head = MarkdownRenderer.shared.headCSS()
     if !page.css.isEmpty { head += "<style>\(page.css)</style>\n" }
     let html = """
@@ -192,7 +232,8 @@ func buildPreviewHTML(_ md: String, fileURL: URL? = nil,
          live on macOS 27.2), so the render core strips scripts, event handlers and
          script URLs from the document itself (SD.sanitize); this CSP is a second layer
          for any engine that does enforce it. Styles are inline and local images arrive
-         as data: URIs (inlineLocalImages), so nothing needs the network. Fonts (KaTeX, iA Writer) are
+         as data: URIs (inlineLocalImages), and web pictures are taken out
+         (withoutWebPictures), so nothing asks the network. Fonts (KaTeX, iA Writer) are
          base64 data: URIs in those same stylesheets; font-src data: lets them load and
          still reaches nothing off the machine. -->
     <meta http-equiv="Content-Security-Policy"

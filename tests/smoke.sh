@@ -854,6 +854,16 @@ else
   no "CLI page kept a document script (grep SDPWN= ${TMP}/hostile.html)"
 fi
 
+# 39g. The panel loads web pictures and does not hold to the page CSP, so the page itself must
+#      name none. A headless browser opens it and a listener writes down what it asks for.
+echo "[39g] the Quick Look page asks the network for nothing"
+set +e; node "${SCRIPT_DIR}/integrations/safari/quick-look/test-panel-network.js" >/dev/null 2>&1; rc=$?; set -e
+case $rc in
+  0) ok "panel network suite passes" ;;
+  3|127) echo "  skip: needs node, swiftc and a Chromium browser" ;;
+  *) no "panel network suite failed (run integrations/safari/quick-look/test-panel-network.js for the detail)" ;;
+esac
+
 fi  # quicklook
 
 if want render; then
