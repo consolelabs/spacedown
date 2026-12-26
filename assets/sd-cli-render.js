@@ -231,7 +231,12 @@ function run(argv) {
       var id = base, n = 0;
       while (seen[id]) { n++; id = base + "-" + n; }
       seen[id] = 1;
-      toc.push({ level: +level, id: id, html: inner.replace(/<\/?a\b[^>]*>/g, "") });
+      // A tag the heading opens and does not close would take in the page behind the outline.
+      var words = inner.replace(/<\/?a\b[^>]*>/g, ""), open = 0;
+      words.replace(/<(\/?)(?!br\b|img\b|wbr\b|input\b|hr\b|col\b)[a-z][^>]*>/g, function (tag, end) {
+        if (tag.slice(-2) !== "/>") open += end ? -1 : 1;
+      });
+      toc.push({ level: +level, id: id, html: open ? esc(plain(inner)) : words });
       return "<h" + level + ' id="' + id + '">' + inner + "</h" + level + ">";
     });
     return { html: html, toc: toc };
