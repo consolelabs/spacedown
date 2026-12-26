@@ -22,10 +22,21 @@ final class PlaceService: NSObject {
         NSApp.windows.forEach { $0.orderOut(nil) }
     }
 
+    /// Called before a window shows, so no window is ever without Dock icon and menu bar.
+    func openedByPerson() {
+        onlyForIt = false
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// The word that a person opened the app can come just after the copy, so the end waits for it.
+    static let lastWait = 0.5
+
     @objc func copyWithPlace(_ selection: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         let core = (Bundle.main.builtInPlugInsURL ?? Bundle.main.bundleURL).appendingPathComponent("SpacedownQL.appex/Contents/Resources")
         Self.copy(selection, to: .general, core: core)
-        if onlyForIt { DispatchQueue.main.async { NSApp.terminate(nil) } }
+        guard onlyForIt else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.lastWait) { [self] in if onlyForIt { NSApp.terminate(nil) } }
     }
 
     /// Plain text only: any other type could carry the folder of the file.

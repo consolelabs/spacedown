@@ -40,6 +40,18 @@ check("on the web: the page for --offline shows the box", r.body.includes("sd-go
 r = show("![x](/Volumes/Trip/market.jpg)", { state: "denied" });
 check("outside the home folder: the disk and the next step",
   words(r.body).includes("market.jpg is on another disk|Copy it into your home folder to see it here."));
+// The App Store version has no right to read beside the document.
+const alone = { documentOnly: true }, only = "The App Store version may read only the document itself.";
+["denied", "missing", "unsupported"].forEach((state) => {
+  r = show("![x](pics/market.jpg)", { state }, {}, alone);
+  check("the App Store version, " + state + ": what it may read, and no step that cannot help",
+    words(r.body).includes("|market.jpg cannot be shown here|" + only + "|") && !/another disk|home folder|Put it|Save it/.test(r.body));
+});
+r = show("![x](https://pictures.example.com/market.jpg)", { state: "web" }, {}, alone);
+check("the App Store version, on the web: the address, and no step that cannot help",
+  words(r.body).includes("This picture is on the web|pictures.example.com/market.jpg. " + only + "|"));
+r = show("![x](data:image/png;base64,AA)", { state: "ok" }, {}, alone);
+check("the App Store version shows a picture that is in the document", r.body.includes("<img") && !r.body.includes("sd-gone"));
 r = show("![x](panorama.png)", { state: "too-large", bytes: 14 * MB });
 check("over 8 MB: the size and the next step", words(r.body).includes(
   "panorama.png is 14 MB|The preview shows pictures up to 8 MB. Make a smaller copy to see it here."));

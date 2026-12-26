@@ -8,6 +8,18 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-26
+
+### Changed
+
+- The app has the usual menu bar: File, Edit and Window beside Spacedown and Help, with the shortcuts you know, such as Command-W to close and Command-V to paste into Settings. The window can go to the Dock.
+- Every menu says Spacedown, and Spacedown Help opens the support page.
+
+### Fixed
+
+- Spacedown opens its window when you start it right after "Copy with place". It could close again at once, or open with no window.
+- The version for the App Store may read only the document itself, and now says so in the place of a picture beside it.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added
@@ -136,7 +148,9 @@ This version also brings everything under 1.2.0 below, which was not released on
 
 This release and every release before it are MIT licensed.
 
-[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/consolelabs/spacedown/compare/v1.4.0...v1.4.1
+[1.4.0]: https://github.com/consolelabs/spacedown/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/consolelabs/spacedown/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0
 [1.2.0]: https://github.com/consolelabs/spacedown/compare/v1.1.0...v1.3.0

@@ -30,6 +30,11 @@ enum Onboarding {
     static func start() {
         OnboardingController.shared.start()
     }
+
+    /// Help, Welcome to Spacedown.
+    static func showWelcome() {
+        OnboardingController.shared.showWelcome()
+    }
 }
 
 // MARK: - Constants
@@ -233,7 +238,6 @@ final class OnboardingController: NSObject {
     }
 
     func start() {
-        installMenuItem()
         model.onOpenSafariSettings = { [weak self] in self?.openSafariSettings() }
         model.onClose = { [weak self] in self?.window?.close() }
 
@@ -247,7 +251,7 @@ final class OnboardingController: NSObject {
         showWindow(activate: true)
     }
 
-    @objc func showWelcome(_ sender: Any?) {
+    func showWelcome() {
         showWindow(activate: true)
     }
 
@@ -341,16 +345,6 @@ final class OnboardingController: NSObject {
             print("SD_ONBOARDING window=\(window.windowNumber) frame=\(NSStringFromRect(window.frame)) claimants=\(self.model.claimants) safari=\(self.model.safari) cli=\(self.model.cliPath ?? "none") help=\(NSApp.helpMenu?.items.first?.title ?? "none")")
             fflush(stdout)
             if self.hook.panel { self.openPanel() }
-        }
-    }
-
-    private func installMenuItem() {
-        let item = NSMenuItem(title: "Welcome to Spacedown", action: #selector(showWelcome(_:)), keyEquivalent: "")
-        item.target = self
-        if let help = NSApp.helpMenu {
-            help.insertItem(item, at: 0)
-        } else if let app = NSApp.mainMenu?.items.first?.submenu {
-            app.insertItem(item, at: min(1, app.items.count))
         }
     }
 
@@ -525,11 +519,13 @@ private struct ChecklistView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Header(title: "Welcome to Spacedown", subtitle: "Three steps and Markdown opens on Space.")
+            Header(title: "Welcome to Spacedown", subtitle: CommandLineTool.isBundled
+                ? "Three steps and Markdown opens on Space." : "One step and Markdown opens on Space.")
                 .padding(.bottom, 4)
             quickLookCard
-            safariCard
-            cliCard
+            // The App Store version has neither, and offers no download.
+            if CommandLineTool.isBundled || model.safari != .notBundled { safariCard }
+            if CommandLineTool.isBundled { cliCard }
             HStack {
                 Text("Reopen this from the Help menu.").font(.caption).foregroundColor(.secondary)
                 Spacer()

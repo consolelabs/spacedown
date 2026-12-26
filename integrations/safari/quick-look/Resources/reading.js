@@ -39,18 +39,21 @@
 
   // The box: what is wrong, and one next step. src is plain text. <samp>, because X-ray leaves
   // the words of a program alone; sd-aside, because the reading modes skip words that are ours.
-  function box(src, state, bytes, surface, more) {
-    var at = place(src), title, step;
+  function box(src, state, bytes, facts, more) {
+    var at = place(src), title, step, alone = "The App Store version may read only the document itself.";
     if (state === "web") {
       var address = src.replace(/^(https?:)?\/\//i, "");
       if (address.length > 120) address = address.slice(0, 119) + "\u2026";
       title = "This picture is on the web";
-      step = address + ". Save it beside the document to see it here.";
+      step = address + ". " + (facts.documentOnly ? alone : "Save it beside the document to see it here.");
+    } else if (facts.documentOnly && state !== "too-large") {
+      title = at.name + " cannot be shown here";
+      step = alone;
     } else if (state === "missing") {
       title = at.name + " is not here yet";
       step = at.folder ? "Put it in the folder " + at.folder + " to see it here."
         : "Put it in the same folder as this document.";
-    } else if (state === "denied" && surface === "quicklook") {
+    } else if (state === "denied" && facts.surface === "quicklook") {
       title = at.name + " is on another disk";
       step = "Copy it into your home folder to see it here.";
     } else if (state === "denied") {
@@ -89,7 +92,7 @@
       var known = src && Object.prototype.hasOwnProperty.call(states, src[1]) ? states[src[1]] : null;
       // The browser loads a web picture, unless the page is for a reader with no network.
       if (known && known.state !== "ok" && (known.state !== "web" || page.facts.offline)) {
-        return box(decode(src[1]), known.state, known.bytes, cfg.surface,
+        return box(decode(src[1]), known.state, known.bytes, page.facts,
           TEXT_NEXT.test(html.slice(at + tag.length, at + tag.length + 200)));
       }
       return depth ? tag : '<label class="sd-pic"><input type="checkbox" aria-label="Larger picture">' + tag + "</label>";

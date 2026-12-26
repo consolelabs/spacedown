@@ -148,6 +148,16 @@ runs_as() { # runs_as <plist> <expected output>
 }
 
 NEW=so.console.spacedown
+
+# BUNDLE_CLI=0 after a build with the CLI, in the same build folder: the store build after a direct one.
+new_home leftover
+LEFT="$TREE/integrations/safari/SpacedownDrop/build/Build/Products/Release/Spacedown.app/Contents/Resources/cli"
+mkdir -p "$LEFT/bin"
+: >"$LEFT/bin/spacedown"
+install_app Release
+check "leftover: the build runs" [ "$RC" -eq 0 ]
+check "leftover: BUNDLE_CLI=0 leaves no CLI of an earlier build in the app" [ ! -e "$LEFT" ]
+check "leftover: nor in the installed app" [ ! -e "$H/Applications/Spacedown.app/Contents/Resources/cli" ]
 OLD=dfoundation.spacedown.render
 
 for config in Release Debug; do

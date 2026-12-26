@@ -94,6 +94,12 @@ check("no wish: 1040", previewHeight(wished: 0, screen: 500) == 1040)
 check("a wish is kept on the screen, and never under 320", previewHeight(wished: 900, screen: 800) == 756
       && previewHeight(wished: 700, screen: 800) == 700 && previewHeight(wished: 900, screen: 200) == 320 && previewHeight(wished: 900, screen: nil) == 900)
 
+// The rights in the signature
+let sandbox = "com.apple.security.app-sandbox", home = "com.apple.security.temporary-exception.files.home-relative-path.read-only"
+func only(_ rights: [String: Any]) -> Bool { readsOnlyTheDocument { rights[$0] } }
+check("the App Store version (sandbox, no right for the home folder) reads only the document", only([sandbox: true]))
+check("the direct version, and a program outside the sandbox, read beside it", !only([sandbox: true, home: ["/"]]) && !only([:]) && !readsOnlyTheDocument())
+
 // Pictures
 _ = put("ok.png", "png"); _ = put("notes.pdf", "pdf"); _ = put("closed.png", "png"); _ = put("keep.png", "png")
 chmod(docs.appendingPathComponent("closed.png").path, 0)
