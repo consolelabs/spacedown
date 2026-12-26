@@ -10,14 +10,26 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ### Added
 
+- A line on top of the document says how long it takes to read, when it was last changed and how many tasks are open. A document under 50 words has the line only when it has new passages.
+- Passages that are new since you last opened the document have a blue bar beside them, and the line on top says how many there are. A click on the number goes to the first one. When most of the text is new, there are no bars and the line says so.
+- An Outline button in the Quick Look panel lists the headings of a document with three or more of them, down to the third level. A click goes to one.
+- The Quick Look window opens at about the height the document needs, between 320 and 1040 points.
+- The page in your browser opens where you stopped reading.
+- A click on a picture makes it as large as the window. Another click goes back. A picture inside a link still opens the link.
+- The page in your browser has a Copy button on each block of code.
 - Settings has a new tab, Reading: seven switches for the reading page, and a small sample page that changes with them.
-- Settings says who opens your documents when you press the space bar: Spacedown or another preview.
+- Settings says who opens your documents when you press the space bar: Spacedown or another preview. When the check gets no clear answer, it says that too.
 
 ### Changed
 
+- A table that is wider than the text takes the whole window. When that is not enough, it scrolls in its own box. A table inside a list, a quote or a fold does not take the window.
+- The header of a table stays in view while you scroll through its rows, in a window wider than 600 points.
+- Long lines of code go on below, behind a small arrow. Copied text has no arrow and no extra line break. Drawings made of characters stay as they are.
+- A picture that cannot be shown leaves a box with its name and what you can do, not a broken icon.
 - The welcome window finds out by itself whether Spacedown opens your documents. It no longer asks you.
 - HTML written inside a document keeps text formatting, headings, lists, tables, links, images, `<details>` and task checkboxes. Other elements, inline styles and inline SVG are left out.
 - The Quick Look preview loads nothing from the web. A picture with a web address leaves a box with its address; the page in the browser still shows the picture.
+- `spacedown --shot` warns only about a table that has to scroll sideways. A wide table that takes the window and fits is no longer named.
 
 ## [1.2.0] - 2026-11-21
 

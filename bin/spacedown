@@ -95,7 +95,7 @@ Flags:
                     Helium, else Chrome or Chromium (fresh profile, your browser is never
                     touched; env BROWSER overrides the binary, as in scripts/layout-check) and write the PNG. Implies --no-open. Prints the PNG path
                     as a second stdout line, and one "WARN wide table" line on stderr
-                    per table wider than its container, naming the body cell with the widest unbreakable content (row, column, text). Not with --watch or a <dir>.
+                    per table that has to scroll sideways, naming the body cell with the widest unbreakable content (row, column, text). Not with --watch or a <dir>.
   --shot-width N    Screenshot window width in px. Default: 1300.
   --shot-height N   Screenshot window height in px. Default: 1100.
   --offline         With --shot only: the browser resolves no hostnames, so the PNG shows
@@ -570,10 +570,13 @@ do_shot() {
 window.addEventListener("load", function () {
   var marks = [], culprits = [];
   Array.prototype.forEach.call(document.querySelectorAll("table"), function (t, i) {
-    var box = t.parentElement;
-    var w = Math.max(t.scrollWidth, Math.round(t.getBoundingClientRect().width));
-    var c = box.clientWidth;
-    if (c > 0 && (w > c + 1 || t.scrollWidth > t.clientWidth + 1)) {
+    // A table may be wider than the text and still fit: it takes the window (sd-full). What
+    // counts is that something has to scroll sideways: the table, the box around it, the page.
+    var box = t.parentElement, own = t.scrollWidth > t.clientWidth + 1, at = t.getBoundingClientRect();
+    var w = Math.max(t.scrollWidth, Math.round(at.width));
+    var c = own && t.querySelector(":scope > .sd-full") ? t.clientWidth : box.clientWidth;
+    var boxed = getComputedStyle(box).overflowX !== "visible" && w > c + 1;
+    if (c > 0 && (own || boxed || at.right > document.documentElement.clientWidth + 1)) {
       marks.push((i + 1) + ":" + w + "/" + c);
       // Culprit: the body cell with the widest min-content (its longest unbreakable run, e.g. an
       // inline code span or a URL), because that sets the column floor. Measured on an off-screen
