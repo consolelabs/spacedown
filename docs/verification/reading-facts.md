@@ -2,6 +2,14 @@
 
 Follow-up to the contract for the Reading settings. A picture whose address holds an HTML entity (`a&amp;b.png` for the file `a&b.png`) was reported as missing. The core now decodes the address before it asks the host, and the preview decodes it before it reads the file.
 
+Also corrected:
+
+- `SD.headings` reads a hostile document in one pass; an unclosed formula or tag made it quadratic.
+- The last change is that of the document, not of a link to it, and the core never gives one after `now`.
+- The memory just written is never dropped, also after a wrong clock.
+- A memory over 1 MB takes the earlier one with it.
+- The limit of the window height to the screen and `bodyOnly` of the browser page have a test.
+
 ## Green run
 
 ```
@@ -14,9 +22,27 @@ Verdict: PASS
 Command: bash integrations/safari/quick-look/test-host.sh
 Exit: 0
 Output: ok: a picture whose address holds an entity is found and shown
+  ok: the memory just written stays, also when the others are dated ahead
+  ok: a wish is kept on the screen, and never under 320
   host: PASS
+  ok: page: only the body is bodyOnly
+  ok: page: through a link, the last change is that of the document
+  page host: PASS
+Verdict: PASS
+
+Command: NO_INSTALL=1 bash integrations/build-safari.sh
+Exit: 0
+Output: .../Build/Products/Release/Spacedown.app
+Verdict: PASS
+
+Command: bash scripts/check.sh
+Exit: 0
+Output: smoke: all 194 passed
+  check: 0 failed
 Verdict: PASS
 ```
+
+Body and CSS against `main` before the Reading settings, 12 documents, keys on and off: 24 comparisons, 0 differ. Nine hostile documents of about 400 to 900 KB each stay under the limit of 2 seconds in `test-contract.js`.
 
 ## Negative control
 
@@ -30,3 +56,13 @@ Restore: git checkout HEAD -- integrations/safari/quick-look/Resources/ql-render
 Exit: 0 (green after the restore)
 Verdict: RED, as expected
 ```
+
+Five more breaks, each restored after the run:
+
+| Break | Command | Exit | Red check |
+|---|---|---|---|
+| the height is not kept on the screen | `test-host.sh` | 1 | a wish is kept on the screen, and never under 320 |
+| the file just written counts among the old ones | `test-host.sh` | 1 | the memory just written stays |
+| `bodyOnly` is always false | `test-host.sh` | 1 | page: only the body is bodyOnly |
+| the date of the link | `test-host.sh` | 1 | page: through a link, the last change is that of the document |
+| no limit to `now` | `test-contract.js` | 1 | a last change after now reads as now |
