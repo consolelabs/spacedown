@@ -327,6 +327,11 @@ async function browse(browser, dir, page) {
   const probe = /PROBE([\w+/=]+)END<\/pre>/.exec(dom);
   return probe && JSON.parse(Buffer.from(probe[1], "base64").toString("utf8"));
 }
+// The helpers of a stopped browser may write for a moment longer. A folder left behind in the
+// temporary folder is no failure.
+function cleanUp(dir) {
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (e) { console.log("  note: left " + dir); }
+}
 const PROBE = (json) => 'var pre = document.createElement("pre"); pre.id = "probe"; pre.textContent = "PROBE" + btoa(unescape(encodeURIComponent(' + json + '))) + "END"; document.body.appendChild(pre);';
 
 // The page buildPreviewHTML makes, for one render.
@@ -372,7 +377,7 @@ async function panelTest() {
     ${PROBE("JSON.stringify(log)")}
   }); var PLAIN = ${JSON.stringify(plain.chrome + plain.body).replace(/</g, "\\u003c")};</script></body></html>`);
   const log = await browse(browser, dir, "panel.html");
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  cleanUp(dir);
   check("the browser measured five themes", !!log && Object.keys(log).length === 5);
   if (!log) return;
   for (const [theme, one] of Object.entries(log)) {
@@ -437,7 +442,7 @@ async function pageTest() {
   });
   const pages = await browse(browser, dir, "first.html");
   check("the browser went through " + steps.length + " pages", !!pages);
-  if (process.env.SD_KEEP) console.log("  pages kept in " + dir); else fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  if (process.env.SD_KEEP) console.log("  pages kept in " + dir); else cleanUp(dir);
   if (!pages) return;
   const log = {};
   pages.forEach((p) => { log[p.name] = p; });
