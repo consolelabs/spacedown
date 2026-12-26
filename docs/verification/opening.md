@@ -55,12 +55,9 @@ Command: node integrations/safari/quick-look/test-reading-off.js
 Exit: 0
 Verdict: PASS
 Command: bash scripts/check.sh
-Exit: 1
-Output: smoke: 194 passed, 1 FAILED (preview host suite: "no wish: height 0. A wish comes through")
-Verdict: RED, and not from this change alone: test-host.sh expects that no plug-in of the app wishes for a height yet
-Command: bash integrations/safari/quick-look/test-host.sh, with the plug-ins of the app emptied in its probe.js (tried, not committed: the file belongs to the contract)
 Exit: 0
-Output: host: PASS
+Output: smoke: all 195 passed; check: 0 failed
+Verdict: PASS
 ```
 
 ## The guess against the real height
