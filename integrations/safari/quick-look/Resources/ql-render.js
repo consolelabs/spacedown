@@ -385,20 +385,6 @@
   if (global.marked && typeof global.marked.use === "function" && !global.__sdWikilinks) {
     global.__sdWikilinks = true;
     global.marked.use({
-      renderer: {
-        code: function (source, lang) {
-          // Returning false delegates to marked, including its HTML escaping.
-          if (!/^mermaid(?:\s|$)/i.test(lang || "") || !global.pele || source.length > 32768) return false;
-          try {
-            var svg = global.pele.render(source).svg;
-            if (typeof svg !== "string" || !/^<svg\b/.test(svg) || !/<\/svg>\s*$/.test(svg)) return false;
-            // SVG image mode isolates IDs and disables scripts and external resources.
-            // Hide literal math placeholders from the later substitution pass too.
-            var uri = encodeURIComponent(svg).replace(/SDMATHPLACEHOLDER/g, "%53DMATHPLACEHOLDER");
-            return '<div class="sd-mermaid"><img alt="Mermaid diagram" src="data:image/svg+xml,' + uri + '"></div>\n';
-          } catch (_) { return false; }
-        }
-      },
       extensions: [{
         name: "wikilink",
         level: "inline",
@@ -970,11 +956,6 @@
     html = html.replace(/<li>(\s*)<input /g, '<li class="task-list-item">$1<input ');
     cfg = config(cfg);
     html = runTransforms(fm.html ? fm.html + "\n" + html : html, cfg, page || newPage(cfg));
-    if (html.indexOf('class="sd-mermaid"') >= 0) {
-      html = "<style>.sd-mermaid{overflow-x:auto;margin:1em 0}" +
-        ".sd-mermaid img{display:block;margin:auto;max-width:none;height:auto}" +
-        "@media (prefers-color-scheme: dark){.sd-mermaid img{filter:invert(1) hue-rotate(180deg)}}</style>\n" + html;
-    }
     return QL_EXTRA_CSS + "\n" + html;
   }
 

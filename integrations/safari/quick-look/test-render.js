@@ -46,14 +46,17 @@ check("Mermaid fallback preserves code, math, highlighting and callouts", diagra
   diagramMix.includes("katex") && diagramMix.includes("hljs-keyword") && diagramMix.includes("callout"));
 check("Mermaid repeated diagrams are isolated images", images(ctx.mdToHtml(flow + "\n" + flow)).length === 2);
 check("Mermaid literal label", images(ctx.mdToHtml(fence('graph LR\n A["A & B"]')))[0]?.includes("A &amp; B"));
-check("Mermaid ignores raw HTML", !images(ctx.mdToHtml('<pre><code class="language-mermaid">graph LR\n A --> B</code></pre>')).length);
+check("Mermaid in raw HTML is drawn too, as code there is coloured", images(ctx.mdToHtml('<pre><code class="language-mermaid">graph LR\n A --> B</code></pre>')).length === 1);
+check("Mermaid keeps an emoji whole", images(ctx.mdToHtml(fence('graph LR\n A["Hi \u{1F600}"]')))[0]?.includes("\u{1F600}"));
 check("Mermaid oversized input stays code", ctx.mdToHtml(fence("graph LR\n A[" + "a".repeat(40000) + "]")).includes("language-mermaid"));
-const engine = ctx.pele;
-for (const missing of [undefined, { render: () => ({ svg: "<bad>" }) }]) {
-  ctx.pele = missing;
-  check("Mermaid unavailable or invalid output stays escaped", ctx.mdToHtml(flow).includes("Start] --&gt;"));
+for (const engine of [null, () => null, () => 'var pele = { render: function () { return { svg: "<bad>" }; } };', () => "syntax error"]) {
+  const other = loadCore();
+  other.SD_ENGINE = engine;
+  check("Mermaid unavailable or invalid output stays escaped", other.mdToHtml(flow).includes("Start] --&gt;"));
 }
-ctx.pele = engine;
+const asked = loadCore();
+asked.SD_ENGINE = () => { throw new Error("asked"); };
+check("a document without a diagram never asks for the engine", asked.mdToHtml("# a\n\n```js\nx\n```\n").includes("<h1") && !asked.SD.errors.length);
 
 // Wikilinks: [[target]] and [[target|title]] render as text (the panel has nowhere to
 // navigate), while a code span keeps its literal brackets.

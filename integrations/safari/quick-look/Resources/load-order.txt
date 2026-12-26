@@ -1,9 +1,9 @@
 marked.min.js
 katex.min.js
 highlight.min.js
-pele.global.js
 ql-render.js
 mdx.js
+diagrams.js
 boxdraw.js
 outline.js
 changes.js

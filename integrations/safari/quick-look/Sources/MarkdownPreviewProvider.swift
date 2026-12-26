@@ -41,6 +41,14 @@ final class MarkdownRenderer {
             guard file.hasSuffix(".js"), !file.hasPrefix("#") else { continue }
             loadScript(ctx, bundle, String(file.dropLast(3)), "js", nil)
         }
+        // The engine of the diagrams, unpacked only when a document has one (diagrams.js).
+        let engine: @convention(block) (String) -> String? = { name in
+            guard let url = bundle.url(forResource: name, withExtension: "lzma"),
+                  let packed = NSData(contentsOf: url),
+                  let text = try? packed.decompressed(using: .lzma) else { return nil }
+            return String(data: text as Data, encoding: .utf8)
+        }
+        ctx.setObject(engine, forKeyedSubscript: "SD_ENGINE" as NSString)
     }
 
     private func loadScript(_ ctx: JSContext, _ b: Bundle, _ name: String, _ ext: String, _ sub: String?) {

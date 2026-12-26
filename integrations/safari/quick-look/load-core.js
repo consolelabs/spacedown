@@ -14,6 +14,8 @@ function loadCore(dir = RESOURCES) {
   // Make the UMD bundles take their global-assignment branch (no module/exports here).
   ctx.self = ctx; ctx.window = ctx; ctx.global = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
+  // The engine of the diagrams, given only when a document has one (diagrams.js).
+  ctx.SD_ENGINE = (name) => fs.readFileSync(path.join(dir, name + ".global.js"), "utf8");
   for (const f of CORE_FILES) {
     vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), ctx, { filename: f });
   }

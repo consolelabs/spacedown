@@ -54,18 +54,20 @@ function run(argv) {
   var order = must(RES + "/load-order.txt").split("\n").map(function (l) { return l.trim(); })
     .filter(function (l) { return l && l.charAt(0) !== "#"; });
   var pageScripts = [];
-  var RENDER_ONLY = { "marked.min.js": 1, "katex.min.js": 1, "highlight.min.js": 1, "mdx.js": 1 };
-  order.forEach(function (f) {
-    if (f === "pele.global.js") {
-      if (opt.mathAs === "tex") return; // Keep DOCX fences as code.
-      // Strict-mode var bindings do not survive indirect eval. Keep this optional
-      // engine out of the page scripts and restore protected text before encoding.
-      try {
-        var renderDiagram = (0, eval)(must(RES + "/" + f) + "\npele.render");
-        globalThis.pele = { render: function (source) { return renderDiagram(unguard(source)); } };
-      } catch (_) { /* Older hosts can still show the original code. */ }
-      return;
+  var RENDER_ONLY = { "marked.min.js": 1, "katex.min.js": 1, "highlight.min.js": 1, "mdx.js": 1, "diagrams.js": 1 };
+  // The engine of the diagrams: the published file in the repo, packed in the app. It gets the
+  // text of a diagram with the characters protectCode took out (see guard, below) put back.
+  globalThis.SD_ENGINE = function (name) {
+    var text = readText(RES + "/" + name + ".global.js");
+    if (text === null) {
+      var packed = $.NSData.dataWithContentsOfFile(RES + "/" + name + ".lzma");
+      var plain = packed && packed.decompressedDataUsingAlgorithmError($.NSDataCompressionAlgorithmLZMA, null);
+      text = plain ? ObjC.unwrap($.NSString.alloc.initWithDataEncoding(plain, $.NSUTF8StringEncoding)) : null;
     }
+    return text && text + '\n;var sdDraw = pele.render; pele = { render: function (s, o) {' +
+      ' return sdDraw(s.replace(/\\uE000/g, "$").replace(/\\uE001/g, "["), o); } };';
+  };
+  order.forEach(function (f) {
     var text = must(RES + "/" + f);
     (0, eval)(text);
     // The page itself needs only the registry and the plug-ins (SD.boot), not the engines and
