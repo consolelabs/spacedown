@@ -1,0 +1,3 @@
+- app: Mermaid diagrams are drawn, in the colours of the theme, light and dark. Click one to see it large. One that cannot be drawn stays code and says why.
+- app: .mdx, .mdown and .mkd files open in the preview. In an .mdx file nothing is run: a component shows as a box with its name.
+- cli: the page draws Mermaid diagrams, with a button that copies their code, and reads .mdx files the same way.

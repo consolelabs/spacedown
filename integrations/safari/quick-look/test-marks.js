@@ -118,7 +118,7 @@ ok("no name, no marks", !/data-l/.test(page("words", {}, "").body + page("words"
 const long = "word ".repeat(199999);
 ok("marks up to 1,000,000 characters, none above", /data-l/.test(page(long + "12345").body) && !/data-l/.test(page(long + "123456").body));
 ok("a bare body has none", !/data-l/.test(core.SD.render("words", {}, { name: NAME, bodyOnly: true }).body));
-ok("only the last part of a path", /data-l="n\.md:1"/.test(page("words", {}, "/Users/me/Secret folder/n.md").body) && !/Secret/.test(JSON.stringify(page("words", {}, "/Users/me/Secret folder/n.md"))));
+ok("only the last part of a path", /data-l="n\.md:1"/.test(page("words", {}, "/Volumes/Disk/Secret folder/n.md").body) && !/Secret/.test(JSON.stringify(page("words", {}, "/Volumes/Disk/Secret folder/n.md"))));
 ok("a name with signs of HTML stays a name", page("words", {}, 'a" onclick="x<b>&.md').body.includes('<a data-l="a&quot; onclick=&quot;x&lt;b&gt;&amp;.md:1">words</a>'));
 ok("a document with a sign in it gets no marks", !/data-l/.test(page("one \x01 two\x02 three").body));
 [["&#1;9&#2;", "an entity"], ["\n\none\n\n", "an attribute over a paragraph"]].forEach(([value, label]) => {
