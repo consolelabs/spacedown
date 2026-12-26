@@ -400,7 +400,7 @@ async function pageTest() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-changes-"));
   const doc = path.join(dir, "trip.md"), copy = path.join(dir, "copy.md");
   const LONG = TRIP + "\n- outer\n  - inner\n\n1. first\n\n   second\n\nText with a note[^a] and one[^b].\n\n[^a]: The first note.\n[^b]: The second note.\n";
-  const LONG2 = LONG.replace("small island", "large island").replace("17:30", "18:10").replace("- outer", "- outer two").replace("done\n", "done # all\n").replace("The second note", "Another note");
+  const LONG2 = LONG.replace("small island", "large island").replace("17:30", "18:10").replace("- outer", "- outer two").replace("done\n", "done # all\n").replace("The second note", "Another note").replace("| Leaves |", "| Departs |");
   // [what, text, minute, more]: each is one page; the browser goes from one to the next.
   const steps = [
     ["first", LONG, 0], ["same", LONG, 1], ["changed", LONG2, 2], ["again", LONG2, 11], ["read", LONG2, 12],
@@ -432,7 +432,14 @@ async function pageTest() {
     const after = `<script>addEventListener("load", function () { setTimeout(function () {
       var bars = [].map.call(document.querySelectorAll(".sd-new-bars i"), function (b) { var r = b.getBoundingClientRect(), y = r.top + r.height / 2;
         return { x: r.left, w: r.width, top: r.top, bottom: r.bottom, y: y, colour: getComputedStyle(b).backgroundColor }; });
-      var els = [].map.call(document.querySelectorAll("[data-sd-new]"), function (e) { var el = e.tagName === "I" ? e.parentElement : e, r = el.getBoundingClientRect();
+      // The bar of a header row stands in its first cell.
+      var all = document.querySelectorAll("[data-sd-new]");
+      [].forEach.call(all, function (e, i) { var th = e.parentElement; if (th.tagName !== "TH") return;
+        var r = th.getBoundingClientRect(), s = getComputedStyle(e, "::before"), x = r.left + parseFloat(s.left), top = r.top + parseFloat(s.top);
+        bars.splice(i, 0, { x: x, w: parseFloat(s.width), top: top, bottom: top + parseFloat(s.height), y: top + parseFloat(s.height) / 2, colour: s.backgroundColor }); });
+      var els = [].map.call(all, function (e) { var el = e.tagName === "I" ? e.parentElement : e, r;
+        if (el.tagName === "TH") el = el.parentElement;
+        r = el.getBoundingClientRect();
         var slide = el.closest(".sd-slide, #footnotes").getBoundingClientRect(), before = getComputedStyle(e.tagName === "TR" ? e.children[0] : e, "::before");
         var own = el.cloneNode(true);
         own.querySelectorAll(".sd-aside").forEach(function (a) { a.remove(); });
@@ -464,7 +471,7 @@ async function pageTest() {
   pages.forEach((p) => { log[p.name] = p; });
 
   const none = (p) => !!p.changes && p.changes.count === 0 && !p.bars.length && !p.els.length;
-  const want = ["One slow train and a large island.", "Saturday Illa Nau 18:10", 'for day in arrel/*; do echo "$day" done # all', "outer two inner", "Another note. ↩︎"];
+  const want = ["One slow train and a large island.", "Day From Departs", "Saturday Illa Nau 18:10", 'for day in arrel/*; do echo "$day" done # all', "outer two inner", "Another note. ↩︎"];
   const texts = (p) => p.els.map((e) => e.text);
   check("first open and the same text: no marks", none(log.first) && none(log.same));
   check("changed: its passages, footnotes too, and the number for the line", same(texts(log.changed), want) && log.changed.changes.count === want.length && log.changed.first,
@@ -472,7 +479,7 @@ async function pageTest() {
   check("before ten minutes the same, after them read", same(texts(log.again), want) && none(log.read));
   check("mostly new: no bars, a place to go to", log.mostly.changes.mostly && !log.mostly.bars.length && log.mostly.first);
   check("a copy is a first open", none(log.copy));
-  check("the line on top says the number", / \u00B7 5 new passages$/.test(log.changed.line) && /mostly new text$/.test(log.mostly.line) &&
+  check("the line on top says the number", / \u00B7 6 new passages$/.test(log.changed.line) && /mostly new text$/.test(log.mostly.line) &&
     [log.first, log.same, log.read, log.copy, log.off].every((p) => !/new/.test(p.line)), JSON.stringify([log.changed.line, log.mostly.line, log.same.line]));
   check("a click on it shows the first one, on the same page", !!log.changed.went && log.changed.went.stays && log.changed.went.top >= 0 && log.changed.went.top < 200, JSON.stringify(log.changed.went));
   check("off: no marks, and every memory is deleted", log.off.changes === null && !log.off.bars.length && log.off.keys.length === 0 && log.copy.keys.length === 2);
@@ -481,7 +488,7 @@ async function pageTest() {
   check("a store that takes nothing: marks still show, no error", log.full.changes.count > 0 && log.full.errors.length === 0);
   check("a bar beside each passage, 3 wide, 18 out from the text column", ["changed", "again", "notes"].every((n) => log[n].bars.length === log[n].els.length &&
     log[n].bars.every((b, i) => { const e = log[n].els[i]; return Math.abs(b.w - 3) < 0.01 && Math.abs(b.x - (e.left - 18)) < 1 && b.top >= e.top && b.bottom <= e.bottom && b.bottom - b.top > 8; })),
-  JSON.stringify([log.changed.bars, log.changed.els]));
+  JSON.stringify(["changed", "again", "notes"].map((n) => log[n].bars.map((b, i) => [n, b.x, b.w, b.top, b.bottom, log[n].els[i]]))));
   check("the bar of an item ends before its inner list", (() => { const i = want.indexOf("outer two inner"), b = log.changed.bars[i], e = log.changed.els[i]; return b.bottom < (e.top + e.bottom) / 2 + 4; })());
   check("VoiceOver finds the word New before each one", log.changed.els.every((e) => e.word === '"New"'));
   check("the marks move nothing, and the outline has no New in it", Object.values(log).every((p) => p.taller === 0 && !/New/.test(p.toc)),

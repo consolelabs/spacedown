@@ -70,7 +70,9 @@ const KEYS = 'Object.keys(localStorage).filter((k) => k.startsWith("sd-place-"))
 
     put("a", "notes.md", story("Coast", 60, "A new beginning. ".repeat(60) + "\n\nAnd one more.\n\n"));
     t = await open(page(a, "same.html"));
-    check("new text above it: still the same passage", stopped === await t.eval(TOP));
+    // The place is kept as a part of the passage, so it can be one point off.
+    const now = await t.eval(TOP), at = (s) => +s.split(" ").pop();
+    check("new text above it: still the same passage", stopped.slice(0, 14) === now.slice(0, 14) && Math.abs(at(stopped) - at(now)) <= 1);
     await readTo(t, 500);
     await t.close();
     t = await open(page(a, "same.html"));

@@ -275,7 +275,7 @@
       css += ":root{--sd-room:calc(100vw - 58px)}" +
         (cli ? "html.sd-has-toc:not(.sd-toc-collapsed){--sd-room:calc(100vw - 312px)}" : "") +
         "table:has(>.sd-full) :is(th,td){min-width:0!important}.sd-nb{white-space:nowrap}" +
-        marked("sd-full") + "{position:relative;left:50%;margin-left:0;transform:translateX(calc(-50% - 9px));width:max-content;" +
+        marked("sd-full") + "{position:relative;z-index:1;left:50%;margin-left:0;transform:translateX(calc(-50% - 9px));width:max-content;" +
         // All or nothing: the text column, or the whole window as soon as the table is wider.
         "min-width:clamp(100%,calc((var(--sd-natural) - 100%)*999),var(--sd-room));" +
         "max-width:var(--sd-room)!important}#sd-present:checked~.sd-slide{--sd-room:100%}";

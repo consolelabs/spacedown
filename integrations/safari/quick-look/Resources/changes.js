@@ -312,6 +312,9 @@
   // The jump from the line on top must not end under the toolbar.
   var JUMP = '[data-sd-new],[id^="sd-new"]{scroll-margin-top:4rem}';
 
+  // The bar of a header moves with it, so it stands in its first cell, on both surfaces.
+  var HEAD = "th>i[data-sd-new]{position:absolute;inset:0;pointer-events:none}";
+
   function previewCss(fresh) {
     var depths = {};
     fresh.forEach(function (p) { depths[p.lists + "-" + p.quotes] = p; });
@@ -323,7 +326,7 @@
     return [COLOURS, JUMP, indents, WORD,
       "[data-sd-new]:not(tr),tr[data-sd-new]>:first-child{position:relative}",
       AT + "{" + BAR + ";top:.22rem;bottom:.22rem;left:calc(-18px - var(--sd-new-in,0px))}",
-      "th>i[data-sd-new]{position:absolute;inset:0;pointer-events:none}",
+      HEAD,
       // A table in its own box has room for 18 points on its left (reading.js), at any depth.
       "table.sd-wide [data-sd-new]{--sd-new-in:0px}",
       // On a slide the text has another size and place.
@@ -334,7 +337,8 @@
 
   // ---- the browser page: marks in the live document ----
 
-  var PAGE_CSS = [COLOURS, JUMP, WORD, AT + "{width:1px;height:1px}",
+  var PAGE_CSS = [COLOURS, JUMP, WORD, AT + "{width:1px;height:1px}", HEAD,
+    "th>i[data-sd-new]::before{" + BAR + ";height:auto;top:.22rem;bottom:.22rem;left:calc(-18px - var(--sd-new-in,0px))}",
     ".sd-new-bars{position:absolute;top:0;left:0;width:0;height:0}",
     ".sd-new-bars i{position:absolute;" + BAR + "}",
     "#sd-present:checked~.sd-new-bars{display:none}",
@@ -384,7 +388,7 @@
           left = Math.min(left, box.left);
           // Rows scrolled out of a table's own box take their bars along.
           if (x.row && /auto|scroll|hidden/.test(win.getComputedStyle(up).overflowY)) {
-            top = Math.max(top, box.top);
+            top = Math.max(top, box.top + (up.tHead ? up.tHead.offsetHeight : 0));
             bottom = Math.min(bottom, box.bottom);
           }
         }
@@ -451,8 +455,12 @@
         (head || x.el).insertBefore(word, (head || x.el).firstChild);
       }
       word.setAttribute("data-sd-new", "");
+      if (!head) return;
+      x.head = true;
+      var table = x.el.closest("table"), left = word.getBoundingClientRect().left - x.root.getBoundingClientRect().left;
+      if (table.scrollWidth <= table.clientWidth + 1) word.style.setProperty("--sd-new-in", Math.max(0, left) + "px");
     });
-    drawBars(doc, marked);
+    drawBars(doc, marked.filter(function (x) { return !x.head; }));
   }
 
   SD.register({
