@@ -14,6 +14,7 @@ echo x >"$T/head/a"
 git -C "$T/head" add a
 git -C "$T/head" -c user.name=t -c user.email=t@example.com commit -q -m seed
 SHA="$(git -C "$T/head" rev-parse HEAD)"
+git -C "$T/head" update-ref refs/pull/5/head "$SHA"
 
 cat >"$T/bin/lume" <<'EOF'
 #!/bin/bash
@@ -30,7 +31,7 @@ EOF
 # The guest: the last call carries "bash -s <sha>" and prints what the checks would.
 cat >"$T/bin/ssh" <<'EOF'
 #!/bin/bash
-cat >/dev/null
+[ "$1" = -n ] || cat >/dev/null
 all="$*"
 case "$all" in
 *"bash -s "*)
@@ -47,7 +48,7 @@ cat >"$T/bin/gh" <<'EOF'
 #!/bin/bash
 echo "gh $*" >>"$T/calls"
 case "$1 $2" in
-"pr view") printf '{"state":"%s","isCrossRepository":%s,"headRefOid":"%s","title":"t","body":"b"}' "${STATE:-OPEN}" "${FORK:-false}" "$SHA" ;;
+"pr view") printf '{"state":"%s","isCrossRepository":%s,"headRefOid":"%s","title":"t","body":"b","url":"%s/pull/5"}' "${STATE:-OPEN}" "${FORK:-false}" "${API_SHA:-$SHA}" "$T/head" ;;
 "run list") echo "7 completed failure" ;;
 esac
 EOF
@@ -58,6 +59,7 @@ dry=0
 while [ "$1" != -- ]; do [ "$1" != --dry-run ] || dry=1; shift; done
 shift
 cd "$T/head" || exit 2
+[ -z "${OTHER-}" ] || SHA=0000000000000000000000000000000000000000
 if ATTEST_HEAD_SHA="$SHA" "$@"; then state=success; else state=failure; fi
 [ "$dry" -eq 1 ] || echo "posted $state" >>"$T/calls"
 [ "$state" = success ]
@@ -75,7 +77,7 @@ judge() { # judge <label> <exit code> <posted: success|failure|nothing> [NAME=va
         shift
     done
     : >"$T/calls"
-    env PATH="$T/bin:$PATH" T="$T" SHA="$SHA" GUEST=green TMPDIR="$T" SPACEDOWN_LOCAL=/nowhere MAC_CHECK_KEY="$T/key" MAC_CHECK_VM=base \
+    env PATH="$T/bin:$PATH" T="$T" SHA="$SHA" GUEST=green TMPDIR="$T" SPACEDOWN_LOCAL=/nowhere MAC_CHECK_KEY="$T/key" MAC_CHECK_VM=base MAC_CHECK_POLL=0 \
         ${vars[@]+"${vars[@]}"} /bin/bash "$ROOT/scripts/mac-check.sh" "${args[@]}" >"$T/out" 2>&1 || rc=$?
     got="$(sed -n 's/^posted //p' "$T/calls")"
     clones="$(sed -n 's/^lume clone base \([^ ]*\).*/\1/p' "$T/calls")"
@@ -96,7 +98,8 @@ judge "red checks post red" 1 failure GUEST=red
 if grep -q "^gh run rerun" "$T/calls"; then echo "FAIL  CI summary ran again after red"; fails=$((fails + 1)); else echo "PASS  CI summary does not run again after red"; fi
 judge "a guest that stops without its last line is red" 1 failure GUEST=lost
 judge "a guest that names another commit is red" 1 failure GUEST=other
-judge "a checkout of another commit is red" 1 failure SHA=0000000000000000000000000000000000000000
+judge "the API still names an older head: nothing starts" 2 nothing API_SHA=0000000000000000000000000000000000000000
+judge "a checkout of another commit is red" 1 failure OTHER=1
 judge "a dry run posts nothing" 0 nothing -- --dry-run 5
 judge "a fork is refused and no machine starts" 2 nothing FORK=true
 judge "a closed pull request is refused" 2 nothing STATE=MERGED

@@ -146,7 +146,7 @@ start() { # start <name>: boot it with no window, write the ssh config, wait for
                 [ "$HOST" = here ] || printf '  ProxyCommand ssh %s -o BatchMode=yes -W %%h:%%p %s\n' \
                     "${MAC_CHECK_SSH_CONFIG:+-F \"$MAC_CHECK_SSH_CONFIG\"}" "$HOST"
             } >"$WORK/ssh.conf"
-            ssh -F "$WORK/ssh.conf" guest true 2>/dev/null && return 0
+            ssh -n -F "$WORK/ssh.conf" guest true 2>/dev/null && return 0
         fi
         sleep 1
     done
@@ -170,11 +170,19 @@ fi
 number="$1"
 began=$SECONDS
 cd "$(dirname "$SELF")/.." || exit 2
-pr="$(gh pr view "$number" --json state,isCrossRepository,headRefOid,title,body)" || die 2 "could not read pull request $number"
 get() { jq -r "$1" <<<"$pr"; }
+# For some seconds after a push the API still names the old head. Git knows the new one at once.
+for ((i = 0; i < 12; i++)); do
+    pr="$(gh pr view "$number" --json state,isCrossRepository,headRefOid,title,body,url)" || die 2 "could not read pull request $number"
+    pushed="$(git ls-remote "$(get '.url | sub("/pull/[0-9]+$"; "")')" "refs/pull/$number/head" | cut -f1)"
+    [ "$pushed" != "$(get .headRefOid)" ] || break
+    [ "$(get .state)" = OPEN ] || break
+    sleep "${MAC_CHECK_POLL:-5}"
+done
 [ "$(get .state)" = OPEN ] || die 2 "pull request $number is not open"
 [ "$(get .isCrossRepository)" = false ] || die 2 "pull request $number is from a fork: its code never runs on our machines, the hosted Mac jobs check it"
 head="$(get .headRefOid)"
+[ "$pushed" = "$head" ] || die 2 "GitHub names the head $head, but $pushed was pushed; try again in a minute"
 get .title >"$WORK/title"
 get .body >"$WORK/body"
 

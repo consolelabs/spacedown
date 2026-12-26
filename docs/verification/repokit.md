@@ -12,16 +12,70 @@ The checks of a pull request waited 5 to 40 minutes for a hosted Mac. Now a main
 
 ## Green run
 
+Three runs on the pull request of this change, each started by one command. The machine is a macOS 27.2.1 guest with Xcode 27.2 and 8 processors. "Time" is from the start of the command to its end, the start of the machine (16 s) included.
+
+| Head | What it is | Status posted on that head | Time |
+|---|---|---|---|
+| `866de6a` | the change | `mac-check`: success, then `CI summary`: pass | 125 s |
+| `06e2a52` | the same, with 90 KB of growth in `boxdraw.js` on purpose | `mac-check`: failure, `CI summary` stays red | 126 s |
+| `5ae3934` | the first try: a newer `shellcheck` than the one of `pr-checks` found fault with files of Repokit | `mac-check`: failure | 126 s |
+
+Before, a pull request waited 5 to 40 minutes for the hosted Macs, while the checks took 3, 2 and 9 minutes.
+
 ```
-Command: bash scripts/check.sh --static
+Command: bash scripts/mac-check.sh 128      (head 866de6a)
 Exit: 0
 Output:
-owners: 51 paths, all have a row
-secret-scan: 592 tracked files, no secret found
-check-no-private-data: PASS (589 tracked files, 0 leaks)
-pr-shape: 0 failed
 tests: 8 parts, 0 failed
+tests: 25 parts, 0 failed
 check: all clear
+ok    app (61s) size-budget: ok
+tests: 1 parts, 0 failed
+scripts/check.sh exit 0, app build and size exit 0
+posted success "mac-check" on 866de6a90b80 (84.6s)
+Verdict: PASS
+```
+
+The verdict of the hosted Linux job on the same head, after the status was there:
+
+```
+Command: bash scripts/ci-summary.sh      (job "CI summary")
+Exit: 0
+Output:
+changes=success actionlint=success test=skipped build=skipped code=true own_pr=true
+CI summary: pass ('mac-check' is green on 866de6a90b808853926f8a2dce476e3c8249c5a2, posted by tieubao)
+Verdict: PASS
+```
+
+The head that was broken on purpose. Too much growth stopped 1.3.0 only at the release; now it stops the pull request:
+
+```
+Command: bash scripts/mac-check.sh 128      (head 06e2a52)
+Exit: 1
+Output:
+FAIL  app (51s)
+size-budget: app 3206186 bytes (budget 3128000)
+size-budget: FAIL app is 78186 bytes over budget; largest files:
+size-budget: FAIL dmg is 3959 bytes over budget
+scripts/check.sh exit 0, app build and size exit 1
+command exited 1 on 06e2a52ded00 (85.7s): posted failure "mac-check"
+Verdict: RED, as expected
+```
+
+In that run the API of GitHub still named the old head some seconds after the push. The status was right all the same, because `repokit pr run-check` posts on the commit it checked out. `mac-check.sh` now waits until Git and the API name the same head. A run that is interrupted deletes its machine and posts nothing.
+
+The release command on a clean `main`, with the real notary key and the real tap, and no change anywhere. 1.3.0 was out already, so for the first half `gh release view` was made to answer "no release":
+
+```
+Command: bash scripts/release-all.sh --dry-run
+Exit: 0
+Output:
+== main, clean and green
+== sign, notarize, GitHub release v1.3.0
+dry run: v1.3.0, sign: <identity>, notary: --key (credentials accepted), repo: consolelabs/spacedown
+dry run: stopping before the build; nothing signed, notarized or published
+== Homebrew cask
+dry run: stopping here; nothing signed, notarized, published or pushed
 Verdict: PASS
 ```
 
