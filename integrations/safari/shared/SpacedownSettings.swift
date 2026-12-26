@@ -20,6 +20,11 @@ enum SpacedownSettings {
     static let suiteName = "W777S7V8TN.dfoundation.spacedown"
     #endif
 
+    /// Darwin notification the Quick Look extension posts each time it has drawn a preview, so
+    /// the app can tell that Spacedown answers. The name starts with the App Group id, which is
+    /// what the sandbox asks for.
+    static let previewDrawnNotification = suiteName + ".previewDrawn"
+
     /// Every key with its default. The render core validates values and fills gaps, so
     /// the extension passes only what the user set (see `stored`).
     static let defaults: [String: Any] = [
@@ -34,7 +39,18 @@ enum SpacedownSettings {
         "xrayFillers": true,
         "xrayFillerWords": ["very", "really", "just", "actually", "basically", "simply", "quite", "rather", "somewhat", "literally", "obviously", "clearly", "of course", "in order to"],
         "xrayTicketIds": true,
+        "topLine": true,
+        "outlineInPreview": true,
+        "markChanges": true,
+        "wideTables": true,
+        "wrapCode": true,
+        "fitWindow": true,
+        "resumeReading": true,
     ]
+
+    /// The keys of the Reading tab. "Restore defaults" there clears exactly these.
+    static let readingKeys = ["topLine", "outlineInPreview", "markChanges", "wideTables", "wrapCode",
+                              "fitWindow", "resumeReading"]
 
     /// The shared suite. Falls back to the process's own defaults when the App Group is
     /// not granted (an adhoc build), so a reader then sees no stored values.

@@ -14,6 +14,7 @@ function check(name, cond) {
   if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name); fail++; }
 }
 
+const PLUGINS = ["boxdraw", "outline", "changes", "reading", "opening", "xray", "present"];
 const ctx = loadCore();
 const SD = ctx.SD;
 check("SD exposes the contract API",
@@ -59,7 +60,7 @@ check("re-register by id replaces", SD.plugins().filter((id) => id === "probe").
   !SD.render("x").body.includes("<!--probe-->"));
 check("no toolbar items -> no chrome, no toolbar CSS", (() => {
   const bare = loadCore();
-  ["boxdraw", "xray", "present"].forEach((id) => bare.SD.register({ id }));
+  PLUGINS.forEach((id) => bare.SD.register({ id }));
   const p = bare.SD.render("x");
   return p.chrome === "" && !p.css.includes("sd-ql-toolbar");
 })());
@@ -115,10 +116,10 @@ check("Swift loads scripts from load-order.txt only",
   (provider.match(/loadScript\(ctx, bundle, "/g) || []).length === 0);
 check("load-order.txt: vendor, ql-render, then plug-ins; every file exists",
   CORE_FILES.indexOf("highlight.min.js") < CORE_FILES.indexOf("ql-render.js") &&
-  CORE_FILES.indexOf("ql-render.js") === CORE_FILES.length - 4 &&
+  CORE_FILES.indexOf("ql-render.js") === CORE_FILES.length - 1 - PLUGINS.length &&
   CORE_FILES.every((f) => fs.existsSync(path.join(__dirname, "Resources", f))));
-check("plug-ins load in registry order", JSON.stringify(SD.plugins().filter((id) => ["boxdraw", "xray", "present"].includes(id))) ===
-  JSON.stringify(["boxdraw", "xray", "present"]));
+check("plug-ins load in registry order", JSON.stringify(SD.plugins().filter((id) => PLUGINS.includes(id))) ===
+  JSON.stringify(PLUGINS) && JSON.stringify(CORE_FILES.slice(-PLUGINS.length)) === JSON.stringify(PLUGINS.map((id) => id + ".js")));
 
 // The release group, and its Debug twin (.dev) that build-safari.sh CONFIG=Debug signs with.
 const groups = [...swiftSettings.matchAll(/static let suiteName = "([^"]+)"/g)].map((m) => m[1]);

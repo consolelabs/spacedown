@@ -794,15 +794,15 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "boxdraw,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"
-printf '{"textSize":22,"xrayEnabled":true}' > "${TMP}/prefs.json"
+printf '{"textSize":22,"xrayEnabled":true,"topLine":false}' > "${TMP}/prefs.json"
 plutil -convert binary1 -o "${TMP}/prefs.plist" "${TMP}/prefs.json"
 sd_json=$(SPACEDOWN_PREFS="${TMP}/prefs.plist" "${SCRIPT_DIR}/scripts/sd-settings")
 sd_none=$(SPACEDOWN_PREFS="${TMP}/missing.plist" "${SCRIPT_DIR}/scripts/sd-settings")
-if [[ "$sd_json" == *'"textSize":22'* && "$sd_json" == *'"xrayEnabled":true'* && "$sd_none" == "{}" ]]; then
+if [[ "$sd_json" == *'"textSize":22'* && "$sd_json" == *'"xrayEnabled":true'* && "$sd_json" == *'"topLine":false'* && "$sd_none" == "{}" ]]; then
   ok "stored settings as JSON, {} when missing"
 else
   no "sd-settings: '$sd_json' / '$sd_none'"
@@ -1970,8 +1970,8 @@ else
   boot_pid=$!
   for _ in $(seq 1 60); do grep -q '</html>' "${TMP}/boot-probe.dom" 2>/dev/null && break; sleep 0.5; done
   kill "$boot_pid" 2>/dev/null || true; wait "$boot_pid" 2>/dev/null || true
-  if grep -q 'data-sd-boot="boxdraw,xray,present|0|undefined"' "${TMP}/boot-probe.dom"; then
-    ok "SD.plugins() = boxdraw,xray,present, SD.errors empty, no marked in the page"
+  if grep -q 'data-sd-boot="boxdraw,outline,changes,reading,opening,xray,present|0|undefined"' "${TMP}/boot-probe.dom"; then
+    ok "SD.plugins() = boxdraw,outline,changes,reading,opening,xray,present, SD.errors empty, no marked in the page"
   else
     no "page-time boot: $(grep -o 'data-sd-boot="[^"]*"' "${TMP}/boot-probe.dom" | head -1)"
   fi
