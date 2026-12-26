@@ -44,15 +44,18 @@
     return wide + caps * face[2] + (word.length - wide - caps) * face[bold ? 3 : 0];
   }
 
-  // Lines of text in a box, filled word by word.
+  // Lines of text in a box, filled word by word. Deep in lists and quotes no room is left, and a
+  // line of no width would never take the text: one point stands for that.
   function Lines(width) {
+    width = Math.max(1, width);
     var x = 0, tall = 0, word = 0, wordTall = 0, gap = 0, any = false, total = 0;
     function place() {
       if (!word) return;
       if (x > 0 && x + gap + word > width) { total += tall; x = 0; tall = 0; }
       x += (x > 0 ? gap : 0) + word;
       tall = Math.max(tall, wordTall);
-      for (; x > width + 1; x -= width) total += tall; // a long address breaks anywhere
+      // A long address breaks anywhere. Past ENOUGH the height is settled.
+      for (; x > width + 1 && total < ENOUGH; x -= width) total += tall;
       word = wordTall = gap = 0;
       any = true;
     }
@@ -180,11 +183,11 @@
   // Lines of a line of code that goes on below (reading.js): `at` is where it starts, and what
   // goes on starts three characters further in.
   function codeLines(text, at, room) {
-    var lines = 1, x = 0, left = room;
+    var lines = 1, x = 0, next = Math.max(1, room - at - 3), left = Math.max(1, room); // never 0, as in Lines
     (text.match(/[^\s-]*-+|[^\s-]+|\s+/g) || []).forEach(function (piece) {
       if (/^\s/.test(piece)) { x += piece.length; return; }
-      if (x > 0 && x + piece.length > left) { lines++; x = 0; left = room - at - 3; }
-      for (x += piece.length; x > left; x -= left) { lines++; left = room - at - 3; }
+      if (x > 0 && x + piece.length > left) { lines++; x = 0; left = next; }
+      for (x += piece.length; x > left; x -= left) { lines++; left = next; }
     });
     return lines;
   }

@@ -182,7 +182,7 @@ console.log("sanitize: the names of our controls");
 // small letters and a value in double quotes that holds no "<", ">" or quote.
 console.log("sanitize: the one shape of its output");
 {
-  const SHAPE = /^(?:[^<>]+|<\/[a-z][a-z0-9]*>|<[a-z][a-z0-9]*(?: [a-z-]+="[^"'<>]*")*>)*$/;
+  const SHAPE = /^(?:[^<>]|<\/[a-z][a-z0-9]*>|<[a-z][a-z0-9]*(?: [a-z-]+="[^"'<>]*")*>)*$/;
   const wrong = (src) => { const out = ctx.SD.sanitize(src); return SHAPE.test(out) ? "" : JSON.stringify(src) + " -> " + JSON.stringify(out); };
   const written = [
     '<a title="<img src=x>" href="#b">t</a>', "<a title='<h2 id=\"x\">' href='#b'>t</a>", '<a title=<h2> href=#b>t</a>', "<a title='a\"b>c<d'>t</a>",

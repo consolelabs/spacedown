@@ -145,3 +145,52 @@ Verdict: PASS
 ```
 
 In 1.3.0 the first one had no name.
+
+## Documents without room for their text
+
+The review found it: in 1.3.0 the guess of the window height never ended when lists or quotes left no room for the text. 39 bytes were enough: 19 times a quote mark and a space, then one letter. The same fault stood in the count for long lines of code: at a text size of 32, a list of two levels with one long indented line of code. Both now count with a width of at least one.
+
+In the live panel on macOS 27.2.1, one press on the file of 39 bytes:
+
+| 1.3.0, 15 seconds after the press | This build, 2 seconds after the press |
+|---|---|
+| ![a spinner](release-1-3-1/deep-quotes-before.png) | ![the page](release-1-3-1/deep-quotes-after.png) |
+
+With 1.3.0 the extension used a whole processor all the time, and a short note opened next showed the same spinner.
+
+The second fault was a pattern that could read a space between two quote marks in two ways: a line with 28 marks took seconds, and each more mark twice as long. The new form gives the same answers as the one of 1.3.0 on 60,000 random lines.
+
+```
+Command: node integrations/safari/quick-look/test-opening.js; node integrations/safari/quick-look/test-speed.js; node integrations/safari/quick-look/test-sanitize.js
+Exit: 0
+Output:
+opening: PASS
+test-speed: all passed
+sanitize: PASS
+Verdict: PASS
+```
+
+The negative control is the code of the first head of this pull request. Each page has a time limit, so the run ends:
+
+```
+Command: node integrations/safari/quick-look/test-opening.js; node integrations/safari/quick-look/test-speed.js
+Exit: 1
+Output:
+  FAIL: 19 quotes and a letter, 39 bytes, text size as it comes
+  FAIL: lists to 40 levels, text size as it comes
+  FAIL: long code in a list of level 2, text size 32
+  FAIL many quote marks in a line end in time, 1 of 4
+Verdict: RED, as expected (54 and 5 checks, four of them shown)
+```
+
+Every other page stays as it was, against 1.3.0 again:
+
+```
+Command: node same.js <core of 1.3.0> <this core> <193 documents>      (in three parts)
+Exit: 0
+Output:
+65 documents, 2470 renders, 0 differences; errors 0 0
+65 documents, 2470 renders, 0 differences; errors 0 0
+63 documents, 2298 renders, 0 differences; errors 0 0
+Verdict: PASS
+```

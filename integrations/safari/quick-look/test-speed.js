@@ -57,5 +57,27 @@ for (var i = 0; i < count; i++) {
 }
 ok(count + " texts of random pieces: the same page", bad === 0, bad + " differ, the first: " + first);
 
+// The two patterns for the quote marks of a line read a space in one way only. The forms of
+// 1.3.0, here on the right, could read it in two: 28 marks took seconds, each more twice as long.
+var text = fs.readFileSync(path.join(DIR, "ql-render.js"), "utf8");
+var fence = (/var FENCE_RE = \/(.*)\/;/.exec(text) || [])[1], marks = (/var MARKS_RE = \/(.*)\/;/.exec(text) || [])[1];
+function answers(now, before) {
+  now = new RegExp(now); before = new RegExp(before);
+  for (var i = 0; i < 60000; i++) {
+    for (var line = "", n = next(12); n--;) line += [">", ">", " ", " ", "\t", "```", "~~~", "`", "a", "> "][next(10)];
+    if (JSON.stringify(now.exec(line)) !== JSON.stringify(before.exec(line))) return JSON.stringify(line);
+  }
+  return "";
+}
+ok("quote marks before a fence: the answers of 1.3.0", fence && !answers(fence, "^((?:[ \\t]*>[ \\t]?)*)[ \\t]*(`{3,}|~{3,})(.*)$"));
+ok("quote marks in a fence: the answers of 1.3.0", marks && !answers(marks, "^((?:[ \\t]*>[ \\t]?)*)"));
+["> ".repeat(40) + "a", ("> ".repeat(60) + "a\n").repeat(20), "```\n" + ("> ".repeat(60) + "a\n").repeat(20) + "```", ">\t ".repeat(400) + "a"].forEach(function (src, i) {
+  var ctx = core(false), done = true;
+  ctx.SRC = src;
+  // The pass alone: the library itself is slow with hundreds of quotes, that is another matter.
+  try { vm.runInContext("marked.parse = function () { return ''; }; SD.render(SRC)", ctx, { timeout: 3000 }); } catch (e) { done = false; }
+  ok("many quote marks in a line end in time, " + (i + 1) + " of 4", done);
+});
+
 console.log("test-speed: " + (failed ? failed + " FAILED" : "all passed"));
 process.exit(failed ? 1 : 0);

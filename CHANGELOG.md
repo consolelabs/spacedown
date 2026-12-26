@@ -16,6 +16,8 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ### Fixed
 
+- A document with many lists or quotes inside each other opens, and so does long indented code in a list at a large text size. In 1.3.0 the preview never came, and the next documents waited for it too.
+- A line with many quote marks no longer holds the preview for seconds.
 - A link inside a document to one of its headings works in the preview, while "Outline" is on in Settings.
 - The box for a missing picture is as clear below another picture as anywhere else, and so is a second picture.
 - The outline of the page in your browser marks the right part as soon as the page opens where you stopped reading.

@@ -134,7 +134,10 @@
   // inside one paragraph, never a blank line or the start of another block. Where the
   // block structure is unclear the text is left unshielded: a missed shield shows a
   // formula, a wrong one would hide real math.
-  var FENCE_RE = /^((?:[ \t]*>[ \t]?)*)[ \t]*(`{3,}|~{3,})(.*)$/;
+  // The quote marks of a line. Each space can be read in one way only: with two, a line of many
+  // marks takes twice as long for each of them.
+  var MARKS_RE = /^((?:(?:[ \t]*>)+[ \t]?)?)/;
+  var FENCE_RE = /^((?:(?:[ \t]*>)+[ \t]?)?)[ \t]*(`{3,}|~{3,})(.*)$/;
   // A blockquote marker has at most three spaces before it; more is indented code.
   var QUOTE_RE = /^((?: {0,3}>[ \t]?)*)/;
   var LIST_RE = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|$)/;
@@ -236,7 +239,7 @@
     src.split("\n").forEach(function (line) {
       var m = FENCE_RE.exec(line);
       if (fence !== null) {
-        var fprefix = m ? m[1] : (/^((?:[ \t]*>[ \t]?)*)/.exec(line) || ["", ""])[1];
+        var fprefix = m ? m[1] : MARKS_RE.exec(line)[1];
         if (m && m[2].charAt(0) === fence.charAt(0) && m[2].length >= fence.length && !m[3].trim()) fence = null;
         out.push(fprefix + stash(line.slice(fprefix.length)));
         prev = "code";
