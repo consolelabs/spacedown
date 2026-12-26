@@ -48,7 +48,7 @@ qlmanage -p <file.md>                 # or press space on the file in Finder
 
 - `integrations/build-safari.sh` without `NO_INSTALL=1` installs `Spacedown.app` into `~/Applications` and registers the extension on that account. Run it in a macOS VM or a clean macOS user account created for the test. A throwaway account is enough; delete it after.
 - On your own Mac use `NO_INSTALL=1 integrations/build-safari.sh`: it builds and signs ad hoc and installs nothing.
-- Say in the proof file where you ran it (a VM, a clean user) and the macOS version. If you could not run it, say that in the PR Notes and do not claim the panel looks right.
+- Say in the proof file where you ran it (a VM, a clean user) and the macOS version. If you could not run it, say that in the PR Bookkeeping and do not claim the panel looks right.
 
 ## 6. Finish
 

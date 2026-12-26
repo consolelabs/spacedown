@@ -1,27 +1,41 @@
 #!/usr/bin/env bash
 # test-check.sh - keep scripts/check.sh and AGENTS.md saying the same thing.
 #
-#   1. check.sh --help exits 0; a bad option exits 2
-#   2. check.sh runs every command AGENTS.md lists as a unit test or a lint
+#   1. check.sh and tests.sh refuse a bad option
+#   2. check.sh runs tests.sh, and every test file has a line there or in the smoke suite
 #   3. AGENTS.md and docs/dev/testing.md point at scripts/check.sh
-#   4. the settings file wires the guard and the lesson index
+#   4. the settings file wires both guards and the lesson index
+#   5. the lesson index is short and links every note, and every note has its frontmatter
 # Runs no check itself, so it is fast. bash 3.2 safe.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 2
 
 fails=0
 ok() { echo "PASS  $1"; }
 bad() { echo "FAIL  $1"; fails=$((fails + 1)); }
 
 rc=0
-bash scripts/check.sh --help >/dev/null 2>&1 || rc=$?
-if [ "$rc" -eq 0 ]; then ok "--help exits 0"; else bad "--help exited $rc"; fi
-rc=0
 bash scripts/check.sh --nope >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok "a bad option exits 2"; else bad "a bad option exited $rc, expected 2"; fi
 
-for cmd in "tests/smoke.sh" "tests/katex-one-test.sh" "tests/size-budget-test.sh" "tests/safari-agent-test.sh" "tests/hljs-bundle-test.js" "actionlint" "scripts/test-agent-guard.sh" "scripts/test-agent-kit-hook.sh"; do
-    if grep -Fq -- "$cmd" scripts/check.sh; then ok "check.sh runs $cmd"; else bad "check.sh does not run $cmd"; fi
+rc=0
+bash scripts/tests.sh --nope >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok "tests.sh: a bad option exits 2"; else bad "tests.sh: a bad option exited $rc, expected 2"; fi
+if grep -Fq "scripts/tests.sh --static" scripts/check.sh && grep -Eq '^step "tests" .*scripts/tests.sh$' scripts/check.sh; then
+    ok "check.sh runs tests.sh"
+else
+    bad "check.sh does not run scripts/tests.sh (repokit sync may have replaced it)"
+fi
+
+# Every test file has a line in tests.sh, so a new one cannot be forgotten.
+for f in tests/*-test.sh tests/*-test.js scripts/test-*.sh integrations/safari/quick-look/test-*.js; do
+    case "$f" in
+    tests/mcp-test.js) where=tests/smoke.sh ;;           # a section of the smoke suite
+    tests/intel-slice-test.sh) where=.github/workflows/ci.yml ;; # needs an Intel Mac and a built app
+    integrations/*/test-panel-network.js) where=tests/smoke.sh ;; # starts a browser
+    *) where=scripts/tests.sh ;;
+    esac
+    if grep -Eq -- "$(basename "${f%.*}")(\.| |\")" "$where"; then ok "$where runs $f"; else bad "$where does not run $f"; fi
 done
 
 for cmd in "tests/smoke.sh" "tests/katex-one-test.sh" "tests/size-budget-test.sh" "tests/safari-agent-test.sh" "tests/hljs-bundle-test.js" "actionlint"; do
@@ -32,11 +46,27 @@ for doc in AGENTS.md docs/dev/testing.md; do
     if grep -Fq -- "scripts/check.sh" "$doc"; then ok "$doc points at scripts/check.sh"; else bad "$doc does not mention scripts/check.sh"; fi
 done
 
-if grep -Fq "scripts/agent-guard.sh" .claude/settings.json && grep -Fq "scripts/agent-lessons.sh" .claude/settings.json; then
-    ok "settings.json wires the guard and the lesson index"
+if grep -Fq "scripts/agent-guard.sh" .claude/settings.json && grep -Fq "scripts/repo-guard.sh" .claude/settings.json && grep -Fq "scripts/agent-lessons.sh" .claude/settings.json; then
+    ok "settings.json wires both guards and the lesson index"
 else
-    bad "settings.json does not wire scripts/agent-guard.sh and scripts/agent-lessons.sh"
+    bad "settings.json does not wire scripts/agent-guard.sh, scripts/repo-guard.sh and scripts/agent-lessons.sh"
 fi
+
+# Claude Code shows only a short preview of a longer index.
+dir=.claude/memory
+before=$fails
+size="$(wc -c <"$dir/MEMORY.md" | tr -d ' ')"
+[ "$size" -lt 10000 ] || bad "MEMORY.md is $size characters; keep it under 10,000"
+links="$(grep -o '([a-z0-9][a-z0-9-]*\.md)' "$dir/MEMORY.md" | tr -d '()')"
+for n in $links; do [ -f "$dir/$n" ] || bad "MEMORY.md links $n, which does not exist"; done
+for f in "$dir"/*.md; do
+    n="$(basename "$f")"
+    [ "$n" != MEMORY.md ] || continue
+    printf '%s\n' "$links" | grep -qx "$n" || bad "$n is not linked from MEMORY.md"
+    [ "$(head -n 1 "$f")" = --- ] && grep -q '^name: ' "$f" && grep -q '^description: ' "$f" || bad "$n has no frontmatter with name and description"
+    [ "$(wc -c <"$f")" -le 1500 ] || bad "$n is too long; keep a note short (fact, why, how to apply)"
+done
+[ "$fails" -ne "$before" ] || ok "the lesson index is in order"
 
 echo "failures: $fails"
 [ "$fails" -eq 0 ]

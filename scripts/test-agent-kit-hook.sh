@@ -11,7 +11,7 @@
 #      runs from a scratch git repo and exits 0
 # Needs jq or python3 to read the settings file. bash 3.2 safe.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 2
 ROOT="$PWD"
 REAL_HOME="$HOME"
 unset DWARVES_KIT_DIR
@@ -57,12 +57,13 @@ fi
 # 2. an empty HOME: every command exits 0 and the wrapper ones print nothing
 EMPTY="$T/empty-home"
 mkdir -p "$EMPTY"
+CALL='{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"/","tool_input":{"command":"ls"}}'
 n=0
 while IFS= read -r c; do
     [ -n "$c" ] || continue
     n=$((n + 1))
     rc=0
-    HOME="$EMPTY" CLAUDE_PROJECT_DIR="$ROOT" bash -c "$c" </dev/null >"$T/out" 2>"$T/err" || rc=$?
+    HOME="$EMPTY" CLAUDE_PROJECT_DIR="$ROOT" bash -c "$c" <<<"$CALL" >"$T/out" 2>"$T/err" || rc=$?
     if [ "$rc" -ne 0 ]; then
         bad "empty HOME: exit $rc: $c"
         continue

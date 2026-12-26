@@ -1,0 +1,2 @@
+# A vendored library that names its author in its license line.
+integrations/safari/quick-look/Resources/highlight.min.js

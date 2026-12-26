@@ -1,9 +1,11 @@
 # Releasing
 
-Only a maintainer cuts a release, by hand on a Mac. Nothing in CI signs, notarizes or publishes. Contributors never run `scripts/release.sh`: it publishes a GitHub release.
+Channel: GitHub releases, the Homebrew cask in [consolelabs/homebrew-tap](https://github.com/consolelabs/homebrew-tap), and the Mac App Store (REL-04).
+
+Only a maintainer cuts a release, by hand on a Mac. Nothing in CI signs, notarizes or publishes. Contributors never run `scripts/release-all.sh` or `scripts/release.sh`: they publish.
 
 ```
- bump versions, CHANGELOG ──► PR, merge ──► scripts/release.sh on a clean main
+ bump versions, CHANGELOG ──► PR, merge ──► scripts/release-all.sh on a clean main
                                    │
                                    ├─ notes = CHANGELOG section (scripts/release-notes.sh)
                                    ├─ build (Quick Look only, universal) + Developer ID signature
@@ -11,8 +13,8 @@ Only a maintainer cuts a release, by hand on a Mac. Nothing in CI signs, notariz
                                    ├─ notarize + staple the app, Gatekeeper check
                                    ├─ zip + dmg, notarize the dmg, Gatekeeper check
                                    ├─ GitHub release vX.Y.Z: both files, the notes, the sha256
-                                   └─ older releases and tags stay (PRUNE_OLD_RELEASES=1 deletes them)
-                                 ──► bump the Homebrew cask
+                                   ├─ older releases and tags stay (PRUNE_OLD_RELEASES=1 deletes them)
+                                   └─ Homebrew cask: a PR to the tap, merged when its checks are green
                                  ──► Mac App Store build (scripts/release.sh --mas), separate
 ```
 
@@ -31,13 +33,13 @@ Every release stays on the Releases page; `PRUNE_OLD_RELEASES=1` deletes the old
 
 ## Release notes
 
-The notes are the version's section of [CHANGELOG.md](../../CHANGELOG.md): everything under `## [X.Y.Z] - <date>` up to the next heading, followed by the zip's sha256. `scripts/release-notes.sh X.Y.Z` prints them, and `release.sh` stops before the build when the section is missing or empty. To cut a release, move the `## [Unreleased]` entries under a new `## [X.Y.Z] - <date>` heading and add its link at the bottom of the file.
+The notes are the version's section of [CHANGELOG.md](../../CHANGELOG.md): everything under `## [X.Y.Z] - <date>` up to the next heading, followed by the zip's sha256. `scripts/release-notes.sh X.Y.Z` prints them, and `release.sh` stops before the build when the section is missing or empty. To cut a release, write the lines of `.changes/*.md` (without their tag; leave out the `dev:` ones users do not need) and any `## [Unreleased]` entries under a new `## [X.Y.Z] - <date>` heading, delete those fragment files, and add the link at the bottom of the file. The notes stand alone on the release page, so they never say "below" about an older version.
 
 ## Steps
 
-1. Bump the version in every file above and move the CHANGELOG entries under the new version, in one PR. `project.yml` and the Xcode project are frozen by the release contract, so that PR runs on a `contract/<slug>` branch. `tests/release-notes-test.sh` fails while `project.yml` names a version with no CHANGELOG section, so the bump and the section land together. Merge it.
-2. On a clean `main`, run `scripts/release.sh --dry-run` first: it prints the release notes and whether older releases would be kept, runs every precondition check, prints the identity and notary credentials it would use, and stops before the build. Then run `scripts/release.sh`. It checks the same preconditions and stops on the first one that fails.
-3. Bump `Casks/spacedown.rb` in [consolelabs/homebrew-tap](https://github.com/consolelabs/homebrew-tap) to the new version and the zip's sha256 (the release notes carry it).
+1. Bump the version in every file above and move the CHANGELOG entries under the new version, in one PR titled `chore(release): vX.Y.Z`. `project.yml` and the Xcode project are frozen by the release contract, so that PR runs on a `contract/<slug>` branch. `tests/release-notes-test.sh` fails while `project.yml` names a version with no CHANGELOG section, so the bump and the section land together. Run `bash scripts/mac-check.sh <number>`; it has the size check too, so growth shows here and not at the release. Merge it, and wait until `CI summary` is green on `main`.
+2. On a clean `main`, run `bash scripts/release-all.sh --dry-run`: it checks the branch, the checks on `main`, the identity and the notary key, prints the release notes and the change of the cask, and changes nothing.
+3. Run `bash scripts/release-all.sh`. It signs, notarizes, makes the GitHub release (`scripts/release.sh`), then opens the PR for `Casks/spacedown.rb` with the new version and the sha256 of the zip, waits for the checks of the tap, and merges it. If it stops, run it again: a GitHub release that is there is kept.
 4. Mac App Store: `scripts/release.sh --mas` builds the signed store package. Upload it to App Store Connect, attach the build to a new version, and submit it for review.
 
 ## What a release needs, by role
@@ -47,13 +49,15 @@ The values live with the maintainers, never in this repo. The script header list
 | Need | Used by | Who holds it |
 |---|---|---|
 | A Developer ID Application signing identity in the login keychain. `release.sh` finds it by `TEAM_ID`; `SIGN_ID` overrides | the direct download (`release.sh`) | the Apple developer account holder |
-| Notary credentials: a `notarytool` keychain profile named by `NOTARY_PROFILE` (no default), or an App Store Connect API key (`NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER`) | notarizing the app and the dmg | the Apple developer account holder |
-| `gh` signed in with write access to this repo | publishing the GitHub release | a maintainer |
+| Notary credentials: a `notarytool` keychain profile named by `NOTARY_PROFILE` (no default), or an App Store Connect API key (`NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER`). `release-all.sh` reads that key from the 1Password item that `OP_VAULT` and `ASC_OP_ITEM` name | notarizing the app and the dmg | the Apple developer account holder |
+| `gh` signed in with write access to this repo | publishing the GitHub release; `release-all.sh` also needs the tap | a maintainer |
 | Apple Distribution and Mac Installer Distribution identities, and the Mac App Store provisioning profiles (`PROFILE_DIR`) | `release.sh --mas` | the Apple developer account holder |
 | An App Store Connect API key: `ASC_KEY_ID`, `ASC_ISSUER_ID` and the key file for `UPLOAD=1`; for the three store scripts, a password manager item named by `OP_VAULT` and `ASC_OP_ITEM`. `asc_setup.py` also needs `MAS_P12_OP_TITLE` and `CSR_SUBJECT`, `asc_listing.py` needs `REVIEW_CONTACT_BUNDLE`. None has a default; each script names the one that is missing | `UPLOAD=1`, `scripts/mas-altool.sh`, `scripts/asc_setup.py`, `scripts/asc_listing.py` | the App Store Connect admin |
 | Push access to the Homebrew tap | the cask bump | a tap maintainer |
 
-Useful switches: `--dry-run` checks and stops, `DRAFT=1` makes a draft release, `PUBLISH=0` stops after the notarized zip with no GitHub release, `PRUNE_OLD_RELEASES=1` deletes the older releases and their tags.
+The settings can stand in `~/.config/spacedown/local.sh`, a shell file outside the repo that `release-all.sh` and `mac-check.sh` read.
+
+Useful switches of `release.sh`: `--dry-run` checks and stops, `DRAFT=1` makes a draft release, `PUBLISH=0` stops after the notarized zip with no GitHub release, `PRUNE_OLD_RELEASES=1` deletes the older releases and their tags.
 
 ## Store listing and screenshots
 

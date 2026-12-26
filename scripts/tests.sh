@@ -4,7 +4,7 @@
 # Needs no plugin. Exit 0: all clear. Exit 1: a part failed. Exit 2: bad usage.
 #
 #   bash scripts/tests.sh            the smoke suite (one part for each section) and the unit tests
-#   bash scripts/tests.sh --quick    the render core tests in place of the smoke suite, for the
+#   bash scripts/tests.sh --quick    without the smoke suite, for the
 #                                    inner loop; run the full one before the PR
 #   bash scripts/tests.sh --static   syntax, the agent guard and CI script tests, actionlint: seconds
 #   bash scripts/tests.sh --app      build the app (never installed) and check its size budget
@@ -19,7 +19,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
 SELF="$PWD/scripts/tests.sh"
-RENDER_CORE="test-render test-contract test-boxdraw test-xray test-present test-reading-off test-outline test-changes test-reading test-opening"
+RENDER_CORE="test-render test-contract test-sanitize test-boxdraw test-xray test-present test-reading-off test-outline test-changes test-reading test-opening"
 
 # The slow ones first, so that the last part to finish is a short one.
 full_parts() {
@@ -31,7 +31,7 @@ full_parts() {
     done
     unit_parts
 }
-unit_parts() { printf '%s\n' katex safari-agent size-budget release-notes hljs; }
+unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs; }
 static_parts() { printf '%s\n' repo-guard syntax ci-summary mac-check release-all kit-hook check-list actionlint; }
 
 run_smoke() { # run_smoke <section>: the section must reach its last line, not only exit 0
@@ -149,7 +149,7 @@ run_parts() { # the names on stdin
 
 case "$#:${1-}" in
 0:) full_parts | run_parts ;;
-1:--quick) { echo render-core; unit_parts; } | run_parts ;;
+1:--quick) unit_parts | run_parts ;;
 1:--static) static_parts | run_parts ;;
 1:--app) echo app | run_parts ;;
 1:--list) full_parts ;;

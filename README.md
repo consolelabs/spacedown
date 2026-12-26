@@ -239,7 +239,7 @@ The Safari extension must be App-Sandboxed to load, and a sandboxed extension ca
 
 ## Contributing
 
-Bug reports, fixes and features are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) takes you from a fresh clone to a green test run (`bash tests/smoke.sh`) and covers commits, PRs and issues. The rules every change follows are in [AGENTS.md](AGENTS.md), and [docs/README.md](docs/README.md) indexes the developer docs: [development](docs/dev/development.md), [testing](docs/dev/testing.md) and [releasing](docs/dev/release.md).
+Bug reports, fixes and features are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) takes you from a fresh clone to a green test run (`bash tests/smoke.sh`) and covers commits, PRs and issues. The rules every change follows are in [AGENTS.md](AGENTS.md), and [docs/README.md](docs/README.md) indexes the developer docs: [development](docs/dev/development.md), [testing](docs/dev/testing.md) and [releasing](docs/team/release.md).
 
 ## Credits
 

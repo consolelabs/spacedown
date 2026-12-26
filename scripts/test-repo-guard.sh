@@ -7,7 +7,7 @@
 # Leaves its temp dir behind (the repo never deletes); the path is printed.
 # bash 3.2 safe. jq or python3 builds the JSON.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 2
 ROOT="$PWD"
 GUARD="$ROOT/scripts/repo-guard.sh"
 LIST="$ROOT/scripts/agent-frozen-paths.txt"

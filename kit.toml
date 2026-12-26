@@ -1,29 +1,64 @@
-# Unified kit settings for this repo (repokit owns [repo]; other tables belong to other tools).
-# Inherited defaults live in embedded defaults/kit.toml (inspect with: repokit config show).
-# Reference: docs/manual/reference.md in the Repokit repo.
-
+# Settings of Repokit for this repo. Keys: docs/manual/reference.md in the Repokit repo.
 [repo]
 profile = "public-app"
-protected_paths = []
-changelog_paths = []
-# Labels of this repo's own runners, as written in runs-on. A public repo runs its PR
-# checks on GitHub-hosted runners and keeps owned runners away from fork PRs.
+maintainers = ["tieubao"]
+# The paths of the door table in AGENTS.md. pr-merge.sh reads them from main.
+protected_paths = [
+  ".claude/settings.json",
+  ".github/actionlint.yaml",
+  ".github/workflows/",
+  "CONTRIBUTING.md",
+  "LICENSE",
+  "NOTICE",
+  "TRADEMARKS.md",
+  "docs/PRIVACY.md",
+  "docs/contract-r1.md",
+  "docs/team/release.md",
+  "integrations/safari/SpacedownDrop/SpacedownDrop.xcodeproj/project.pbxproj",
+  "integrations/safari/quick-look/Info.plist",
+  "integrations/safari/quick-look/project.yml",
+  "scripts/agent-frozen-paths.txt",
+  "scripts/agent-guard.sh",
+  "scripts/asc_listing.py",
+  "scripts/asc_setup.py",
+  "scripts/mas-altool.sh",
+  "scripts/release-all.sh",
+  "scripts/release.sh",
+  "scripts/repo-guard.sh",
+]
+changelog_paths = ["assets/", "bin/", "integrations/"]
+# The one list of tests: check.sh runs scripts/tests.sh, and the hosted Mac jobs run check.sh.
+test_commands = ["scripts/check.sh --tests"]
+# This repo is public: no runner of our own ever takes its jobs.
 runner_labels = []
-# agent_files = "local"
-# changelog_dir = ".changes/"
-# board_id_prefix = "ID"
-# maintainers = ["your-github-login"]
-# secret_scan_exclude = ["tests/fixtures/"]
+# Harness files a small app does not need. README.md, CONTRIBUTING.md and docs/dev/ hold that text.
+sync_exclude = [
+  ".claude/memory/checks-go-stale-after-ci-rule-change.md",
+  ".claude/memory/ci-true-in-tests.md",
+  ".claude/memory/negative-control-must-compile.md",
+  ".claude/memory/queued-runs-missing-from-gh-run-list.md",
+  ".github/workflows/repokit-docs.yml",
+  "docs/SYSTEM-DESIGN.md",
+  "docs/product/",
+  "docs/team/TEAM-WORKFLOW.md",
+  "docs/team/onboarding.md",
+  "docs/team/release.md",
+  "scripts/check-no-tenant-leak.sh",
+  "scripts/doc-gate.sh",
+]
 
-# [repo.ci]
-# cancel_superseded = "warn"
-# affected_only = "warn"
-# nightly_cold = "off"
-# full_run_on_main = "warn"
-# deploy_from_main = "warn"
+[repo.ci]
+# pr-checks reads the title and body of every pull request, documentation too, on Linux.
+affected_only = "off"
+# The Settings tests compile the app's own files with swiftc and open no window (tests/).
+xcode = { logic_target = "off" }
 
-# How hard the owner readiness probes push (repokit check --report). Each is off,
-# warn (reported, never blocks) or block (a gap fails the report).
-# [repo.readiness]
-# contributor_cold_start = "warn"
-# agent_context = "warn"
+[[repo.waiver]]
+id = "DSN-01"
+reason = "docs/dev/development.md and docs/contract-r1.md hold the design of this small app"
+expires = "2027-12-31"
+
+[[repo.waiver]]
+id = "DSN-02"
+reason = "one settings window and one page style; the ui-change skill and the stylesheets hold the look"
+expires = "2027-12-31"

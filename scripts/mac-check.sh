@@ -41,10 +41,10 @@ if [ "${1-}" = --in-checkout ]; then
     head="$(git rev-parse HEAD)"
     [ "$head" = "${ATTEST_HEAD_SHA-}" ] || die 1 "the checkout is $head, not the head ${ATTEST_HEAD_SHA-}"
     [ -z "$(git status --porcelain)" ] || die 1 "the checkout is not clean"
-    guest() { ssh -F "$work/ssh.conf" guest "$@"; }
-    COPYFILE_DISABLE=1 tar -cf - . | guest 'mkdir check && tar -xf - -C check' || die 1 "could not copy the checkout"
-    COPYFILE_DISABLE=1 tar -cf - -C "$work" title body | guest 'tar -xf -' || die 1 "could not copy the title and body"
-    guest "/bin/bash -s $head" >"$work/log" 2>&1 <<'GUEST'
+    in_guest() { ssh -F "$work/ssh.conf" guest "$@"; }
+    COPYFILE_DISABLE=1 tar -cf - . | in_guest 'mkdir check && tar -xf - -C check' || die 1 "could not copy the checkout"
+    COPYFILE_DISABLE=1 tar -cf - -C "$work" title body | in_guest 'tar -xf -' || die 1 "could not copy the title and body"
+    in_guest "/bin/bash -s $head" >"$work/log" 2>&1 <<'GUEST'
 tools="$HOME/spacedown-tools/bin"
 export PATH="$tools:/usr/bin:/bin:/usr/sbin:/sbin" BROWSER="$tools/chrome" SPACEDOWN_TEST_BROWSER="$tools/chrome"
 export TEST_NO_SKIP=1
