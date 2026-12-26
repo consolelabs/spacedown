@@ -1,11 +1,15 @@
 // test-reading.js: pictures, tables, the line on top and code of the reading page (Resources/reading.js), rule by rule.
 // docs/contract-r1.md. Run: node test-reading.js  ->  "reading: PASS".
 // The look (sticky header, larger picture) needs a browser: docs/verification/reading-pictures-tables.md.
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { spawnSync } = require("child_process");
 const { loadCore } = require("./load-core");
 
 let fail = 0;
-function check(name, cond) {
-  if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name); fail++; }
+function check(name, cond, detail) {
+  if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name + (detail ? "\n" + detail : "")); fail++; }
 }
 const count = (s, re) => (s.match(re) || []).length;
 const SD = loadCore().SD;
@@ -246,6 +250,16 @@ check("wrap off: the code is the one of 1.2", !flat.includes("sd-cl") && !SD.ren
 
 // ---- Copy ----
 check("no copy button in the preview", !/sd-copy-code|Copy/.test(SD.render(src).body + SD.render(src).css + SD.render(src).chrome));
+
+// ---- The browser page: --shot warns about a table that has to scroll, not about one that fits ----
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-reading-"));
+fs.writeFileSync(path.join(dir, "shot.md"), table(5, (i) => "Column " + i, (i) => i < 4 ? "Hotel Miralta" : prose) + "\n\n" + many + "\n\n" + small);
+const shot = spawnSync("bash", [path.join(__dirname, "..", "..", "..", "bin", "spacedown"), path.join(dir, "shot.md"), "--out", path.join(dir, "shot.html"),
+  "--shot", path.join(dir, "shot.png")], { encoding: "utf8" });
+fs.rmSync(dir, { recursive: true, force: true });
+if (process.platform !== "darwin" || shot.status === 4) console.log("  skip: no headless Chromium-family browser found");
+else check("--shot: no warning for a wide table that fits the window, one for the table that scrolls",
+  (shot.stderr.match(/WARN wide table #\d+/g) || []).join() === "WARN wide table #2", shot.stderr);
 
 check("no hook errors", SD.errors.length === 0);
 if (fail) { console.error("\nreading: " + fail + " FAILED"); process.exit(1); }

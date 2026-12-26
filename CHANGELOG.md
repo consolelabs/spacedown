@@ -16,6 +16,7 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 ### Changed
 
 - The welcome window finds out by itself whether Spacedown opens your documents. It no longer asks you.
+- `spacedown --shot` warns only about a table that has to scroll sideways. A wide table that takes the window and fits is no longer named.
 
 ## [1.2.0] - 2026-11-21
 
