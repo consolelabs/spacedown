@@ -27,11 +27,11 @@ Consequences:
 `integrations/safari/quick-look/Resources/load-order.txt` is the only list. The appex (`MarkdownRenderer`), node (`load-core.js`) and the CLI under osascript read it.
 
 ```
-marked.min.js  katex.min.js  highlight.min.js  ql-render.js  boxdraw.js
-outline.js  changes.js  reading.js  opening.js  xray.js  present.js
+marked.min.js  katex.min.js  highlight.min.js  ql-render.js  mdx.js
+diagrams.js  boxdraw.js  outline.js  changes.js  reading.js  opening.js  xray.js  present.js
 ```
 
-The order of the plug-ins in the list is also their run order (`order`): boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
+The order of the plug-ins in the list is also their run order (`order`): mdx 5, diagrams 6, boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200. Outline and changes see the words of the document before reading, X-ray and Present add to them.
 
 A new plug-in file goes into this list through a contract PR. An osascript host loads each file with `(0, eval)(text)`, in order; smoke check 39c shows how.
 
@@ -83,7 +83,7 @@ SD.register({
 
 ## Facts, places and what a plug-in gives back (release 1.3)
 
-`SD.render(src, settings, facts)` and `SD.boot(document, settings, facts)` take a third argument, what the host knows about the document. Every field may be missing; the core cleans it, and a wrong type reads as not known. No host passes the path or the name of the document.
+`SD.render(src, settings, facts)` and `SD.boot(document, settings, facts)` take a third argument, what the host knows about the document. Every field may be missing; the core cleans it, and a wrong type reads as not known. No host passes the path of the document.
 
 | `page.facts` | Type | Preview | Page (CLI) |
 |---|---|---|---|
@@ -91,6 +91,7 @@ SD.register({
 | `now` | ms since 1970 | time of the render | time of the render; in `init`, the clock of the page |
 | `modified` | ms since 1970 or `null` | last change of the document, not of a link to it; the core never gives a time after `now`, one before 1970 is negative | the same |
 | `documentId` | string | `""` | hash of the resolved path of the source, for a key in the store of the browser |
+| `name` | string | file name, for the line marks | `""` until the page has them |
 | `bodyOnly` | bool | `false` | `true` for `--no-standalone` and `docx`: the body is used without the page and its CSS, so a plug-in adds nothing to it |
 | `offline` | bool | `true` | `true` with `--offline`: a picture on the web cannot show |
 | `memory` | object or `null` | what the `memory` hook returned at an earlier opening | `null`; the page keeps its own in `init` |
@@ -133,6 +134,34 @@ Helpers:
 The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. A memory over 1 MB is not kept, and the earlier one goes with it. Nothing is read or kept for the sample of the app check, `spacedown-check-<id>.md` in the temporary folder of the app (`SpacedownSettings.isCheckSample`); a document with that name elsewhere keeps its memory. With `markChanges` off the provider deletes the folder at the next preview.
 
 Each time the extension has drawn a preview it posts the Darwin notification `SpacedownSettings.previewDrawnNotification`, `<App Group id>.previewDrawn`. It carries no data. A Debug build has its own group id, so its own name.
+
+### Line marks (release 1.4)
+
+With `facts.name` the core puts each line of text in a link without an address, `<a data-l="notes.md:12">words</a>`, for "Copy with place". It is the one mark that a copy from the preview keeps when half a word is selected, so the name is in each of them. The number is the line in the file.
+
+- The core cuts the name down to the last part of a path. No folder is ever in the page.
+- A link of the document gets the attribute itself. There is no mark where the line is not sure, on words beside a picture (the style of a picture asks for its neighbours), in links and blocks written as HTML, in front matter, and in documents over 200,000 characters.
+- Every `transform` hook sees the marks. Without them the page is the same as before (`test-marks.js`), so a plug-in that measures text takes the tags out first.
+- `a[data-l]:not([href])` has no look of its own. A rule for links on a page of ours must leave it out.
+
+### MDX files (release 1.4)
+
+`page.facts.mdx` is `true` for a file that ends in `.mdx`: from `facts.name`, or from the host with `mdx: true` (the page). Only then the plug-in `mdx.js` (order 5) does something.
+
+- New render hook, `source(text, cfg, page)`: gets the Markdown without front matter, before the core reads it, and returns `{ text, lines }` or `null`. `lines[n]` is the line of the input that line `n` of `text` came from; the core uses it for the line marks. It runs before every other hook.
+- Nothing of the file is run or loaded. A component is a box (`sd-mdx`), import, export and comments are not shown, expressions stay as written, and a tag without its end is shown as written.
+- `mdx.js` is not part of the browser page (`RENDER_ONLY` in `assets/sd-cli-render.js`), because it has no page-time hook.
+- File types: the app declares `dfoundation.spacedown.mdx` (`.mdx`) and `dfoundation.spacedown.markdown` (`.mdown`, `.mkd`) as imported types, and the extension lists both by name. A type that only conforms to Markdown goes to the preview of macOS. With iA Writer on the Mac these files are `net.ia.markdown`, also in the list.
+
+### Diagrams (release 1.4)
+
+`diagrams.js` (order 6) turns a `mermaid` block into a picture drawn by Pele: `<p class="sd-diagram">` with an `<img>` whose address is the SVG. In such a picture a browser runs no script, follows no link and loads nothing.
+
+- The host gives the engine: a global `SD_ENGINE(name)` that returns the text of the script, or `null`. It is asked for `"pele"` once, at the first diagram. The app holds the script packed (`pele.lzma`, made by `build-safari.sh`), the repo as published (`pele.global.js`). It is not in `load-order.txt`.
+- Paper and ink of the theme are written into the picture (`PREVIEW` and `BROWSER` in the file; `test-diagrams.js` compares them with the style sheets). A theme with new colours changes both. With appearance `system`, and always on the page, there is a second picture for dark in `<source>`.
+- `data-sd-code` on the picture holds the code: the copy button and "Mark what changed" read it, not the picture.
+- Limits: 16,384 characters and 500 arrows for one diagram, 1 MB for its picture, 1.5 seconds and 4 MB for all of a document. What is over, or cannot be drawn, stays code with one line below it (`sd-undrawn`).
+- With `bodyOnly` (Word) a diagram stays code.
 
 ## Settings
 

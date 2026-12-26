@@ -33,6 +33,31 @@ check("display math -> katex display", /katex-display|displaystyle|\\sum|class="
 check("code fence still works", /<pre|<code/.test(ctx.mdToHtml("```\nx=1\n```\n")));
 check("no-math doc unaffected", ctx.mdToHtml("# Plain\n\njust text").includes("<h1"));
 
+// Inspect the isolated SVG payload, including fallback alongside working diagrams.
+const diagrams = fs.readFileSync(path.join(__dirname, "../../../tests/fixture/mermaid.md"), "utf8");
+const fence = source => "~~~mermaid\n" + source + "\n~~~\n";
+const flow = fence("flowchart LR\n A[Start] --> B[Finish]");
+const images = html => Array.from(html.matchAll(/src="data:image\/svg\+xml,([^"]+)"/g), m => decodeURIComponent(m[1]));
+const diagramMix = ctx.mdToHtml(diagrams + "\n" + flow + "\n$x^2$\n\n~~~js\nconst x = 2;\n~~~\n\n> [!NOTE]\n> text");
+const rendered = images(diagramMix);
+check("Mermaid flowchart, sequence and recovery", rendered.length === 3 &&
+  rendered[0].includes("Publish") && rendered[1].includes("Ready?") && rendered[2].includes("Finish"));
+check("Mermaid fallback preserves code, math, highlighting and callouts", diagramMix.includes("A --&gt;") &&
+  diagramMix.includes("katex") && diagramMix.includes("hljs-keyword") && diagramMix.includes("callout"));
+check("Mermaid repeated diagrams are isolated images", images(ctx.mdToHtml(flow + "\n" + flow)).length === 2);
+check("Mermaid literal label", images(ctx.mdToHtml(fence('graph LR\n A["A & B"]')))[0]?.includes("A &amp; B"));
+check("Mermaid in raw HTML is drawn too, as code there is coloured", images(ctx.mdToHtml('<pre><code class="language-mermaid">graph LR\n A --> B</code></pre>')).length === 1);
+check("Mermaid keeps an emoji whole", images(ctx.mdToHtml(fence('graph LR\n A["Hi \u{1F600}"]')))[0]?.includes("\u{1F600}"));
+check("Mermaid oversized input stays code", ctx.mdToHtml(fence("graph LR\n A[" + "a".repeat(40000) + "]")).includes("language-mermaid"));
+for (const engine of [null, () => null, () => 'var pele = { render: function () { return { svg: "<bad>" }; } };', () => "syntax error"]) {
+  const other = loadCore();
+  other.SD_ENGINE = engine;
+  check("Mermaid unavailable or invalid output stays escaped", other.mdToHtml(flow).includes("Start] --&gt;"));
+}
+const asked = loadCore();
+asked.SD_ENGINE = () => { throw new Error("asked"); };
+check("a document without a diagram never asks for the engine", asked.mdToHtml("# a\n\n```js\nx\n```\n").includes("<h1") && !asked.SD.errors.length);
+
 // Wikilinks: [[target]] and [[target|title]] render as text (the panel has nowhere to
 // navigate), while a code span keeps its literal brackets.
 const wl = ctx.mdToHtml("See [[station-notes]] and [[calibration-log|the log]], not `[[raw]]`.");

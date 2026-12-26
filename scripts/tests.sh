@@ -19,7 +19,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
 SELF="$PWD/scripts/tests.sh"
-RENDER_CORE="test-render test-contract test-sanitize test-boxdraw test-xray test-present test-reading-off test-outline test-changes test-reading test-opening test-speed"
+RENDER_CORE="test-render test-contract test-sanitize test-boxdraw test-xray test-present test-reading-off test-outline test-changes test-reading test-opening test-speed test-marks test-mdx test-diagrams"
 
 # The slow ones first, so that the last part to finish is a short one.
 full_parts() {

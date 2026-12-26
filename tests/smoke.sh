@@ -794,7 +794,7 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,xray,present true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"
@@ -886,6 +886,17 @@ esac
 fi  # quicklook
 
 if want render; then
+echo "[mermaid] CLI embeds diagrams without shipping Pele to the browser"
+if "$SPACEDOWN" "${SCRIPT_DIR}/tests/fixture/mermaid.md" --no-open --out "${TMP}/mermaid.html" >/dev/null 2>&1 \
+   && [[ "$(grep -c '<p class="sd-diagram">.*<source .*srcset="data:image/svg+xml,' "${TMP}/mermaid.html")" -eq 2 ]] \
+   && [[ "$(grep -c '^.* src="data:image/svg+xml,' "${TMP}/mermaid.html")" -eq 2 ]] \
+   && grep -q 'A --&gt;' "${TMP}/mermaid.html" && grep -q 'Shown as code. Line 2 is not finished yet.' "${TMP}/mermaid.html" \
+   && ! grep -q 'github.com/obsidianmd/pele' "${TMP}/mermaid.html"; then
+  ok "two embedded SVGs, escaped fallback and no browser engine"
+else
+  no "Mermaid rendering or fallback failed"
+fi
+
 # 40. The synthetic fixture renders every feature it exercises: frontmatter table,
 #     inline + display math, a wide table in its scroll wrapper, highlighted code, a
 #     callout, an image, and a wikilink.
@@ -1434,7 +1445,7 @@ fi
 # An optional tag and seed script: the seed runs first thing in <body>, so it can fill localStorage
 # before the chrome reads it. The result lands in ${TMP}/read/<fixture><tag>.json.
 drive_page() {
-  local fixture="$1" tag="${2:-}" seed="${3:-}" name="$1${2:-}"
+  local fixture="$1" seed="${3:-}" name="$1${2:-}"
   local html="${TMP}/read/${name}.html" drive="${TMP}/read/${name}.drive.html" prof="${TMP}/read/prof-${name}" pid i
   "$SPACEDOWN" "${SCRIPT_DIR}/tests/fixture/${fixture}.md" --out "$html" --no-open >/dev/null 2>&1 || true
   python3 - "$html" "${SCRIPT_DIR}/tests/reading-modes-driver.js" "$drive" "$seed" <<'PY'
@@ -1715,7 +1726,7 @@ if [[ "$got" == "notarytool submit z.zip --key /k/AuthKey.p8 --key-id KID --issu
 else
   no "api key argv: $got"
 fi
-got="$(NOTARY_KEY= NOTARIZE=prof notary_argv)"
+got="$(NOTARY_KEY='' NOTARIZE=prof notary_argv)"
 if [[ "$got" == "notarytool submit z.zip --keychain-profile prof --wait" ]]; then
   ok "NOTARY_KEY unset gives --keychain-profile <name>"
 else

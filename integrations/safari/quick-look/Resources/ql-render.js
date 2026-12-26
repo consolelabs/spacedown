@@ -313,7 +313,7 @@
   }
 
   function renderMath(src) {
-    var blocks = [];
+    var blocks = [], breaks = {};
     function stash(html) {
       blocks.push(html);
       return "SDMATHPLACEHOLDER" + (blocks.length - 1) + "ENDSD";
@@ -321,7 +321,9 @@
     // display first so the inline pass cannot eat half of a $$ pair
     src = src.replace(/\$\$([\s\S]+?)\$\$/g, function (whole, tex) {
       try {
-        return stash(global.katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false }));
+        var sign = stash(global.katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false }));
+        breaks[sign] = breaksIn(tex);
+        return sign;
       } catch (e) { return whole; }
     });
     // Inline $...$ with pandoc's currency-safe rule: non-space right after the opening $,
@@ -333,7 +335,9 @@
         return stash(global.katex.renderToString(tex.trim(), { displayMode: false, throwOnError: false }));
       } catch (e) { return whole; }
     });
-    return { src: src, blocks: blocks };
+    return { src: src, blocks: blocks, breaksIn: function (raw) {
+      return raw.indexOf("SDMATH") < 0 ? 0 : (raw.match(/SDMATHPLACEHOLDER\d+ENDSD/g) || []).reduce(function (n, sign) { return n + (breaks[sign] || 0); }, 0);
+    } };
   }
 
   // Obsidian/GitHub callouts: "> [!type] optional title" + following "> ..." lines.
@@ -356,8 +360,8 @@
       if (!c) return whole;
       var type = FM_CALLOUT_TYPES[c.type] ? c.type : "note";
       var label = c.type.charAt(0).toUpperCase() + c.type.slice(1).toLowerCase();
-      var head = '<p class="sd-callout-head">' + fmEsc(label) +
-        (c.title ? '<span class="sd-callout-title"> · ' + fmEsc(c.title) + "</span>" : "") + "</p>";
+      var words = fmEsc(label) + (c.title ? '<span class="sd-callout-title"> · ' + fmEsc(c.title) + "</span>" : "");
+      var head = '<p class="sd-callout-head">' + (c.line ? ON + c.line + END + words + OFF : words) + "</p>";
       return '<blockquote class="sd-callout sd-callout-' + type + '">' + ws + head + "<p>";
     }).replace(/<p>\s*<\/p>/g, "");
   }
@@ -467,7 +471,9 @@
   // the spaces before a line break. An address (www, ://, @) needs the rule itself.
   var STOPS = /[\\<!\[`*~_\n@]|:\/\/|www\./g, MAIL = /[a-zA-Z0-9.!#$%&'*+\/=?_`{|}~-]+@/y;
   function plainText(s) {
-    STOPS.lastIndex = 0;
+    // The first character is text whatever it is. The rule itself would try each space after it:
+    // "<A", 0.1 MB of spaces and "!" took 19 seconds.
+    STOPS.lastIndex = /^[\\<!\[*_]/.test(s) ? 1 : 0;
     var m = STOPS.exec(s);
     if (!m) return s ? [s] : undefined;
     if (!m.index || !/[\\<!\[`*~_\n]/.test(m[0])) return undefined;
@@ -476,7 +482,7 @@
       return [s.slice(0, end)];
     }
     MAIL.lastIndex = m.index;
-    return MAIL.test(s) ? undefined : [s.slice(0, m.index)];
+    return s.indexOf("@") >= 0 && MAIL.test(s) ? undefined : [s.slice(0, m.index)];
   }
 
   if (global.marked && global.marked.Lexer && !global.__sdQuickRules) {
@@ -501,8 +507,9 @@
       function (whole, lang, body) {
         if (!global.hljs.getLanguage(lang)) return whole;
         try {
-          var out = global.hljs.highlight(unescapeHTML(body), { language: lang }).value;
-          return '<pre><code class="hljs language-' + lang + '">' + out + "</code></pre>";
+          var sign = /^(?:\x04\d+\x02)?/.exec(body)[0]; // where the code starts (signLines), no code
+          var out = global.hljs.highlight(unescapeHTML(body.slice(sign.length)), { language: lang }).value;
+          return '<pre><code class="hljs language-' + lang + '">' + sign + out + "</code></pre>";
         } catch (e) {
           return whole;
         }
@@ -719,12 +726,15 @@
       if (!SAN_GLOBAL[name] && !allowed[name] && !/^aria-[a-z]+$/.test(name)) continue;
       var v = sanDecode(attrs[j][1] || "");
       // The core's placeholders (SD...ENDSD) are swapped for KaTeX markup after this pass;
-      // inside an attribute that markup would break out of the quotes. Drop the attribute.
-      if (v.indexOf("ENDSD") >= 0) continue;
+      // inside an attribute that markup would break out of the quotes, and so would a line mark.
+      // Drop the attribute. An address stays, as the browser reads it (below).
+      var signs = SIGNS.test(v);
+      if (v.indexOf("ENDSD") >= 0 || signs && name !== "href" && name !== "src") continue;
       if (name === "id" && (SAN_OURS.test(v) || v === "code-csp-warning" || v === "TOC" && !keepToc)) continue;
       if (name === "class" && !(v = sanClasses(v, tag))) continue;
       if (name === "href" && !sanUrl(v, false)) continue;
       if (name === "src" && !sanUrl(v, true)) continue;
+      if (signs) v = v.replace(/^[\x00-\x20]+/, "").replace(/[\x01-\x05]/g, function (c) { return "%0" + c.charCodeAt(0); });
       out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, name !== "href" && name !== "src") + '"';
     }
     return out + ">";
@@ -778,18 +788,165 @@
     return out;
   }
 
+  // ---- Line marks, for "Copy with place" ----
+  // Each line of text stands in a link without an address, <a data-l="notes.md:12">: the one
+  // thing a copy from the preview keeps around half a word, and the only place for the name.
+  // The host gives the name (facts.name); without one there are no marks. The line comes from
+  // the tokens of marked, whose `raw` texts join to the source. Until every pass that reads text
+  // is done, a mark is a sign: a character no document has (one that has it gets no marks).
+  var ON = "\x01", END = "\x02", OFF = "\x03", CODE = "\x04", LINK = "\x05", SIGNS = /[\x01-\x05]/;
+  // Characters. On macOS 27.2 the marks cost 41 ms at 200,000, 134 at 300,000 and 520 at 500,000.
+  var MAX_MARKED = 200000;
+  var MARK_CSS = "a[data-l]:not([href]){all:unset!important}"; // it looks like the text around it
+  var WORDS = { text: 1, escape: 1, codespan: 1, wikilink: 1 }, AROUND = { strong: 1, em: 1, del: 1 };
+
+  function breaksIn(s) {
+    for (var n = 0, at = s.indexOf("\n"); at >= 0; at = s.indexOf("\n", at + 1)) n++;
+    return n;
+  }
+
+  // Put the signs into the tokens. lineOf(n): the line in the file of line n (from 0) of the text
+  // marked got. inFormulas(raw): the line breaks that formulas in raw took out.
+  // callout(raw, line): a callout starts there.
+  function signLines(tokens, text, lineOf, inFormulas, callout) {
+    // Where either is not 0 there is no mark. links: open <a> written as HTML, and a link cannot
+    // stand in a link. unsure: the line is not known.
+    var links = 0, unsure = 0;
+    function lines(raw) { return breaksIn(raw) + inFormulas(raw); }
+    function countLinks(raw) {
+      if (!/<\/?a[\s\/>]/i.test(raw)) return;
+      raw = raw.replace(/<!--[\s\S]*?-->/g, "");
+      links = Math.max(0, links + (raw.match(/<a[\s\/>]/gi) || []).length - (raw.match(/<\/a[\s\/>]/gi) || []).length);
+    }
+    // Can one mark go around all of this token?
+    function whole(t) {
+      return WORDS[t.type] === 1 || AROUND[t.type] === 1 && !lines(t.raw) && t.tokens.every(whole);
+    }
+    function sign(text) { return { type: "html", raw: "", text: text }; }
+    function inline(list, line) {
+      var from = -1, start = 0, solid = false, more = [];
+      function close(to) {
+        // Beside a picture no mark: the style of a picture asks what stands next to it.
+        if (from >= 0 && solid && !links && !unsure && !(from > 0 && list[from - 1].type === "image") &&
+            !(to < list.length && list[to].type === "image")) {
+          var key = ON + lineOf(start) + END, a = list[from], b = list[to - 1];
+          if (a.type === "text") a.text = key + a.text; else more.push([from, sign(key)]);
+          if (b.type === "text") b.text += OFF; else more.push([to, sign(OFF)]);
+        }
+        from = -1;
+        solid = false;
+      }
+      for (var i = 0; i < list.length; i++) {
+        var t = list[i];
+        // The usual two first, in few steps: a long document has thousands of them.
+        if (t.type === "br") { if (from >= 0) close(i); line++; continue; }
+        if (t.type === "text" && t.raw.indexOf("SD") < 0 && t.raw.indexOf("\n") < 0) {
+          if (from < 0) { from = i; start = line; }
+          solid = solid || t.raw.trim() !== "";
+          continue;
+        }
+        var n = lines(t.raw);
+        if (t.type === "text" && t.raw.indexOf("SDCALLOUT") === 0) { close(i); callout(t.raw, unsure ? 0 : lineOf(line)); }
+        // Words behind a formula of several lines, on its last line.
+        else if (t.type === "text" && inFormulas(t.raw) && !/^\s*SDMATHPLACEHOLDER\d+ENDSD\s*$/.test(t.raw)) close(i);
+        else if (whole(t)) {
+          if (from < 0) { from = i; start = line; }
+          solid = solid || t.type !== "text" || /\S/.test(t.raw);
+          if (n) close(i + 1);
+        } else {
+          close(i);
+          if (AROUND[t.type]) inline(t.tokens, line);
+          else if (t.type === "html") countLinks(t.raw);
+          else if (t.type === "link" && !links && !unsure && t.tokens.some(function (x) { return x.type !== "image"; })) more.push([i, sign(LINK + lineOf(line) + END)]);
+        }
+        line += n;
+      }
+      close(list.length);
+      for (i = more.length; i--;) list.splice(more[i][0], 0, more[i][1]);
+    }
+    // marked keeps no token for a definition ([a]: address), so where there are any, walk through
+    // the text too and count them.
+    var definition = Object.keys(tokens.links).length ? global.marked.Lexer.rules.block.gfm.def : null;
+    function block(list, line, text) {
+      var rest = definition ? text.replace(/\r\n?/g, "\n").replace(/^( *)(\t+)/gm, function (all, spaces, tabs) { return spaces + tabs.replace(/\t/g, "    "); }) : "";
+      var sure = unsure;
+      list.forEach(function (t) {
+        for (var gone; rest && (gone = definition.exec(rest)); rest = rest.slice(gone[0].length)) line += breaksIn(gone[0]);
+        // Where marked joins two pieces of text, `raw` has the break between them twice.
+        var n = breaksIn(t.raw), at = line;
+        var twice = t.type === "text" || t.type === "paragraph" ? n - breaksIn(t.text) - (/\n$/.test(t.raw) && !/\n$/.test(t.text) ? 1 : 0) : 0;
+        rest = rest.slice(t.raw.length - twice);
+        // An empty line in such a text: marked put a definition in, with a break too many.
+        if (t.type === "text" && t.text.indexOf("\n\n") >= 0) unsure++;
+        if (t.type === "list") t.items.forEach(function (item) { block(item.tokens, at, item.text); at += lines(item.raw); });
+        else if (t.type === "table") {
+          t.header.forEach(function (cell) { inline(cell.tokens, line); });
+          at += 2;
+          t.rows.forEach(function (row) {
+            row.forEach(function (cell) { inline(cell.tokens, at); });
+            row.forEach(function (cell) { at += inFormulas(cell.text); });
+            at++;
+          });
+        } else if (t.type === "html") countLinks(t.raw);
+        else if (t.type === "code") {
+          if (!links && !unsure && !inFormulas(t.raw) && !/^mermaid\b/.test(t.lang || "")) t.text = CODE + (line + (t.codeBlockStyle === "indented" ? 0 : 1)) + END + t.text;
+        } else if (t.type === "blockquote") block(t.tokens, line, t.text);
+        else if (t.tokens) inline(t.tokens, line);
+        line += n - twice + inFormulas(t.raw);
+      });
+      unsure = sure;
+    }
+    block(tokens, 0, text);
+  }
+
+  // Each line of a coloured block in signs. Where a coloured span goes over the end of a line,
+  // each run of its text gets its own.
+  function signCode(html, lineOf) {
+    return html.replace(/\x04(\d+)\x02([\s\S]*?)<\/code>/g, function (all, first, code) {
+      return code.split("\n").map(function (text, i) {
+        if (!/\S/.test(text)) return text;
+        var key = ON + lineOf(+first + i) + END, depth = 0;
+        if (text.indexOf("<") < 0) return key + text + OFF;
+        var closed = text.match(/<\/?/g).every(function (tag) { return (depth += tag === "<" ? 1 : -1) >= 0; }) && !depth;
+        return closed ? key + text + OFF : text.replace(/<[^>]*>|[^<]+/g, function (part) {
+          return part.charAt(0) === "<" || !/\S/.test(part) ? part : key + part + OFF;
+        });
+      }).join("\n") + "</code>";
+    });
+  }
+
+  // The signs become links.
+  function markLines(html, name) {
+    var tag = '<a data-l="' + escapeText(name) + ":";
+    if (html.indexOf(LINK) >= 0) html = html.replace(/\x05(\d+)\x02(<a )?/g, function (all, line, a) { return a ? tag + line + '" ' : ""; });
+    return html.split(ON).join(tag).split(END).join('">').split(OFF).join("</a>");
+  }
+
   // cfg: optional settings object (see SD.config below); plugins get it validated.
   function mdToHtml(src, cfg, page) {
-    var fm = splitFrontmatter(String(src == null ? "" : src));
-    var code = shieldCode(fm.rest);
+    src = String(src == null ? "" : src);
+    var fm = splitFrontmatter(src);
+    var given = page ? rewriteSource(fm.rest, config(cfg), page) : { text: fm.rest, lines: null };
+    var code = shieldCode(given.text);
     var co = renderCallouts(code.src);
     var m = renderMath(co.src);
+    var text = unshieldCode(m.src, code.saved);
+    var name = page && !page.facts.bodyOnly && src.length <= MAX_MARKED &&
+      [ON, END, OFF, CODE, LINK].every(function (c) { return src.indexOf(c) < 0; }) ? page.facts.name : "";
+    var before = 1 + (fm.html ? breaksIn(src) - breaksIn(fm.rest) : 0);
+    function lineOf(n) { return (given.lines ? given.lines[Math.min(n, given.lines.length - 1)] : n) + before; }
+    function parseLines() {
+      var options = Object.assign({}, global.marked.defaults, { breaks: true });
+      var tokens = global.marked.lexer(text, options);
+      signLines(tokens, text, lineOf, m.breaksIn, function (raw, line) { co.outs[parseInt(raw.slice(9), 10)].line = line; });
+      return global.marked.parser(tokens, options);
+    }
     // breaks:true = Obsidian's default (single newline -> <br>), so multi-line
     // blockquotes/callouts keep their authored line structure instead of joining
     // into one paragraph. Matches the pandoc path's +hard_line_breaks.
     // Sanitize marked's output, the only stage that carries document HTML, before the
     // trusted passes below add KaTeX, highlight.js and callout markup.
-    var html = sanitize(global.marked.parse(unshieldCode(m.src, code.saved), { breaks: true }), config(cfg).surface !== "cli");
+    var html = sanitize(name ? parseLines() : global.marked.parse(text, { breaks: true }), config(cfg).surface !== "cli");
     // Highlight BEFORE math is substituted back. The other order let hljs unescape and
     // re-escape whole KaTeX spans that sat inside a fence, filling the code block with
     // tag soup: `$x$` in a js fence became about 1.5KB of escaped markup.
@@ -799,6 +956,7 @@
       return b == null ? whole : b;
     });
     html = calloutHTML(html, co.outs);
+    if (name) html = markLines(signCode(html, lineOf), name);
     html = tightColumns(html);
     html = html.replace(/<li>(\s*)<input /g, '<li class="task-list-item">$1<input ');
     cfg = config(cfg);
@@ -809,8 +967,9 @@
   // ---- Plug-in registry and settings (frozen contract: docs/contract-r1.md) ----
   // A feature that is not core rendering (X-ray, Present) lives in its own file, loaded
   // after this one, and calls SD.register. Two kinds of hook:
-  //   render time, DOM-free: transform, css, controls, toolbar, top (strings), height (a
-  //     number), memory (an object). Each gets the page of this render last. These run
+  //   render time, DOM-free: source (the Markdown, before the core reads it), transform, css,
+  //     controls, toolbar, top (strings), height (a number), memory (an object). Each gets the
+  //     page of this render last. These run
   //     everywhere the core runs (JavaScriptCore in the appex, node, osascript).
   //   page time, need a live DOM: init, key, print, reset. They run only where the page
   //     executes scripts, through SD.boot(document, cfg). The Quick Look panel does not.
@@ -913,6 +1072,20 @@
     });
   }
 
+  // The source hook gives { text, lines }: lines[n] is the line of its input that line n of text
+  // came from, so that the line marks still name the line in the file.
+  function rewriteSource(text, cfg, page) {
+    var lines = null;
+    each("source", function (p) {
+      var out = p.source(text, cfg, page);
+      if (!out || typeof out.text !== "string" || !Array.isArray(out.lines)) return;
+      var known = lines;
+      lines = known ? out.lines.map(function (n) { return known[n]; }) : out.lines;
+      text = out.text;
+    });
+    return { text: text, lines: lines };
+  }
+
   function runTransforms(html, cfg, page) {
     each("transform", function (p) {
       var out = p.transform(html, cfg, page);
@@ -961,6 +1134,7 @@
     // A broken memory is a first open.
     try { memory = typeof g.memory === "string" ? JSON.parse(g.memory) : g.memory; } catch (e) { memory = null; }
     var now = finite(g.now) ? g.now : Date.now();
+    var name = typeof g.name === "string" ? g.name.replace(/^[\s\S]*\//, "").replace(/[\x00-\x1f\x7f]/g, " ").trim() : "";
     return {
       surface: cfg.surface,
       textSize: cfg.textSize,
@@ -968,6 +1142,10 @@
       // A file can be dated ahead of the clock; nobody changed it in the future.
       modified: finite(g.modified) ? Math.min(g.modified, now) : null,
       documentId: typeof g.documentId === "string" ? g.documentId : "",
+      // Of a path only the last part: nothing on the page may tell the folder.
+      name: name,
+      // An .mdx file; a host that gives no name says it itself.
+      mdx: g.mdx === true || g.mdx === 1 || /\.mdx$/i.test(name),
       bodyOnly: g.bodyOnly === true || g.bodyOnly === 1,
       // The preview reaches no network, whoever asks.
       offline: g.offline === true || g.offline === 1 || cfg.surface === "quicklook",
@@ -1117,6 +1295,7 @@
     var body = mdToHtml(src, cfg, page);
     var items = collect("toolbar", cfg, page);
     var css = collect("css", cfg, page);
+    if (body.indexOf('<a data-l="') >= 0) css += (css && "\n") + MARK_CSS;
     return {
       body: body,
       css: items ? TOOLBAR_CSS + (css ? "\n" + css : "") : css,

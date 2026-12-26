@@ -31,11 +31,12 @@
 			<array>
 				<string>net.daringfireball.markdown</string>
 				<string>public.markdown</string>
-				<!-- .mdx and .qmd resolve to net.ia.markdown on a Mac with iA Writer
-				     installed (it declares the type); public.mdx and org.quarto.qmd do not exist. Both
-				     carry markdown bodies, so they preview correctly here, and their
-				     JSX or R blocks render as plain fenced code. -->
+				<!-- iA Writer owns this type. On a Mac that has it, .mdx, .mdown, .mkd and .qmd
+				     come under this name. -->
 				<string>net.ia.markdown</string>
+				<!-- Ours, declared in the app's Info.plist: .mdx, then .mdown and .mkd. -->
+				<string>dfoundation.spacedown.mdx</string>
+				<string>dfoundation.spacedown.markdown</string>
 			</array>
 			<key>QLSupportsSearchableItems</key>
 			<false/>

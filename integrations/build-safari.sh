@@ -206,6 +206,16 @@ KATEX_OUT="$("${HERE}/../scripts/build-ql-katex")" || { echo "build-safari: buil
 cp -f "$KATEX_OUT" "${APP}/Contents/PlugIns/SpacedownQL.appex/Contents/Resources/katex.min.css"
 rm -f "$KATEX_OUT"
 echo "build-safari: embedded the KaTeX fonts into the stylesheet"
+ENGINE="${APP}/Contents/PlugIns/SpacedownQL.appex/Contents/Resources/pele"
+# A third of the size; the extension and the bundled CLI unpack it when a document has a diagram.
+osascript -l JavaScript -e 'ObjC.import("Foundation"); function run(a) {
+  var how = $.NSDataCompressionAlgorithmLZMA, text = $.NSData.dataWithContentsOfFile(a[0]);
+  var packed = text.compressedDataUsingAlgorithmError(how, null);
+  if (!packed.decompressedDataUsingAlgorithmError(how, null).isEqualToData(text)) throw new Error("not the same bytes back");
+  if (!packed.writeToFileAtomically(a[1], true)) throw new Error("cannot write " + a[1]);
+}' "$ENGINE.global.js" "$ENGINE.lzma" >/dev/null || { echo "build-safari: packing the engine of the diagrams FAILED" >&2; exit 1; }
+rm -f "$ENGINE.global.js"
+echo "build-safari: packed the engine of the diagrams"
 # The CLI rides inside the app, before signing seals the bundle.
 if [[ "$BUNDLE_CLI" != "0" ]]; then
   "${HERE}/../scripts/bundle-cli" "$APP" >/dev/null || { echo "build-safari: bundle-cli FAILED" >&2; exit 1; }

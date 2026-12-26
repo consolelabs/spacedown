@@ -74,6 +74,7 @@ done
 out="$data/Build/Products/$config"
 if [ "$scheme" = SpacedownQL ]; then
     mkdir -p "$out/SpacedownQL.appex/Contents/Resources"
+    echo "var pele = {};" > "$out/SpacedownQL.appex/Contents/Resources/pele.global.js" # the build packs it
 else
     mkdir -p "$out/Spacedown.app/Contents/PlugIns/SpacedownDrop Extension.appex"
 fi

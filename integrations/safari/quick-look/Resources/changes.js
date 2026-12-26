@@ -172,6 +172,8 @@
         continue;
       }
       if (tag === "input") { if (/checkbox/i.test(attrs)) add(/\schecked\b/i.test(attrs) ? "[x]" : "[ ]"); continue; }
+      // A diagram (diagrams.js) is its code: its picture also changes with the theme and the day.
+      if (tag === "img" && attrs.indexOf(' data-sd-code="') >= 0) { add("[" + attr(attrs, "data-sd-code") + "]"); continue; }
       if (tag === "img") { add("[" + attr(attrs, "alt") + "|" + attr(attrs, "src") + "]"); continue; }
       if (!PASSAGE[tag] && !BOX[tag]) continue;
 
