@@ -43,8 +43,11 @@ sync_exclude = [
   "docs/team/TEAM-WORKFLOW.md",
   "docs/team/onboarding.md",
   "docs/team/release.md",
+  "scripts/check-features-sync.sh",
   "scripts/check-no-tenant-leak.sh",
   "scripts/doc-gate.sh",
+  "scripts/negctl.sh",
+  "scripts/proof-index.sh",
 ]
 
 [repo.ci]

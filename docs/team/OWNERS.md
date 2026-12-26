@@ -27,6 +27,7 @@ Every script, git hook and workflow has one owner, who keeps it working, reviews
 | `scripts/layout-check` | Overflow, edges and gaps of a page at four widths | @tieubao |
 | `scripts/mac-check.sh` | The Mac checks of a pull request in a throwaway machine of ours, posted as the status `mac-check` | @tieubao |
 | `scripts/mas-altool.sh` | Validate or upload the store package | @tieubao |
+| `scripts/negative-control.sh` | Run a test, break the change, want red, restore, want green; prints the proof block | @tieubao |
 | `scripts/pr-merge.sh` | Merge guard: squash-merge a PR only when it is green, not a draft and conflict-free; a PR that changes the harness needs a named head sha | @tieubao |
 | `scripts/pr-shape.sh` | PR shape check: title, proof file and marker, board link, dashes, shellcheck, evidence links, changelog, proof index, rule mirror; runs in CI and by hand | @tieubao |
 | `scripts/qlwrap.js` | Wrap a render the way the extension does, for screenshots | @tieubao |
