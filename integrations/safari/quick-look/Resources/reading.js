@@ -301,21 +301,26 @@
   // The text without what is not read. The end of each piece is looked up, not matched: the
   // script engine of the preview may run without its compiler, and formulas are long.
   function withoutCode(html) {
-    var start = /<(table class="sd-frontmatter(?=")|(?:pre|code|math|style|script)\b)|<!--/g, out = "", from = 0, m;
+    var start = /<(table class="sd-frontmatter(?=")|(?:pre|code|math|style|script)\b)|<!--/g, out = "", from = 0, open = {}, m;
     while ((m = start.exec(html))) {
-      var close = m[1] ? "</" + m[1].split(" ")[0] + ">" : "-->", end = html.indexOf(close, m.index);
-      if (end < 0) continue;
+      var close = m[1] ? "</" + m[1].split(" ")[0] + ">" : "-->";
+      var end = open[close] ? -1 : html.indexOf(close, m.index);
+      // No end from here on, so none later: look for it once, not for every open tag.
+      if (end < 0) { open[close] = true; continue; }
       out += html.slice(from, m.index) + " ";
       start.lastIndex = from = end + close.length;
     }
-    return out + html.slice(from);
+    out += html.slice(from);
+    // Behind the last ">" no tag can end: leave that part to nobody who looks for one.
+    var last = out.lastIndexOf(">") + 1;
+    return [out.slice(0, last), out.slice(last)];
   }
 
   // Words to read (no code, no frontmatter), and tasks all and open. Chinese and Japanese have no
   // spaces: two characters count as a word.
   function countText(html) {
-    var text = withoutCode(html)
-      .replace(/<\/?(?:a|b|em|i|strong|span|sup|sub|mark|del)\b[^>]*>/g, "").replace(/<[^>]*>/g, " ")
+    var parts = withoutCode(html);
+    var text = (parts[0].replace(/<\/?(?:a|b|em|i|strong|span|sup|sub|mark|del)\b[^>]*>/g, "").replace(/<[^>]*>/g, " ") + parts[1])
       .replace(/&[a-z0-9#]+;/gi, "'").replace(/[\u3040-\u30FF\u3400-\u9FFF]{1,2}/g, " x ");
     var words = (text.match(/[\p{L}\p{N}]\S*/gu) || []).length, tasks = 0, open = 0;
     if (html.indexOf("task-list-item") >= 0) html.replace(/<li class="task-list-item"[^>]*>(?:\s|<(?:div|p)\b[^>]*>)*<input\b[^>]*>/g, function (li) {
