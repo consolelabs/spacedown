@@ -522,7 +522,7 @@ find_shot_browser() {
 # may never exit after --screenshot or --dump-dom, so poll up to 30s, then kill it.
 # usage: run_shot_browser <bin> <png|dom> <outfile> <url>
 run_shot_browser() {
-  local bin="$1" kind="$2" outfile="$3" url="$4" profile pid i ready=0
+  local bin="$1" kind="$2" outfile="$3" url="$4" profile pid ready=0
   profile="$(mktemp -d "${TMPDIR:-/tmp}/spacedown-shot.XXXXXX")"
   local args=( --headless=new "--user-data-dir=${profile}" --disable-gpu --hide-scrollbars
                "--window-size=${SHOT_W},${SHOT_H}" --virtual-time-budget=5000 )
