@@ -3,7 +3,7 @@
 //  SpacedownDrop
 //
 //  The Settings window: who opens your documents, theme, appearance, text size, outline
-//  default, X-ray rules.
+//  default, what a page shows while you read, X-ray rules.
 //  Writes SpacedownSettings.store (shared/SpacedownSettings.swift); the Quick Look
 //  extension reads it on the next preview. Contract: docs/contract-r1.md.
 //
@@ -12,15 +12,17 @@
 //  in `SettingsWindowController.makeView(for:)`.
 //
 //  Screenshot hooks (read only from the environment, never written to the store):
-//    SPACEDOWN_SETTINGS_TAB=general|xray        open Settings on launch, on that tab
-//    SPACEDOWN_SETTINGS_APPEARANCE=light|dark   force the window's own appearance
+//    SPACEDOWN_SETTINGS_TAB=general|reading|xray  open Settings on launch, on that tab
+//    SPACEDOWN_SETTINGS_APPEARANCE=light|dark     force the window's own appearance
 //
 
 import Cocoa
 import Combine
 import CoreText
+import JavaScriptCore
 import QuickLookUI
 import SwiftUI
+import WebKit
 
 // MARK: - Entry point
 
@@ -77,11 +79,12 @@ private final class SettingsMenu: NSObject {
 // MARK: - Tabs and window
 
 enum SettingsTab: String, CaseIterable {
-    case general, xray
+    case general, reading, xray
 
     var title: String {
         switch self {
         case .general: return "General"
+        case .reading: return "Reading"
         case .xray: return "X-ray"
         }
     }
@@ -89,6 +92,7 @@ enum SettingsTab: String, CaseIterable {
     var symbol: String {
         switch self {
         case .general: return "gearshape"
+        case .reading: return "book"
         case .xray: return "eye"
         }
     }
@@ -97,12 +101,13 @@ enum SettingsTab: String, CaseIterable {
     var contentSize: NSSize {
         switch self {
         case .general: return NSSize(width: 540, height: 582)
+        case .reading: return NSSize(width: 540, height: 642)
         case .xray: return NSSize(width: 540, height: 368)
         }
     }
 
     /// The tabs release 1 shows. Release 2 appends Inbox and License here.
-    static var shown: [SettingsTab] { [.general, .xray] }
+    static var shown: [SettingsTab] { [.general, .reading, .xray] }
 }
 
 private final class SettingsWindowController: NSWindowController {
@@ -143,6 +148,7 @@ private final class SettingsWindowController: NSWindowController {
     private static func makeView(for tab: SettingsTab, model: SettingsModel) -> AnyView {
         switch tab {
         case .general: return AnyView(GeneralSettingsView(model: model, spaceBar: .shared))
+        case .reading: return AnyView(ReadingSettingsView(model: model, sample: .shipped))
         case .xray: return AnyView(XraySettingsView(model: model))
         }
     }
@@ -441,6 +447,8 @@ final class SettingsModel: ObservableObject {
     /// The comma list as typed. The store gets the trimmed, non-empty entries.
     @Published var fillerText: String { didSet { saveFillers() } }
     @Published var xrayTicketIds: Bool { didSet { save("xrayTicketIds", xrayTicketIds) } }
+    /// The rows of the Reading tab, by contract name.
+    @Published private(set) var reading: [String: Bool]
 
     static let generalKeys = ["theme", "appearance", "textSize", "outlineDefault"]
     static let xrayKeys = ["xrayEnabled", "xrayDashes", "xrayLongSentences", "xraySentenceWords",
@@ -459,6 +467,7 @@ final class SettingsModel: ObservableObject {
         xrayFillers = v.xrayFillers
         fillerText = v.fillers.joined(separator: ", ")
         xrayTicketIds = v.xrayTicketIds
+        reading = v.reading
         if v.appearance != "system" { lastExplicitAppearance = v.appearance }
     }
 
@@ -479,6 +488,12 @@ final class SettingsModel: ObservableObject {
         let current = Self.parseFillers(fillerText)
         if current != v.fillers { fillerText = v.fillers.joined(separator: ", ") }
         xrayTicketIds = v.xrayTicketIds
+        reading = v.reading
+    }
+
+    func setReading(_ name: String, _ on: Bool) {
+        reading[name] = on
+        save(name, on)
     }
 
     /// Back to the defaults for these keys: the key is removed, so every reader falls
@@ -523,6 +538,7 @@ final class SettingsModel: ObservableObject {
         let xrayFillers: Bool
         let fillers: [String]
         let xrayTicketIds: Bool
+        let reading: [String: Bool]
 
         init(store: UserDefaults) {
             func fallback<T>(_ key: String) -> T { SpacedownSettings.defaults[key] as! T }
@@ -553,6 +569,7 @@ final class SettingsModel: ObservableObject {
                 fillers = fallback("xrayFillerWords")
             }
             xrayTicketIds = flag("xrayTicketIds")
+            reading = Dictionary(uniqueKeysWithValues: SpacedownSettings.readingKeys.map { ($0, flag($0)) })
         }
     }
 }
@@ -761,6 +778,179 @@ private struct TypePreview: View {
         .background(paper)
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+    }
+}
+
+/// One row of the Reading tab: its name in the contract and its words.
+struct ReadingOption: Identifiable {
+    let id: String
+    let title: String
+    var detail: String?
+
+    static let groups: [(label: String, options: [ReadingOption])] = [
+        ("Page", [
+            ReadingOption(id: "topLine", title: "Line on top", detail: "Reading time, last change and open tasks."),
+            ReadingOption(id: "outlineInPreview", title: "Outline", detail: "A button in the preview lists the headings."),
+            ReadingOption(id: "markChanges", title: "Mark what changed", detail: "New passages since you last opened the document."),
+        ]),
+        ("Tables and code", [
+            ReadingOption(id: "wideTables", title: "Wide tables use the whole window"),
+            ReadingOption(id: "wrapCode", title: "Wrap long lines of code"),
+        ]),
+        ("Opening", [
+            ReadingOption(id: "fitWindow", title: "Fit the window to the document", detail: "When you press the space bar."),
+            ReadingOption(id: "resumeReading", title: "Continue where you stopped", detail: "On the page in your browser."),
+        ]),
+    ]
+}
+
+struct ReadingSettingsView: View {
+    @ObservedObject var model: SettingsModel
+    let sample: ReadingSample
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SamplePageView(html: sample.html(settings: sampleSettings))
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Sample page with these settings")
+
+            ForEach(ReadingOption.groups, id: \.label) { group in
+                SettingRow(group.label) {
+                    ForEach(group.options) { option in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Toggle(option.title, isOn: Binding(get: { model.reading[option.id] ?? true },
+                                                               set: { model.setReading(option.id, $0) }))
+                            if let detail = option.detail { Caption(detail).padding(.leading, 20) }
+                        }
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+            RestoreBar { model.restoreDefaults(keys: SpacedownSettings.readingKeys) }
+        }
+        .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
+        .frame(width: 540, height: 664, alignment: .topLeading)
+    }
+
+    /// The look of the person's own pages, at the default text size so that all of it fits.
+    private var sampleSettings: [String: Any] {
+        var out: [String: Any] = model.reading
+        out["theme"] = model.theme
+        out["appearance"] = model.appearance
+        return out
+    }
+}
+
+/// The small page on top of Reading, made by the render core and the styles inside the
+/// Quick Look extension this app carries, so it shows what the preview shows.
+final class ReadingSample {
+    static let shipped = ReadingSample(resources: (Bundle.main.builtInPlugInsURL ?? Bundle.main.bundleURL)
+        .appendingPathComponent("SpacedownQL.appex/Contents/Resources"))
+
+    private let resources: URL
+    private lazy var core = loadCore()
+    private lazy var styles = loadStyles()
+
+    init(resources: URL) { self.resources = resources }
+
+    private static let newPassage = "We sleep in two places and swim every afternoon.\n\n"
+
+    /// The text after the code lies below the edge. It makes the document long enough for the
+    /// line on top, which a very short note does not get.
+    private static let text = """
+    # Arrel coast
+
+    \(newPassage)| Day | From | To | Leaves | Arrives | What we do there |
+    |---|---|---|---|---|---|
+    | Thursday | Port Arrel | Olmeda | 08:40 | 09:27 | Castle walk, then a swim |
+
+    ```sh
+    exiftool -r -d "arrel/%Y-%m-%d" "-Directory<DateTimeOriginal" -ext jpg -ext heic ~/Pictures/Import --quiet
+    ```
+
+    ## Olmeda
+
+    The castle opens at ten. The path down to the water is steep, so we take good shoes and leave the bags at the station.
+
+    ## Port Arrel
+
+    The last boat back leaves at seven in the evening.
+    """
+
+    /// Nil when the core is not there (an app built without its extension).
+    func html(settings: [String: Any]) -> String? {
+        let now = Date().timeIntervalSince1970 * 1000, day = 86_400_000.0
+        // Opened yesterday without one passage, changed ten minutes ago.
+        let before = Self.text.replacingOccurrences(of: Self.newPassage, with: "")
+        let memory = render(before, settings, ["now": now - day, "modified": now - 2 * day])?["memory"] as? String
+        guard let page = render(Self.text, settings, ["now": now, "modified": now - 600_000, "memory": memory ?? ""]),
+              let body = page["body"] as? String else { return nil }
+        func part(_ name: String) -> String { page[name] as? String ?? "" }
+        // The order of buildPreviewHTML in the extension.
+        return """
+        <!doctype html>
+        <html lang="en" \(part("attrs"))><head><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+        <style>body { margin: 0; padding: 16px 22px; }</style>
+        \(styles)
+        <style>\(part("css"))</style>
+        </head><body>\(part("chrome"))\(part("top"))\(body)</body></html>
+        """
+    }
+
+    private func render(_ text: String, _ settings: [String: Any], _ facts: [String: Any]) -> [AnyHashable: Any]? {
+        core?.objectForKeyedSubscript("SD")?.invokeMethod("render", withArguments: [text, settings, facts])?.toDictionary()
+    }
+
+    private func read(_ name: String) -> String? {
+        try? String(contentsOf: resources.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    private func loadCore() -> JSContext? {
+        guard let order = read("load-order.txt"), let context = JSContext() else { return nil }
+        for line in order.split(separator: "\n") {
+            let name = line.trimmingCharacters(in: .whitespaces)
+            if name.hasSuffix(".js"), !name.hasPrefix("#"), let script = read(name) { context.evaluateScript(script) }
+        }
+        return context
+    }
+
+    private func loadStyles() -> String {
+        func css(_ name: String) -> String { "<style>\(read(name) ?? "")</style>\n" }
+        return css("katex.min.css") + (read("md-style.html") ?? "") + css("hljs-theme.css") + css("ql-reading.css") + css("ql-settings.css")
+    }
+}
+
+/// A picture of a page: no scripts, no network, and it takes no click, focus or scroll.
+struct SamplePageView: NSViewRepresentable {
+    let html: String?
+
+    final class Page: WKWebView, WKNavigationDelegate {
+        var shown: String?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override var acceptsFirstResponder: Bool { false }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { alphaValue = 1 }
+    }
+
+    func makeNSView(context: Context) -> Page {
+        let configuration = WKWebViewConfiguration()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        configuration.websiteDataStore = .nonPersistent()
+        let page = Page(frame: .zero, configuration: configuration)
+        page.navigationDelegate = page
+        page.pageZoom = 0.58
+        page.alphaValue = 0   // no white flash before the first page
+        return page
+    }
+
+    func updateNSView(_ page: Page, context: Context) {
+        guard let html = html, html != page.shown else { return }
+        page.shown = html
+        page.loadHTMLString(html, baseURL: nil)
     }
 }
 
