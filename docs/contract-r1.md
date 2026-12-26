@@ -123,7 +123,7 @@ Helpers:
 | `SD.fingerprint(text)` | short string | the same text gives the same one. It hides nothing |
 | `SD.escape(text)` | HTML | for every name, address and text you print |
 
-The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. A memory over 1 MB is not kept, and the earlier one goes with it. With `markChanges` off the provider deletes the folder at the next preview.
+The preview keeps the memory in its own caches folder (`DocumentMemory` in the provider): one file per document, named by two hashes, at most 500, never with a readable name. It finds a document by its path first, then by the file itself, so a renamed document keeps its memory. A lost or broken file is a first opening. A memory over 1 MB is not kept, and the earlier one goes with it. Nothing is read or kept for the sample of the app check, `spacedown-check-<id>.md` in the temporary folder of the app (`SpacedownSettings.isCheckSample`); a document with that name elsewhere keeps its memory. With `markChanges` off the provider deletes the folder at the next preview.
 
 Each time the extension has drawn a preview it posts the Darwin notification `SpacedownSettings.previewDrawnNotification`, `<App Group id>.previewDrawn`. It carries no data. A Debug build has its own group id, so its own name.
 

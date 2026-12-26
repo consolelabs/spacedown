@@ -25,6 +25,21 @@ enum SpacedownSettings {
     /// what the sandbox asks for.
     static let previewDrawnNotification = suiteName + ".previewDrawn"
 
+    /// The app checks who draws previews with a small sample, `spacedown-check-<id>.md` in its
+    /// temporary folder. The extension remembers nothing about it.
+    static let checkSamplePrefix = "spacedown-check-"
+
+    /// Name and folder must both match: a document of the reader with such a name is a document.
+    static func isCheckSample(_ file: URL) -> Bool {
+        guard file.lastPathComponent.hasPrefix(checkSamplePrefix), file.pathExtension == "md" else { return false }
+        func path(_ folder: URL) -> String { folder.resolvingSymlinksInPath().path }
+        let folder = path(file.deletingLastPathComponent())
+        // In the sandbox the app and the extension each have their own temporary folder, so the
+        // extension knows that of the app by its container. The app id is the group id without the team.
+        let app = suiteName.drop { $0 != "." }.dropFirst()
+        return folder.hasSuffix("/Library/Containers/\(app)/Data/tmp") || folder == path(FileManager.default.temporaryDirectory)
+    }
+
     /// Every key with its default. The render core validates values and fills gaps, so
     /// the extension passes only what the user set (see `stored`).
     static let defaults: [String: Any] = [
