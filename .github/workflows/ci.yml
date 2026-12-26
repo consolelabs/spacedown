@@ -59,13 +59,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # pandoc drives the `spacedown docx` checks, entr the --watch check. The image
-      # already has node, python3 and Google Chrome (the headless browser checks).
+      # The same pinned tools as the machine of scripts/mac-check.sh, so that both judge alike.
       - name: Install test tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: brew install pandoc entr actionlint
+        run: |
+          bash scripts/ci-tools.sh "$RUNNER_TEMP/tools" --all
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          printf '%s=%s\n' BROWSER "$RUNNER_TEMP/tools/bin/chrome" \
+            SPACEDOWN_TEST_BROWSER "$RUNNER_TEMP/tools/bin/chrome" >> "$GITHUB_ENV"
 
       - name: Tool versions
         run: |

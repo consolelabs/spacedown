@@ -194,7 +194,7 @@ echo x >"$T/seed/tests/smoke.sh"
 echo x >"$T/seed/a.txt"
 git -C "$T/seed" add -A
 git -C "$T/seed" -c user.name=t -c user.email=t@t commit -q -m seed
-git init -q --bare --template= "$T/remote.git"
+git init -q --bare -b main --template= "$T/remote.git"
 git -C "$T/seed" push -q "$T/remote.git" main 2>/dev/null
 git clone -q --template= "$T/remote.git" "$T/clone" 2>/dev/null
 git -C "$T/clone" switch -q -c feat/c

@@ -91,7 +91,7 @@ Found on the way: `test-changes.js`, `test-opening.js`, `test-outline.js` and `t
 
 ## Hosted Mac jobs, started by hand on this branch
 
-The first run (51909534788) found a fault that would have made `main` red: the size budget went red on the hosted Mac, because its Xcode makes the same app 3,219,475 bytes, where the Xcode of the release makes 3,117,568. The hosted job builds only now. The Intel job was green.
+The first run (51909534788) found a fault that would have made `main` red: the size budget went red on the hosted Mac, because its Xcode makes the same app 3,219,475 bytes, where the Xcode of the release makes 3,117,568. The hosted job builds only now. It also found two tests that lean on the Mac they run on: `test-repo-guard.sh` needed `main` as the default branch name of Git, and a newer `shellcheck` from Homebrew found fault with a file of Repokit. The test names its branch now, and the hosted job installs the pinned tools of `scripts/ci-tools.sh`. The other 31 parts and the Intel job were green.
 
 ## Negative control
 
