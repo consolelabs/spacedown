@@ -45,7 +45,7 @@ Every option of the app build, what it installs and the Safari steps: [build-app
 | The custom highlight.js | `scripts/hljs-build` | `Resources/highlight.min.js` |
 | The CLI copy inside the app | `scripts/bundle-cli` (run by the build; `BUNDLE_CLI=0` skips it) | `Contents/Resources/cli/` |
 
-Every build is universal (arm64 and x86_64) with a macOS 13.0 deployment target. The build signs ad hoc, so Gatekeeper and Safari treat a local build as unsigned. The header of `integrations/build-safari.sh` lists every variable (`SIGN_ID`, `NOTARIZE`, `APP_DEST`, `SKIN_CSS`, `CONFIG`, ...). Signing with a real identity is a maintainer step ([release.md](release.md)).
+Every build is universal (arm64 and x86_64) with a macOS 13.0 deployment target. The build signs ad hoc, so Gatekeeper and Safari treat a local build as unsigned. The header of `integrations/build-safari.sh` lists every variable (`SIGN_ID`, `NOTARIZE`, `APP_DEST`, `SKIN_CSS`, `CONFIG`, ...). Signing with a real identity is a maintainer step ([release.md](../team/release.md)).
 
 The Quick Look Xcode project is generated from `integrations/safari/quick-look/project.yml` by XcodeGen on every build; do not commit the generated `.xcodeproj`.
 

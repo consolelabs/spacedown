@@ -29,6 +29,15 @@ The commit before and this one gave the same exit codes in two fresh clones. Eac
 
 The owners table, the secret scan, the private data scan and `repokit check` ended with 0 before and after. A wrong title ended with 2 before and after.
 
+The new `pr-checks` also reads the links of the documents, which the old one left out here. Two links on `main` were dead, `release.md` in `docs/dev/development.md` and `docs/dev/testing.md`. Both now point to `docs/team/release.md`:
+
+```
+Command: repokit doc-check
+Exit: 0, and 1 before the repair
+Output:
+doc-check: 0 blocking, 0 warnings (301 refs, 15 anchors, 0 targets)
+```
+
 ## Negative control
 
 Broke, one at a time: the row of `release-card.yml` taken out of `docs/team/OWNERS.md`, and a machine with no Repokit and no network.

@@ -42,4 +42,4 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: consolelabs/releases/repokit/release-card@988efc115ad6a02d50f783ad4a1fa11aa661c031 # 0.24.0
+      - uses: consolelabs/releases/repokit/release-card@6e562027fc5e4f9e44d3ddd6ae59e76b3c6ade5b # 0.24.0
