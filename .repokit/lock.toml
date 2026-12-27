@@ -146,7 +146,7 @@ changelog_dir = ".changes/"
 [[file]]
   path = ".repokit/run"
   status = "written"
-  digest = "sha256:ebea534d536a7cfd07920d2d09ecb620bddcd43731548242a7a8e07a3f45af1e"
+  digest = "sha256:a9886bf08be24333baad91854e9dd21b373cb0fe40ade91424fcf241f69baaf7"
 
 [[file]]
   path = "AGENTS.md"
