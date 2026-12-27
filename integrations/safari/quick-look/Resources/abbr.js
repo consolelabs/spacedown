@@ -1,4 +1,4 @@
-// abbr.js: pointing at an abbreviation shows the meaning that this document gives (trial for 1.5).
+// abbr.js: pointing at an abbreviation shows the meaning that this document gives (explainWords).
 //
 // A meaning comes from four forms only: "Network attached storage (NAS)", "NAS (network attached
 // storage)", <abbr title>, and a line "*[NAS]: network attached storage". For the first two the
@@ -208,7 +208,7 @@
       if (old === undefined) found.set(key, { long: long, two: false, blocks: new Set([block]) });
       else {
         old.blocks.add(block);
-        if (!same(old.long, long)) { old.two = true; old.other = long; }
+        if (!same(old.long, long)) old.two = true;
       }
     }
     blocks.forEach(function (block) {
@@ -264,7 +264,7 @@
   }
 
   function transform(html, cfg, page) {
-    if (cfg.explainWords === false || page && page.facts && page.facts.bodyOnly) return html;
+    if (!cfg.explainWords || page && page.facts && page.facts.bodyOnly) return html;
     if (html.indexOf("(") < 0 && html.indexOf("<abbr") < 0 && html.indexOf("*[") < 0) return html;
     var doc = read(html), known = meanings(doc.blocks), use = 0;
     known.forEach(function (k) { if (!k.two) use++; });
@@ -307,6 +307,7 @@
 
   function css(cfg, page) {
     if (!page || !page.abbr || !page.abbr.marks) return "";
+    var WIDE = "table:has(>.sd-full) td:has(.sd-ab)";
     var box = ".sd-ab::after", on = ":is(.sd-ab:hover,.sd-ab:focus-visible)::after";
     return [
       ":root{--sd-ab-line:#8a8a90;--sd-ab-paper:#fff;--sd-ab-ink:#1a1a1a;--sd-ab-edge:rgba(0,0,0,.14)}",
@@ -324,6 +325,14 @@
         "white-space:normal;overflow-wrap:anywhere;pointer-events:none}",
       // The box exists only while it shows, so a long document has no unseen boxes to lay out.
       on + "{content:attr(data-sd-m);animation:sd-ab .12s .25s both}@keyframes sd-ab{from{opacity:0}}",
+      // A table as wide as the window: at the word's cell, from the side that has room.
+      WIDE + "{position:relative}" + WIDE + " " + box + "{width:max-content;max-width:16em}" +
+        WIDE + ":nth-child(-n+2) " + box + "{right:auto}" + WIDE + ":nth-last-child(-n+2) " + box + "{left:auto;right:0}",
+      // Near the upper edge of the window the box goes below the line. The place of the word moves
+      // it, as an animation, so nothing is laid out again. Before macOS 26 it stays above.
+      "@supports (animation-timeline:view()){.sd-ab:is(:hover,:focus-visible){view-timeline:--sd-ab block;view-timeline-inset:52px 0}" +
+        on + "{animation:sd-ab .12s .25s both,sd-ab-low linear both;animation-timeline:auto,--sd-ab;animation-range:normal,exit 0% exit 1%}" +
+        "@keyframes sd-ab-low{from{transform:translateY(-100%)}to{transform:translateY(2.4em)}}}",
       "@media print{.sd-ab{text-decoration:none}" + on + "{content:none}}"
     ].join("\n");
   }

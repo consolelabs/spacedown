@@ -54,7 +54,7 @@ function run(argv) {
   var order = must(RES + "/load-order.txt").split("\n").map(function (l) { return l.trim(); })
     .filter(function (l) { return l && l.charAt(0) !== "#"; });
   var pageScripts = [];
-  var RENDER_ONLY = { "marked.min.js": 1, "katex.min.js": 1, "highlight.min.js": 1, "mdx.js": 1, "diagrams.js": 1 };
+  var RENDER_ONLY = { "marked.min.js": 1, "katex.min.js": 1, "highlight.min.js": 1, "mdx.js": 1, "diagrams.js": 1, "abbr.js": 1, "bars.js": 1 };
   // The engine of the diagrams: the published file in the repo, packed in the app. It gets the
   // text of a diagram with the characters protectCode took out (see guard, below) put back.
   globalThis.SD_ENGINE = function (name) {
@@ -327,7 +327,7 @@ function run(argv) {
   function tableAttrs(html) {
     html = html.replace(/<table class="sd-wide">/g, "<table>");
     return html.replace(/<(t[hd])\b([^>]*)>/g, function (whole, tag, attrs) {
-      attrs = attrs.replace(/ class="sd-(?:tight|narrow)"/g, "").replace(/ style="min-width:\d+ch"/g, "");
+      attrs = attrs.replace(/ class="(sd-bar sd-b\d+) sd-(?:tight|narrow)"/, ' class="$1"').replace(/ class="sd-(?:tight|narrow)"/g, "").replace(/ style="min-width:\d+ch"/g, "");
       var align = /\salign="(left|right|center)"/.exec(attrs);
       if (align) {
         attrs = attrs.replace(align[0], "");

@@ -36,6 +36,8 @@ Files that end in `.mdx`, `.mdown` and `.mkd` open too. In an `.mdx` file nothin
 - Passages that are new since you last opened it have a blue bar beside them. A click on their number goes to the first one.
 - **Outline** lists the headings, and a click goes to one.
 - A wide table takes the window, and its header stays in view while you scroll.
+- Point at an abbreviation with a dotted line, and a small box shows what the document says it means.
+- Behind the numbers of a column stands a quiet grey bar, longer for a larger one.
 - A click on a picture makes it as large as the window.
 - **X-ray** marks dashes, filler words and long sentences. **Present** makes a slide of each `##` part.
 

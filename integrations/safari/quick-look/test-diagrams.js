@@ -19,6 +19,16 @@ const note = (html) => (/<samp class="sd-undrawn sd-aside">([^<]*)<\/samp>/.exec
 const alt = (html) => (/ alt="([^"]*)"/.exec(html) || [])[1];
 const value = (svg, name) => (new RegExp("--pele-" + name + ":([^;}]+)").exec(svg) || [])[1];
 
+// A diagram below a picture is no caption of it: every rule for a caption leaves it out.
+["integrations/safari/quick-look/Resources/ql-reading.css", "assets/ia-theme.css", "assets/paper-theme.css"].forEach((f) => {
+  const rules = fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8").match(/^p:has\(> img:only-child\) \+ p.*$/gm) || [];
+  check("a diagram after a picture keeps its ink: " + path.basename(f), rules.length === 1 && rules[0].startsWith("p:has(> img:only-child) + p:not(.sd-diagram) {"));
+});
+["quicklook", "cli"].forEach((surface) => {
+  const rules = show("![x](a.png)\n\n" + fence(FLOW), { surface }).css.match(/p:has\(>\.sd-pic:only-child\)\+p[^{]*\{/g) || [];
+  check("and in the style of the larger picture, " + surface, rules.length === 1 && rules[0].includes("+p:not(.sd-diagram,"));
+});
+
 // ---- M1, M2, M3 ----
 let r = show("One\n\n" + fence(FLOW) + "\nTwo"), h = r.body;
 check("M1 a picture, not code", svgs(h).length === 2 && !h.includes("language-mermaid") && /<p class="sd-diagram">/.test(h));

@@ -1,12 +1,13 @@
-// bars.js: a quiet bar behind the numbers of a column, long for large (trial for 1.5).
+// bars.js: a quiet bar behind the numbers of a column, long for large (tableBars).
 //
 // A column gets bars only when every cell in it is a number of one unit, or empty, there are three
 // or more, they are zero or larger, and they differ enough to see. The bar starts at zero, and the
 // largest number fills the cell. The first column names the rows and never gets one. Rows such as
 // Total get none and do not count for the largest.
 //
-// Render time only: a cell gets the class sd-bar and its length in a style, no words. The bar is
-// drawn by CSS, so the text that is copied and the Word export stay the same.
+// Render time only: a cell gets two classes, sd-bar and its length in percent (sd-b38), no words and
+// no style, because the browser page moves the styles of cells about. The bar is drawn by CSS, so
+// the text that is copied and the Word export stay the same.
 (function (global) {
   "use strict";
   if (!global.SD) return;
@@ -124,9 +125,9 @@
     return a || b || whole && scale(ways[0], percent) || null;
   }
 
-  function alike(a, b) { return a.every(function (v, i) { return v === null ? b[i] === null : Math.abs(v - b[i]) < 1; }); }
+  function alike(a, b) { return a.every(function (v, i) { return v === null ? b[i] === null : Math.abs(v - b[i]) < 2; }); }
 
-  // Lengths from 0 to 100. A share of a hundred is drawn as that share.
+  // Lengths from 0 to 100, at least 1 for what is not zero. A share of a hundred is drawn as that share.
   function scale(values, percent) {
     var most = 0, least = Infinity;
     for (var i = 0; i < values.length; i++) {
@@ -137,7 +138,7 @@
     }
     if (!most || least > most * CLOSE) return null;
     if (percent) most = Math.max(most, 100);
-    return values.map(function (v) { return v === null ? null : Math.round(v / most * 1000) / 10; });
+    return values.map(function (v) { return v === null ? null : v && Math.max(1, Math.round(v / most * 100)); });
   }
 
   // ---- The table -------------------------------------------------------------------------
@@ -172,16 +173,16 @@
       var bars = lengths(body.map(function (cells) { return cells[c] ? cells[c].text : ""; }), sum);
       if (!bars) continue;
       any++;
-      bars.forEach(function (v, r) { if (v !== null) add[r].push([body[r][c], v]); });
+      bars.forEach(function (v, r) { if (v !== null) { add[r].push([body[r][c], v]); if (page) (page.bars = page.bars || {})[v] = 1; } });
     }
     if (!any) return html;
-    if (page) page.bars = (page.bars || 0) + any;
+    
     return rows.slice(0, 2).concat(rows.slice(2).map(function (row, r) {
       var out = "", from = 0;
       add[r].forEach(function (x) {
         var cell = x[0], attrs = cell.attrs, end = cell.at + attrs.length;
-        attrs = / class="/.test(attrs) ? attrs.replace(' class="', ' class="sd-bar ') : attrs + ' class="sd-bar"';
-        attrs = / style="/.test(attrs) ? attrs.replace(' style="', ' style="--sd-bar:' + x[1] + "%;") : attrs + ' style="--sd-bar:' + x[1] + '%"';
+        var own = "sd-bar sd-b" + x[1];
+        attrs = / class="/.test(attrs) ? attrs.replace(' class="', ' class="' + own + " ") : attrs + ' class="' + own + '"';
         out += row.slice(from, cell.at) + attrs;
         from = end;
       });
@@ -197,7 +198,7 @@
   }
 
   function transform(html, cfg, page) {
-    if (cfg.tableBars === false || page && page.facts && page.facts.bodyOnly) return html;
+    if (!cfg.tableBars || page && page.facts && page.facts.bodyOnly) return html;
     var out = "", from = 0, at;
     while ((at = html.indexOf("<table", from)) >= 0) {
       var end = html.indexOf("</table>", at);
@@ -209,18 +210,32 @@
     return out + html.slice(from);
   }
 
+  // The space inside a cell, [left, right, top], in each look: ql-reading.css for the preview, the
+  // theme of the browser page there. The bar starts a little before the number and ends as far
+  // from the next column, so it stays between the grid lines of a theme that has them.
+  function space(cfg) {
+    if (cfg.surface !== "cli" || cfg.theme === "ia") return ["0px", "1em", ".6em"];
+    return { paper: ["0px", "1em", ".5em"], tm: [".75rem", ".75rem", ".75rem"] }[cfg.theme] || ["14px", "14px", "6px"];
+  }
+
   function css(cfg, page) {
     if (!page || !page.bars) return "";
-    var dark = "--sd-bar-fill:rgba(120,165,235,.26)";
-    return ":root{--sd-bar-fill:rgba(60,120,220,.16)}" +
+    var cli = cfg.surface === "cli", at = space(cfg), dark = "--sd-bar-fill:rgba(255,255,255,.12)";
+    // The browser page has the alignment in a style, and sets columns of numbers itself: to the
+    // right (sd-num) in the themes that have no rule against it.
+    var side = function (name) { return cli ? '[style*="text-align: ' + name + '"]' : '[align="' + name + '"]'; };
+    var right = cli && cfg.theme !== "ia" && cfg.theme !== "paper" ? ":is(.sd-num," + side("right") + ")" : side("right");
+    return ":root{--sd-bar-fill:rgba(26,26,26,.09)}" +
       '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + dark + "}}" +
       ':root[data-sd-appearance="dark"]{' + dark + "}" +
-      // One line high, also in a row of several lines. The sides fit the padding of a cell (0 and 1em).
-      // The bar is no part of the text: a layer of its own, under the words of its cell.
-      "td.sd-bar{position:relative;isolation:isolate;font-variant-numeric:tabular-nums}" +
-      'td.sd-bar::before{content:"";position:absolute;z-index:-1;left:-.35em;right:.65em;top:.4em;height:2em;height:calc(1lh + .4em);pointer-events:none;border-radius:3px;' +
+      // The bar is no part of the text: a layer of its own, under the words of its cell. One line
+      // high, also in a row of several lines.
+      "td.sd-bar{position:relative;isolation:isolate}" +
+      'td.sd-bar::before{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:3px;' +
+      "left:calc(" + at[0] + " - .35em);right:calc(" + at[1] + " - .35em);top:calc(" + at[2] + " - .2em);height:2em;height:calc(1lh + .4em);" +
       "background:linear-gradient(var(--sd-bar-fill) 0 0) left/var(--sd-bar) 100% no-repeat}" +
-      'td.sd-bar[align="right"]::before{background-position:right}' +
+      "td.sd-bar" + right + "::before{background-position:right}td.sd-bar" + side("center") + "::before{background-position:center}" +
+      Object.keys(page.bars).map(function (n) { return ".sd-b" + n + "{--sd-bar:" + n + "%}"; }).join("") +
       "@media print{td.sd-bar::before{content:none}}";
   }
 

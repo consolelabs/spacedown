@@ -126,7 +126,7 @@
       ".sd-pic{cursor:zoom-in}" +
       ".sd-pic>input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}" +
       ".sd-pic>input:focus-visible+img{outline:2px solid var(--ql-accent);outline-offset:3px}" +
-      (cap ? alone + "{margin-bottom:" + cap[0] + "}" + alone + "+p:not(:has(>.sd-gone,>.sd-pic:only-child)){" + cap[1] + "}" : "") +
+      (cap ? alone + "{margin-bottom:" + cap[0] + "}" + alone + "+p:not(.sd-diagram,:has(>.sd-gone,>.sd-pic:only-child)){" + cap[1] + "}" : "") +
       (cli && cfg.theme === "ia" ? 'p>.sd-pic:only-child>img[src^="data:image/svg+xml"]:not([width]),' +
         'p>.sd-pic:only-child>img[src$=".svg"]:not([width]){width:100%}' : "") +
       // The picture itself fills the window, no second copy of its data. The space below the page

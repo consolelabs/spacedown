@@ -259,7 +259,7 @@ p > img:only-child[src$=".svg"]:not([width]) { width: 100%; }
    the caption paragraph, the same shape the panel reads (pandoc runs with
    -implicit_figures so it does not caption the image with its own alt text as well). */
 p:has(> img:only-child) { margin-bottom: 0.7em; }
-p:has(> img:only-child) + p { font-size: 0.82em; line-height: 1.5; opacity: 0.72; text-align: center; }
+p:has(> img:only-child) + p:not(.sd-diagram) { font-size: 0.82em; line-height: 1.5; opacity: 0.72; text-align: center; }
 
 mark { background-color: rgba(250, 222, 76, 0.5); color: inherit; }
 

@@ -91,7 +91,7 @@ enum SettingsTab: String, CaseIterable {
     var contentSize: NSSize {
         switch self {
         case .general: return NSSize(width: 540, height: 710)
-        case .reading: return NSSize(width: 540, height: 624)
+        case .reading: return NSSize(width: 540, height: 720)
         case .xray: return NSSize(width: 540, height: 368)
         }
     }
@@ -854,9 +854,11 @@ struct ReadingOption: Identifiable {
             ReadingOption(id: "topLine", title: "Line on top", detail: "Reading time, last change and open tasks."),
             ReadingOption(id: "outlineInPreview", title: "Outline", detail: "A button in the preview lists the headings."),
             ReadingOption(id: "markChanges", title: "Mark what changed", detail: "New passages since you last opened the document."),
+            ReadingOption(id: "explainWords", title: "Explain abbreviations", detail: "Point at one to see what this document says it means."),
         ]),
         ("Tables and code", [
             ReadingOption(id: "wideTables", title: "Wide tables use the whole window"),
+            ReadingOption(id: "tableBars", title: "Bars in tables", detail: "A grey bar behind a number, longer for a larger one."),
             ReadingOption(id: "wrapCode", title: "Wrap long lines of code"),
         ]),
         ("Opening", [
@@ -903,7 +905,7 @@ struct ReadingSettingsView: View {
             RestoreBar { model.restoreDefaults(keys: SpacedownSettings.readingKeys) }
         }
         .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 540, height: 646, alignment: .topLeading)
+        .frame(width: 540, height: 742, alignment: .topLeading)
     }
 
     /// The look of the person's own pages, at the default text size so that all of it fits.

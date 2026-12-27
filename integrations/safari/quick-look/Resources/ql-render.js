@@ -1001,14 +1001,16 @@
     topLine: true,
     outlineInPreview: true,
     markChanges: true,
+    explainWords: true,
     wideTables: true,
+    tableBars: true,
     wrapCode: true,
     fitWindow: true,
     resumeReading: true
   };
   // The keys of the Reading tab. "Restore defaults" there clears exactly these.
-  var READING_KEYS = ["topLine", "outlineInPreview", "markChanges", "wideTables", "wrapCode",
-    "fitWindow", "resumeReading"];
+  var READING_KEYS = ["topLine", "outlineInPreview", "markChanges", "explainWords", "wideTables",
+    "tableBars", "wrapCode", "fitWindow", "resumeReading"];
   var ENUMS = {
     theme: ["ia", "tm", "paper", "read", "mono"],
     appearance: ["system", "light", "dark"],
