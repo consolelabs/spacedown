@@ -1114,7 +1114,8 @@
 
   // The shared toolbar: fixed top right, hidden in print. Plugins only add items to it: a label
   // for a switch, which is a checkbox of the class sd-switch from their `controls`. The checkbox
-  // is hidden for the eye only, so the keyboard and VoiceOver reach it.
+  // is hidden for the eye only, so the keyboard and VoiceOver reach it. VoiceOver presses with a
+  // click on the box, so the one in focus lies on top.
   // In the preview the row rests as three dots, blue when there are new passages. It is there
   // while the pointer is on it, a switch is on, or the keyboard is on a switch.
   // On the page in the browser it stands beside the toolbar of that page, always in sight.
@@ -1130,7 +1131,7 @@
       bar + " label:hover{background:color-mix(in srgb,var(--ql-ink) 8%,transparent)}" +
       item(":checked") + "{background:color-mix(in srgb,var(--ql-ink) 12%,transparent)}" +
       item(":focus-visible") + "{outline:2px solid var(--ql-ink-soft);outline-offset:-2px}" +
-      ".sd-switch{position:fixed;top:12px;right:12px;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}" +
+      ".sd-switch{position:fixed;top:12px;right:12px;width:4px;height:4px;margin:0;opacity:0;pointer-events:none}.sd-switch:focus{z-index:11;pointer-events:auto}" +
       (cfg.surface === "cli" ? "body:has(>.sd-toolbar)>" + bar + "{right:246px;background:none}@media (max-width:600px){body:has(>.sd-toolbar)>" + bar + "{top:52px;right:12px}}"
         : rest + "{background:none}" + rest + ">*{display:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
           "font-size:10px;letter-spacing:2px;color:var(--sd-dots,color-mix(in srgb,var(--ql-ink) 50%,var(--ql-paper)))}") +

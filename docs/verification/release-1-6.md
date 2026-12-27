@@ -1,6 +1,6 @@
 # Release 1.6.0
 
-Work in progress. The parts still open are named under "Not shown yet".
+What is still open stands under "Not shown yet".
 
 ## Part 1: one style sheet for the preview and the browser page, and the theme `magazine`
 
@@ -94,6 +94,66 @@ look: PASS
 
 Verdict: RED, as expected, each time in the check of the broken rule only.
 
+## Part 3: the two previews in Settings
+
+General shows a small page for Quattro and one for Magazine, drawn by the render core of the extension. Somebody on an older theme gets it as a third page and keeps it. A click, the space bar and VoiceOver pick a page. The drawn type sample of 1.5.0, its colors and the font loading for it are gone.
+
+The check of the row Wide tables in `tests/reading-tab-test.sh` compares the switch on and off now. The old measure was red in the two Georgia themes with the new style sheet.
+
+Looked at in the test machine (macOS 27.2.1), light and dark: the two pages show no tool dots, Tab reaches a page and shows a ring, space picks it.
+
+## Part 4: the real preview, from Finder
+
+The app of this branch, signed for the test machine, macOS 27.2.1. The space bar on: a short document with a picture, a long one with front matter, a wide table with bars, and one with new passages.
+
+| Looked at | Quattro | Magazine |
+|---|---|---|
+| light and dark, front matter, wide table with bars, change bars | right | right |
+| three dots at rest, the row under the pointer, dots again after a tool is off | right | right |
+| dots in the blue of the bars with new passages | right | right |
+| X-ray, Outline | right | right |
+| Present | right | right, in light |
+| picked in Settings, the next preview has it | right | right |
+
+- A preview that is already open keeps its look until it is opened again. The changelog said it follows; corrected.
+- The Tab key belongs to Finder while a preview is open: it goes to the next file, also after a click in the page. So the keyboard alone does not reach the tools there. The changelog said it does; corrected.
+- VoiceOver reads "Outline, unchecked, checkbox", then X-ray and Present, and the row stands open with a ring round the tool. A press did nothing at first: it fell through the switch onto the title. Mended: the switch in focus lies on top. After that X-ray went on and off and Present on, each read out.
+
+### Negative control: the switch in focus lets the press through again
+
+Command: `node integrations/safari/quick-look/test-look.js`, the rule for `.sd-switch:focus` taken out in a copy
+Exit: 1, and 0 with the rule back
+Output:
+```text
+  FAIL: 26 a press of VoiceOver lands on the switch in focus, not on the page behind
+look: 1 FAILED
+look: PASS
+```
+
+Verdict: RED, as expected.
+
+## Part 5: size and time against 1.5.0
+
+Command: `NO_INSTALL=1 integrations/build-safari.sh`, then `scripts/size-budget --unsigned <app>`
+Exit: 0
+Output:
+```text
+size-budget: app 3453975 bytes (budget 3528000)
+size-budget: ok
+1.5.0: 3515563 bytes
+```
+
+Command: `jsc --useJIT=false`, the scripts of `load-order.txt`, then `SD.render`, the median, two rounds for each version
+Exit: 0
+Output:
+```text
+          2 KB document     0.5 MB document
+1.5.0     5.1 and 4.9 ms    745 and 738 ms
+1.6.0     4.6 and 4.9 ms    750 and 701 ms
+```
+
+Verdict: PASS. The app is smaller and the time is the same.
+
 ## Not shown yet
 
-The real preview panel with the new pages and tools, the keyboard and VoiceOver on the dots, the settings window, macOS 27.3.1, the size of the app and the times are open.
+macOS 27.3.1, with the explained words at the corners of a small window.

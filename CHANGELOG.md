@@ -13,13 +13,13 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 ### Added
 
 - A second look: Magazine. It has the font of your Mac, a large title, and each section heading in the left margin, so a long document is quick to scan. On a narrow window the headings stand above their text.
-- Settings, General, shows both looks as small pages, Quattro and Magazine. Click one, or go there with the arrow keys, and the open preview follows. If you use an older theme, it stays yours and stands beside them.
+- Settings, General, shows both looks as small pages, Quattro and Magazine. Click one, or go there with the Tab key and press space, and the next preview has it. If you use an older theme, it stays yours and stands beside them.
 - `spacedown --font-mode magazine`, and the same in the MCP server.
 
 ### Changed
 
 - Quattro, the look you know, is easier to read. The title is a title, a heading stands close to its own text, wrapped lines in a list share one edge, callouts have no empty line, and a table has one thin line under its header.
-- When a document opens you see its text, and three small dots in the corner. Point at them, or press Tab, and Outline, X-ray, Present and the reading time appear. The dots are blue when there are new passages.
+- When a document opens you see its text, and three small dots in the corner. Point at them, and Outline, X-ray, Present and the reading time appear. VoiceOver reads each tool by its name and switches it. The dots are blue when there are new passages.
 - The page in your browser has the same look as the preview, in every theme, and follows the text size you set. A link in Quattro is dark with a thin line there too; it was blue.
 - A page made by the app carries the iA Writer fonts, so it looks the same on every computer.
 - In a narrow window the text uses the full width, and a table of four short columns fits.
