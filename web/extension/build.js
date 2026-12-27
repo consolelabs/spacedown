@@ -49,7 +49,7 @@ function build(out) {
   if ("sha512-" + crypto.createHash("sha512").update(defuddle).digest("base64") !== DEFUDDLE) throw new Error("vendor/defuddle.js is not the pinned file");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-"));
   try {
-    const { dir } = web.build(tmp), read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
+    const { dir } = web.build(tmp, undefined, { marks: false }), read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
     fs.rmSync(out, { recursive: true, force: true });
     fs.mkdirSync(out, { recursive: true });
     const write = (file, text) => fs.writeFileSync(path.join(out, file), text);

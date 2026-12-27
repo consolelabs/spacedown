@@ -8,7 +8,7 @@
 //
 // The engine and the look come from integrations/safari/quick-look/Resources: there is no second
 // copy here.
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { execFileSync } = require("child_process");
 
 const ROOT = path.join(__dirname, ".."), CORE = "integrations/safari/quick-look/Resources/";
@@ -24,7 +24,7 @@ const WORKER_POLICY = "default-src 'none'; script-src 'self'";
 // The rest of the site forbids every script with a policy of its own. Two policies would both
 // count, so each block first takes off (!) what an earlier block set.
 // "no-transform" keeps Cloudflare from writing its statistics script into the page. It also turns
-// compression off, so it stands on the page alone, not on the engine. The rest is the usual caching.
+// compression off, so it stands on the page alone, not on the engine. The scripts and styles need no rule here: see marked().
 function headers(at) {
   return `${at}*
   ! Content-Security-Policy
@@ -85,7 +85,22 @@ function licenses() {
     parts.map(([title, text]) => `${"=".repeat(78)}\n${title}\n${"=".repeat(78)}\n\n${text.trim()}\n`).join("\n");
 }
 
-function build(out, at = "/read/") {
+// Cloudflare tells a browser to keep scripts and styles for 4 hours, also when they are sent with
+// max-age=0: the zone lifts it. The page itself is asked for each time. So that it never runs with
+// parts of an older build, their addresses carry a mark of what is in them all: app.js?v=0a1b2c3d4e
+const PARTS = ["app.js", "document.js", "worker.js", "engine.js", "pele.js", "page.css", "shell.css"];
+function marked(dir) {
+  const hash = crypto.createHash("sha256");
+  for (const file of PARTS) hash.update(fs.readFileSync(path.join(dir, file)));
+  const mark = hash.digest("hex").slice(0, 10);
+  for (const file of ["index.html", "document.js", "worker.js"]) {
+    const at = path.join(dir, file);
+    fs.writeFileSync(at, fs.readFileSync(at, "utf8").replace(/"([a-z]+\.(?:js|css))"/g, (all, part) => PARTS.includes(part) ? `"${part}?v=${mark}"` : all));
+  }
+}
+
+// marks: false for the browser extension, which has all its files at hand.
+function build(out, at = "/read/", { marks = true } = {}) {
   const dir = path.join(out, "read");
   fs.rmSync(dir, { recursive: true, force: true });
   for (const d of ["fonts", "katex"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
@@ -97,6 +112,7 @@ function build(out, at = "/read/") {
   write("page.css", pageCss());
   for (const file of ["app.js", "document.js", "worker.js", "shell.css"]) write(file, read("web/src/" + file));
   write("index.html", read("web/src/index.html").replace("<!-- styles -->", '<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="shell.css">'));
+  if (marks) marked(dir);
   write("licenses.txt", licenses());
   for (const [from, to] of [["web/fonts", "fonts"], ["assets/katex/fonts", "katex"]]) {
     for (const file of fs.readdirSync(path.join(ROOT, from))) {

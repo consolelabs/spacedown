@@ -38,6 +38,10 @@ test("our own files ask no server", () => {
   }
 });
 
+test("its scripts are asked for by their plain names", () => {
+  for (const file of ["background.js", "worker.js", "document.js"]) assert(!/\?v=/.test(read(file)), file);
+});
+
 test("the styles fit a shadow tree", () => {
   const box = {}; box.self = vm.createContext(box); vm.runInContext(read("style.js"), box);
   const s = box.SPACEDOWN_STYLE, all = s.page + s.around;

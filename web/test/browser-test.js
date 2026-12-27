@@ -293,6 +293,18 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.close();
   }
 
+  // The site gets a new build while a browser still keeps the scripts of the old one.
+  async function newBuild() {
+    const t = await visit(), url = await t.run("return location.href"), real = fs.readFileSync, open = "await give(file('a.md', '# Here')); return [document.title, window.build || 1].join()";
+    const one = await t.run(open);
+    fs.readFileSync = (f, ...more) => real(f, ...more) + (/web\/src\/document\.js$/.test(f) ? "\nwindow.build = 2;\n" : "");
+    try { build(out); } finally { fs.readFileSync = real; }
+    await t.go("about:blank"); await t.go(url);
+    const two = await t.run(open), once = ["app.js", "document.js", "worker.js", "engine.js", "page.css", "shell.css"].filter((f) => t.asked().split("/read/" + f).length !== 3);
+    check("after a new build the page and all its parts are the new ones", one === "Here,1" && two === "Here,2" && !once.length, [one, two, once]);
+    await t.close();
+  }
+
   // One hostile file: what ran, what is still in the page, and whether our controls still work.
   const LOOK = `await give(file(a[0], a[1])); document.querySelectorAll("details").forEach((d) => { d.open = !d.open; }); await wait(700);
     const left = parts().flatMap((p) => [p, ...p.querySelectorAll("*")]).filter((e) => /^(script|iframe|object|embed|meta|base|form|link|video|audio)$/.test(e.localName) || [...e.attributes].some((x) => /^on/.test(x.name) ||
@@ -336,6 +348,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("32: the page alone takes our names off a document", !names.length, names);
     r = await attacks("none");
     check("32: control: with both walls down the attacks work", r.ran.length && r.leaks.length >= 5, r);
+    await newBuild();
     console.log(`with both walls down: scripts of ${r.ran.length} files ran, ${r.leaks.length} requests left`);
   } catch (e) { check("the test ran to its end", false, String(e.stack || e)); }
   chrome.close(); site.close();
