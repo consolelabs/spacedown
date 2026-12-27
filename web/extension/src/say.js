@@ -3,6 +3,7 @@
 const what = location.search.slice(1), line = document.querySelector("p"), button = document.querySelector("button");
 const SAY = {
   nothing: "No article here. Open a story, then press again.",
+  unread: "Spacedown cannot read this page. Any other article will do.",
   loading: "This page is still on its way. Spacedown opens with it.",
   closed: "The browser keeps this page to itself. Any article or Markdown file will do.",
   file: "To read files on this computer, turn on \u201cAllow access to file URLs\u201d."

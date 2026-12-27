@@ -77,6 +77,7 @@ async function serve() {
     if (at === "/parts") return send("text/html", PARTS);
     if (at === "/signs") return send("text/html", SIGNS);
     if (at === "/docs/empty.md") return send("text/plain; charset=utf-8", "# Empty\n\n![none]() ![own](#a) <img alt=bare>\n\n![name](empty.md)\n", GITHUB);
+    if (at === "/exports") return send("text/html", page("<title>Exports</title>", `<div id="exports"></div><article>${PROSE}</article>`));
     if (at === "/front") return send("text/html", LIST);
     if (extra[at]) return send(...extra[at]);
     a.writeHead(404); a.end();
@@ -244,6 +245,12 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   assert.strictEqual(await again.ours("return root.querySelector('html').dataset.sdTheme"), "magazine");
   await again.close();
   await b.background("chrome.storage.local.clear()");
+});
+test("a page that keeps Defuddle to itself: one sentence", async () => {
+  const p = await b.open(s.url + "/exports"); await p.press();
+  assert.match(((await b.said()) || {}).text || "", /^Spacedown cannot read this page/);
+  assert.strictEqual(await p.site("document.querySelectorAll('spacedown-page').length"), 0);
+  await p.close();
 });
 test("a page without an article, a page of the browser: one sentence", async () => {
   const p = await b.open(s.url + "/front"), before = await p.site(HTML);

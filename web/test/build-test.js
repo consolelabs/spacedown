@@ -14,6 +14,7 @@ process.on("exit", () => fs.rmSync(out, { recursive: true, force: true }));
 const { dir } = build(out);
 const read = (f) => fs.readFileSync(path.join(dir, f), "utf8"), has = (f) => fs.existsSync(path.join(dir, f));
 const all = fs.readdirSync(dir, { recursive: true }).filter((f) => fs.statSync(path.join(dir, f)).isFile());
+const plain = (address) => address.replace(/\?v=[0-9a-f]{10}$/, "");
 const html = read("index.html"), css = all.filter((f) => f.endsWith(".css"));
 
 // ---- The policy, as the live site will send it ----
@@ -32,9 +33,11 @@ check("the page has an icon, one for a phone, and a line for search and sharing"
 check("no script, style or handler inside index.html", !/<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc=)/i.test(html));
 const refs = [...html.matchAll(/\s(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
 for (const file of css) refs.push(...[...read(file).matchAll(/url\(\s*["']?([^"')]+)/g)].map((m) => m[1]).filter((u) => !/^(data:|#)/.test(u)));
-check("every address is relative and leads to a file", refs.length > 20 && refs.every((r) => !/^(\/|[a-z]+:)/i.test(r) && has(r)), refs.filter((r) => /^(\/|[a-z]+:)/i.test(r) || !has(r)).join(" "));
+check("every address is relative and leads to a file", refs.length > 20 && refs.every((r) => !/^(\/|[a-z]+:)/i.test(r) && has(plain(r))), refs.filter((r) => /^(\/|[a-z]+:)/i.test(r) || !has(plain(r))).join(" "));
+const marks = ["index.html", "document.js", "worker.js"].flatMap((f) => [...read(f).matchAll(/"([a-z]+\.(?:js|css))(\?v=[0-9a-f]{10})?"/g)].map((m) => m[1] + (m[2] || "")));
+check("no browser mixes two builds: every script and style is asked for with the mark of this one", new Set(marks.map((m) => m.split("?")[1])).size === 1 && marks.every((m) => m.includes("?v=")) && new Set(marks.map(plain)).size === 7, marks.join(" "));
 check("the empty page stands in the HTML", /<h1>.*Drop.*Open.* a Markdown file, and read\.<\/h1>/.test(html));
-check("the look comes before the styles are painted: app.js is a plain script in the head", /<script src="app\.js"><\/script>[\s\S]*<\/head>/.test(html));
+check("the look comes before the styles are painted: app.js is a plain script in the head", /<script src="app\.js\?v=\w+"><\/script>[\s\S]*<\/head>/.test(html));
 
 // ---- One engine: the one of the Mac preview ----
 const core = path.join(root, "integrations/safari/quick-look/Resources");
@@ -61,7 +64,7 @@ for (const f of all.filter((f) => /-vi\.woff2$/.test(f))) check(f + " is a small
 // ---- The hostile files, through the built worker, with nothing but node around it ----
 function worker(cleaning) {
   let answer;
-  const self = vm.createContext({ console: { warn() {}, log() {}, error() {} }, postMessage: (m) => { answer = m; }, importScripts: (...names) => names.forEach((f) => vm.runInContext(read(f), self)) });
+  const self = vm.createContext({ console: { warn() {}, log() {}, error() {} }, postMessage: (m) => { answer = m; }, importScripts: (...names) => names.forEach((f) => vm.runInContext(read(plain(f)), self)) });
   self.self = self;
   vm.runInContext(read("worker.js"), self);
   return (text) => {

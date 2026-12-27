@@ -32,6 +32,8 @@ chrome.action.onClicked.addListener(async (tab) => {
     // Once more when the browser refuses: the tab may just have gone to another page.
     const state = await press(tab).catch(() => new Promise((ok) => setTimeout(ok, 250)).then(() => press(tab)));
     if (state === "nothing") await tell(tab, "nothing");
+    // Defuddle came and is not where it should be: an element of the site with the id "exports" has it.
+    if (state === "article") await tell(tab, "unread");
   } catch (e) {
     const file = /^file:/.test(tab.url || "") && !(await chrome.extension.isAllowedFileSchemeAccess());
     await tell(tab, file ? "file" : tab.status === "loading" ? "loading" : "closed");
