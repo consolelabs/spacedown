@@ -355,7 +355,7 @@
   }
 
   function calloutHTML(html, outs) {
-    return html.replace(/<blockquote>(\s*)<p>SDCALLOUT(\d+)ENDSD\s*/g, function (whole, ws, i) {
+    return html.replace(/<blockquote>(\s*)<p>SDCALLOUT(\d+)ENDSD\s*(?:<br>\s*)?/g, function (whole, ws, i) {
       var c = outs[+i];
       if (!c) return whole;
       var type = FM_CALLOUT_TYPES[c.type] ? c.type : "note";
@@ -1119,7 +1119,8 @@
   // is hidden for the eye only, so the keyboard and VoiceOver reach it. VoiceOver presses with a
   // click on the box, so the one in focus lies on top.
   // In the preview the row rests as three dots, blue when there are new passages. It is there
-  // while the pointer is on it, a switch is on, or the keyboard is on a switch.
+  // while the pointer is on it, a switch is on, or the keyboard is on a switch. The reading line
+  // stays readable for VoiceOver, and its link opens the row when it gets the focus.
   // On the page in the browser it stands beside the toolbar of that page, always in sight.
   function toolbarCss(cfg, items) {
     var bar = ".sd-ql-toolbar", rest = "body:not(:has(>.sd-switch:is(:checked,:focus-visible)))>" + bar + ":not(:hover,:focus-within)";
@@ -1134,9 +1135,10 @@
       item(":checked") + "{background:color-mix(in srgb,var(--ql-ink) 12%,transparent)}" +
       item(":focus-visible") + "{outline:2px solid var(--ql-ink-soft);outline-offset:-2px}" +
       ".sd-switch{position:fixed;top:12px;right:12px;width:4px;height:4px;margin:0;opacity:0;pointer-events:none}.sd-switch:focus{z-index:11;pointer-events:auto}" +
+      "@supports not (color:color-mix(in srgb,red,red)){" + bar + "{background:var(--ql-paper)}" + item(":checked") + "{background:rgba(128,128,128,.25)}}" +
       (cfg.surface === "cli" ? "body:has(>.sd-toolbar)>" + bar + "{right:246px;background:none}@media (max-width:600px){body:has(>.sd-toolbar)>" + bar + "{top:52px;right:12px}}"
-        : rest + "{background:none}" + rest + ">*{display:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
-          "font-size:10px;letter-spacing:2px;color:var(--sd-dots,color-mix(in srgb,var(--ql-ink) 50%,var(--ql-paper)))}") +
+        : rest + "{background:none}" + rest + ">:not(.sd-line){display:none}" + rest + ">.sd-line{position:absolute;opacity:0;pointer-events:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
+          "font-size:10px;letter-spacing:2px;color:var(--sd-dots,var(--ql-dots))}") +
       "@media print{" + bar + ",.sd-switch{display:none}}";
   }
 

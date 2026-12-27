@@ -223,6 +223,17 @@ doc.press("p", { target: { tagName: "INPUT" } });
 doc.press("p", { target: { tagName: "DIV", isContentEditable: true } });
 check("P with Cmd or Ctrl held, or typed into an input, does nothing", doc.box.checked === false);
 
+// A click on a tool leaves the focus on its switch, which is an input.
+({ c, doc } = booted(4));
+const on = { target: { tagName: "INPUT", className: "sd-switch" } };
+doc.press("p", on);
+ev = doc.press("ArrowRight", on);
+check("after a click on a tool P and the arrows work", doc.box.checked && ev.prevented && doc.count.textContent === "2 / 4");
+check("the space bar stays with the switch", !doc.press(" ", on).prevented && doc.count.textContent === "2 / 4");
+check("after a click on a tool Esc leaves Present", doc.press("Escape", on).prevented && !doc.box.checked);
+const foot = require("fs").readFileSync(require("path").join(__dirname, "../../../assets/reading-chrome-foot.html"), "utf8");
+check("the keys of the browser page let a tool through too", (foot.match(/tagName\) && !\w+\.classList\.contains\("sd-switch"\)/g) || []).length === 2);
+
 // print and reset restore the reading page
 ({ c, doc } = booted(4));
 doc.press("p"); doc.press("ArrowDown");

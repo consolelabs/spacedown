@@ -321,9 +321,13 @@
     "text-indent:0;color:transparent;pointer-events:none}";
   var BAR = "width:3px;border-radius:2px;background:var(--sd-new)";
   var LIGHT = "--sd-new:color-mix(in srgb,#1f7ae0 62%,var(--ql-ink))", DARK = LIGHT.replace("#1f7ae0", "#6cb2ff");
-  var COLOURS = ":root{" + LIGHT + "}" +
-    '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + DARK + "}}" +
-    ':root[data-sd-appearance="dark"]{' + DARK + "}:root{--sd-dots:var(--sd-new)}p.sd-line a{color:var(--sd-new)}";
+  function scheme(light, dark) {
+    return ":root{" + light + '}@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + dark + "}}" +
+      ':root[data-sd-appearance="dark"]{' + dark + "}";
+  }
+  // Safari before 16.2 mixes no colors.
+  var COLOURS = scheme(LIGHT, DARK) + "@supports not (color:color-mix(in srgb,red,red)){" + scheme("--sd-new:#1f7ae0", "--sd-new:#6cb2ff") + "}" +
+    ":root{--sd-dots:var(--sd-new)}p.sd-line a{color:var(--sd-new)}";
   // The jump from the line on top must not end under the toolbar.
   var JUMP = '[data-sd-new],[id^="sd-new"]{scroll-margin-top:4rem}';
 

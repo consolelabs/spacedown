@@ -904,8 +904,8 @@ document.addEventListener('DOMContentLoaded', function () {
 .sd-callout-caution { --sd-callout: var(--sd-callout-caution); }
 blockquote.sd-callout { border-left-color: color-mix(in srgb, var(--sd-callout) 60%, var(--ql-paper)); }
 .sd-callout-head { margin: 0 0 .15em; font-size: .86em; font-weight: 600; color: color-mix(in srgb, var(--sd-callout) 74%, var(--ql-ink)); }
-/* The label stands alone on its line: no second break after it. */
-.sd-callout-head + p > br:first-child { display: none; }
+/* Safari before 16.2 mixes no colors. */
+@supports not (color: color-mix(in srgb, red, red)) { blockquote.sd-callout { border-left-color: var(--sd-callout); } .sd-callout-head { color: var(--sd-callout); } }
 
 /* (10b) Syntax colors routed through tokens. Pandoc writes the tango palette into
    the page head ABOVE this file, so these rules win on source order at equal

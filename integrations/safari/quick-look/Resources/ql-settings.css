@@ -94,6 +94,7 @@
     --ql-ink: var(--sd-d-ink);
     --ql-accent: var(--sd-d-accent);
     --ql-code-bg: var(--sd-d-code);
+    --ql-mark: rgba(250, 222, 76, .26);
     --hl-word: #ba8db2; --hl-title: #ba8db2; --hl-value: #c1944e; --hl-string: #82a56f; --hl-built: #c1944e;
     --hl-comment: #878787; --hl-name: #82a56f; --hl-bullet: #c1944e;
     --hl-added: #aff5b4; --hl-added-bg: #033a16; --hl-gone: #ffdcd7; --hl-gone-bg: #67060c;
@@ -105,6 +106,7 @@
     --ql-ink: var(--sd-d-ink);
     --ql-accent: var(--sd-d-accent);
     --ql-code-bg: var(--sd-d-code);
+    --ql-mark: rgba(250, 222, 76, .26);
   }
 }
 @media print {

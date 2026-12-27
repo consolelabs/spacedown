@@ -380,11 +380,11 @@ async function panelTest() {
   // The same document without marks, under the marked one, to compare the heights.
   fs.writeFileSync(path.join(dir, "panel.html"), panelPage(out) + `<script>addEventListener("load", function () {
     var root = document.documentElement, log = {}, body = document.body, marked = body.innerHTML;
-    ["ia", "tm", "paper", "read", "mono"].forEach(function (theme) {
+    ["ia", "magazine", "tm", "paper", "read", "mono"].forEach(function (theme) {
       root.setAttribute("data-sd-theme", theme);
       var edges = function () { return JSON.stringify([root.scrollHeight].concat([].map.call(document.querySelectorAll("table,pre,p,li"), function (el) { return Math.round(el.getBoundingClientRect().right); }))); };
       var one = { bars: [], tall: edges() };
-      var column = document.querySelector(".sd-slide").getBoundingClientRect().left;
+      var slide = document.querySelector(".sd-slide"), column = slide.getBoundingClientRect().left + parseFloat(getComputedStyle(slide).paddingLeft);
       one.wide = Math.round(innerWidth - document.querySelector("table:has(>.sd-full)").getBoundingClientRect().width);
       document.querySelectorAll("[data-sd-new]").forEach(function (el) {
         var host = el.tagName === "TR" ? el.children[0] : el, r = host.getBoundingClientRect(), s = getComputedStyle(host, "::before");
@@ -404,7 +404,7 @@ async function panelTest() {
   const log = await browse(browser, dir, "panel.html"), narrow = await browse(browser, dir, "panel.html", 500);
   cleanUp(dir);
   check("in a narrow window each bar is 18 out too", !!narrow && Object.values(narrow).every((one) => one.bars.length === 10 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6)), narrow && JSON.stringify(narrow.ia.bars.map((b) => [b.tag, b.out, b.cut])));
-  check("the browser measured five themes", !!log && Object.keys(log).length === 5);
+  check("the browser measured six themes", !!log && Object.keys(log).length === 6);
   if (!log) return;
   for (const [theme, one] of Object.entries(log)) {
     check(theme + ": every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off",
@@ -430,15 +430,15 @@ async function pageTest() {
     ["notes", LONG2.replace("Text with", "Before it[^c] text with") + "[^c]: A third note.\n", 17],
     ["full", LONG, 18, { full: true }]
   ];
-  // A theme for each page, so that every one of the five is measured.
-  const themes = ["ia", "tm", "paper", "read", "mono"];
+  // A theme for each page, so that every one of the six is measured.
+  const themes = ["ia", "tm", "magazine", "paper", "read", "mono"];
   steps.forEach(([name, src, minute, more = {}], i) => {
     const file = more.file || doc, out = path.join(dir, name + ".html");
     fs.writeFileSync(file, src);
     const prefs = path.join(dir, "prefs.json"), plist = path.join(dir, "prefs.plist");
     fs.writeFileSync(prefs, JSON.stringify(more.off ? { markChanges: false } : { markChanges: true }));
     spawnSync("plutil", ["-convert", "binary1", "-o", plist, prefs]);
-    const run = spawnSync("bash", [path.join(ROOT, "bin", "spacedown"), file, "--out", out, "--no-open", "--font-mode=" + themes[i % 5]],
+    const run = spawnSync("bash", [path.join(ROOT, "bin", "spacedown"), file, "--out", out, "--no-open", "--font-mode=" + themes[i % 6]],
       { encoding: "utf8", env: Object.assign({}, process.env, { SPACEDOWN_PREFS: plist }) });
     if (run.status !== 0) throw new Error("spacedown failed: " + run.stderr);
     let html = fs.readFileSync(out, "utf8");
@@ -462,10 +462,10 @@ async function pageTest() {
       var els = [].map.call(all, function (e) { var el = e.tagName === "I" ? e.parentElement : e, r;
         if (el.tagName === "TH") el = el.parentElement;
         r = el.getBoundingClientRect();
-        var slide = el.closest(".sd-slide, #footnotes").getBoundingClientRect(), before = getComputedStyle(e.tagName === "TR" ? e.children[0] : e, "::before");
+        var slide = el.closest(".sd-slide, #footnotes"), before = getComputedStyle(e.tagName === "TR" ? e.children[0] : e, "::before");
         var own = el.cloneNode(true);
         own.querySelectorAll(".sd-aside").forEach(function (a) { a.remove(); });
-        return { tag: el.tagName, text: own.textContent.replace(/\\s+/g, " ").trim(), top: r.top, bottom: r.bottom, left: slide.left, word: before.content }; });
+        return { tag: el.tagName, text: own.textContent.replace(/\\s+/g, " ").trim(), top: r.top, bottom: r.bottom, left: slide.getBoundingClientRect().left + parseFloat(getComputedStyle(slide).paddingLeft), word: before.content }; });
       var log = JSON.parse(sessionStorage.getItem("log") || "[]");
       var line = document.querySelector(".sd-line"), link = line && line.querySelector("a"), at = location.href, went = null;
       if (link) {

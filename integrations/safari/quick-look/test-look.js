@@ -55,7 +55,8 @@ check("5 headings are balanced, paragraphs have no lonely last word", value(css(
 check("6 an opening quote mark hangs outside, on screen only", /hanging-punctuation: first/.test(css(sheet, "html", "@media screen")) &&
   sheet.filter((r) => /hanging-punctuation/.test(r[1])).length === 1);
 check("7 the sign of a list stands outside its text", /position: absolute/.test(css(sheet, ".sd-slide ul > li:not(.task-list-item)::before")));
-check("8 no empty line after the label of a callout", /\.sd-callout-head \+ p > br:first-child \{ display: none; \}/.test(base));
+check("8 no empty line after the label of a callout", ["> [!note]\n> one\n> two", "> [!note] Name\n>\n> one\n> two"].every((md) => ["", "x ".repeat(110000)].every((more) =>
+  /<\/p>\s*<p>(<a [^>]*>)?one(<\/a>)?<br>(<a [^>]*>)?two/.test(SD.render(md + "\n\n" + more, {}, { name: "a.md" }).body))) && !/\bbr\b[^{}]*\{/.test(base));
 check("9 a colour with a meaning is mixed with the ink", /\.sd-callout-head \{[^}]*color-mix\([^;]*var\(--ql-ink\)\)/.test(base) &&
   /--sd-new:color-mix\(in srgb,#\w+ 62%,var\(--ql-ink\)\)/.test(file("Resources/changes.js")));
 check("10 front matter has no lines, and one baseline", /table\.sd-frontmatter td \{[^}]*border: 0;[^}]*vertical-align: baseline/.test(base));
@@ -91,10 +92,32 @@ check("23 every theme has a light and a dark value for each colour", SD.ENUMS.th
   value(theme(id), "--sd-l-" + c) && value(theme(id), "--sd-d-" + c))));
 check("Magazine is a theme, Quattro stays the default", SD.ENUMS.theme.includes("magazine") && SD.config({}).theme === "ia" && /data-sd-theme="magazine"/.test(page(doc, { theme: "magazine" }).attrs));
 
+// The contrast of WCAG 2: text on its ground.
+const rgb = (c) => { const n = /^#(\w\w)(\w\w)(\w\w)$/.exec(c); return n ? n.slice(1).map((x) => parseInt(x, 16)).concat(1) : c.match(/[\d.]+/g).map(Number); };
+const over = (top, share, ground) => top.slice(0, 3).map((v, i) => v * share + ground[i] * (1 - share));
+const light = (c) => c.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const soft = parseFloat(/var\(--ql-ink\) (\d+)%/.exec(value(root, "--ql-ink-soft"))[1]) / 100;
+const darks = themes.filter((r) => /var\(--sd-d-ink\)/.test(r[1])), marks = { l: value(root, "--ql-mark"), d: value(darks[0][1], "--ql-mark") };
+check("both dark blocks mark a word alike", darks.length === 2 && value(darks[1][1], "--ql-mark") === marks.d);
+SD.ENUMS.theme.forEach((id) => {
+  const got = ["l", "d"].map((s) => {
+    const [ink, paper] = ["ink", "paper"].map((c) => rgb(value(theme(id), "--sd-" + s + "-" + c))), mark = rgb(marks[s]);
+    return [contrast(ink, paper), contrast(over(ink, soft, paper), paper), contrast(ink, over(mark, mark[3], paper))];
+  });
+  check(id + ": ink at least 7 to 1, soft ink and a marked word 4.5, light and dark", got.every(([a, b, c]) => a >= 7 && b >= 4.5 && c >= 4.5));
+  if (process.env.SD_SHOW) console.log("       " + got.map((g) => g.map((n) => n.toFixed(1)).join(" ")).join(" | "));
+});
+// A mix with var() in it is not dropped by an engine that cannot mix: the whole value is lost. So
+// each place that mixes has plain colours in a block of its own.
+check("a Mac without color-mix gets plain colours", [reading, base, all.css, file("Resources/changes.js")].every((text) => /@supports not \(color: ?color-mix\(in srgb, ?red, ?red\)\)/.test(text)) &&
+  ["--ql-ink-soft", "--ql-rule", "--ql-head-rule", "--ql-dots"].every((n) => value(css(sheet, ":root", "@supports not (color: color-mix(in srgb, red, red))"), n)));
+
 // ---- Quiet tools ----
 const rest = "body:not(:has(>.sd-switch:is(:checked,:focus-visible)))>.sd-ql-toolbar:not(:hover,:focus-within)";
-check("25 at rest the row is three dots at half strength", all.css.includes(rest + ">*{display:none}") && /::after\{content:"\\2022\\2022\\2022"/.test(all.css) &&
-  /var\(--ql-ink\) 50%/.test(all.css.split(rest + "::after")[1]));
+check("25 at rest the row is three dots at half strength", all.css.includes(rest + ">:not(.sd-line){display:none}") && /::after\{content:"\\2022\\2022\\2022"/.test(all.css) &&
+  /var\(--sd-dots,var\(--ql-dots\)\)/.test(all.css) && /var\(--ql-ink\) 50%/.test(value(root, "--ql-dots")));
+check("at rest VoiceOver still finds the reading line, and the pointer does not", all.css.includes(rest + ">.sd-line{position:absolute;opacity:0;pointer-events:none}"));
 check("26 the reading line and the tools are in one row", /class="sd-ql-toolbar"[\s\S]*Outline|class="sd-ql-toolbar"[\s\S]*sd-line/.test(all.chrome) && all.top === "");
 check("26 the keyboard reaches each switch, and it has a name", (all.chrome.match(/<input\b[^>]*>/g) || []).length >= 2 &&
   all.chrome.match(/<input\b[^>]*>/g).every((i) => /class="sd-switch" aria-label="[^"]+"/.test(i) && !/hidden/.test(i)));

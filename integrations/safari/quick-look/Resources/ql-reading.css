@@ -40,10 +40,16 @@
   --ql-ink-soft: color-mix(in srgb, var(--ql-ink) 66%, var(--ql-paper));
   --ql-rule: color-mix(in srgb, var(--ql-ink) 16%, var(--ql-paper));
   --ql-head-rule: color-mix(in srgb, var(--ql-ink) 55%, var(--ql-paper));
+  --ql-dots: color-mix(in srgb, var(--ql-ink) 50%, var(--ql-paper));
+  --ql-mark: rgba(250, 222, 76, .4);
   /* What the base sheet and the tools of the browser page read. */
   --markdown-font-size: calc(var(--ql-size) * var(--ql-scale));
   --markdown-line-height: calc(var(--markdown-font-size) * var(--ql-leading));
   --sd-measure: var(--ql-measure);
+}
+/* Safari before 16.2 mixes no colors: plain ones that are right on light and on dark. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  :root { --ql-ink-soft: var(--ql-ink); --ql-rule: rgba(128, 128, 128, .35); --ql-head-rule: rgba(128, 128, 128, .8); --ql-dots: #808080; }
 }
 
 /* ---- Page ---- */
@@ -77,7 +83,7 @@ a {
 a:hover { text-decoration-color: currentColor; }
 a:focus-visible { outline: 2px solid var(--ql-ink-soft); outline-offset: 2px; border-radius: 2px; }
 hr { border: 0; border-top: 1px solid var(--ql-rule); height: 0; margin: 2.4em 0; }
-mark { background-color: rgba(250, 222, 76, .4); color: inherit; }
+mark { background-color: var(--ql-mark); color: inherit; }
 
 /* ---- Headings: far from what is above, close to their own text ---- */
 
