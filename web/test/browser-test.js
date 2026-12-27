@@ -1,0 +1,309 @@
+#!/usr/bin/env node
+// browser-test.js: the web page in a headless Chrome, served with its real policy. Every line names
+// the rule it holds. The hostile files run four times: with all walls, without the cleaning, without
+// the policy, and without both, where the attacks have to work.
+//
+// It opens a browser of its own (SPACEDOWN_TEST_BROWSER) with an empty profile and a free port.
+const fs = require("fs"), os = require("os"), path = require("path");
+const { execFileSync } = require("child_process");
+const root = path.join(__dirname, "..", "..");
+try { execFileSync("/bin/bash", [path.join(root, "tests/browser-ok.sh")], { stdio: ["ignore", "inherit", "inherit"] }); } catch (e) { process.exit(0); }
+if (!process.env.SPACEDOWN_TEST_BROWSER) { console.log("skip: SPACEDOWN_TEST_BROWSER names no browser"); process.exit(0); }
+const { launch } = require(path.join(root, "docs/verification/opening/browser.js"));
+const { build } = require("../build.js"), { serve } = require("./serve.js"), hostile = require("./hostile.js");
+
+let n = 0, bad = 0;
+function check(name, ok, note) { n++; if (!ok) bad++; if (!ok || process.env.VERBOSE) console.log(`${ok ? "ok  " : "FAIL"}  ${name}: ${JSON.stringify(note)}`); }
+
+// Runs in the page before its own scripts: what the policy stops, what goes wrong, and give(), which
+// drops files like a hand does and waits until the page or a sentence stands there.
+const HELP = `
+  window.viol = []; addEventListener("securitypolicyviolation", (e) => viol.push(e.effectiveDirective + " " + e.blockedURI));
+  window.errs = []; addEventListener("error", (e) => errs.push(e.message)); addEventListener("unhandledrejection", (e) => errs.push(String(e.reason)));
+  window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  window.view = () => document.documentElement.dataset.view;
+  window.$ = (s) => document.querySelector(s);
+  window.seen = (e) => !!e && e.checkVisibility() && getComputedStyle(e).opacity !== "0";
+  window.words = (s) => $(s).innerText.replace(/\\s+/g, " ").trim();
+  window.until = async (test, ms = 8000) => { const t = performance.now(); while (!test() && performance.now() - t < ms) await wait(15); return !!test(); };
+  window.file = (name, text) => new File([text], name);
+  window.give = async (...files) => {
+    const d = new DataTransfer(); files.forEach((f) => d.items.add(f));
+    performance.clearMarks();
+    dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
+    await until(() => performance.getEntriesByType("mark").some((m) => /page|say/.test(m.name)));
+    await document.fonts.ready;
+    return view();
+  };
+  // What stands in the page and is not ours. A control never clicks a part of the document.
+  window.strangers = () => [...document.body.childNodes].filter((e) => e.nodeType === 1 ? !own.includes(e) : e.nodeType === 3 && e.data.trim());
+  addEventListener("DOMContentLoaded", () => { window.own = [...document.body.children]; window.ownFile = $(".sd-w-file"); });
+  window.clicks = []; { const click = HTMLElement.prototype.click; HTMLElement.prototype.click = function () { if (this.localName === "button") click.call(this); else clicks.push(this === ownFile ? "ours" : this.outerHTML.slice(0, 80)); }; }
+  window.press = (e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  window.dot = () => new Promise((r) => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; c.getContext("2d").fillRect(0, 0, 60, 40); c.toBlob(r); });
+  window.parts = () => strangers().filter((e) => e.nodeType === 1);`;
+
+const lorem = "The ferry leaves at seven, while the harbour is still asleep. Stand on the left side of the deck and look at the lighthouse. ".repeat(3);
+const table = "| a | b | c | d | e | f | g | h |\n|---|---|---|---|---|---|---|---|\n" + "| a long first cell | 1200 | second column | 3400 | third column | 5600 | fourth column | 7800 |\n".repeat(3);
+const LONG = "# A long walk\n\n" + Array.from({ length: 60 }, (_, i) => `## Part ${i + 1}\n\n${lorem}\n\n${i % 9 ? "" : table}\n\n- one ${i}\n- two\n`).join("\n");
+const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://example.com/a), a [mail](mailto:a@example.com) and a [neighbour](other.md).\n\n![The bay](pictures/bay.png)\n\n" + lorem + "\n\n![Far](https://example.com/far.png)\n\n" + (lorem + "\n\n").repeat(12) + "## The end\n\nNot yet.\n\n" + (lorem + "\n\n").repeat(9) + "## The end!\n\nLast.\n";
+
+(async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "sd-web-"));
+  build(out);
+  const site = await serve(out), chrome = await launch();
+
+  // A fresh visitor. walls: see serve.js. before: script that runs ahead of the page
+  async function visit({ walls = "", before = "", phone, reuse, ...size } = {}) {
+    const t = await chrome.tab({ width: 1080, height: 700, ...(reuse ? { context: reuse.context } : {}), ...size });
+    if (phone) {
+      await t.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+      await t.call("Emulation.setTouchEmulationEnabled", { enabled: true });
+    }
+    await t.call("Page.addScriptToEvaluateOnNewDocument", { source: HELP + before });
+    const id = String(++visitors);
+    t.asked = () => site.asked.filter((a) => a.id === id).map((a) => a.url).join(" ");
+    // A step that never answers says which one it was.
+    t.run = (body, ...args) => new Promise((ok, no) => {
+      const late = setTimeout(() => no(new Error("no answer after 90 s: " + body.slice(0, 120))), 90000);
+      t.eval(`(async (...a) => { ${body} })(...${JSON.stringify(args)})`).then(ok, no).finally(() => clearTimeout(late));
+    });
+    t.done = async (what) => { const r = await t.run("return [viol, errs]"); check(what + ": the policy stopped nothing of ours, no error", !r[0].length && !r[1].length, r); await t.close(); };
+    await t.go(site.url + (walls && "/" + walls) + "/" + id + "/read/");
+    return t;
+  }
+  let visitors = 0;
+
+  async function emptyPage() {
+    let t = await visit();
+    let r = await t.run(`return { text: document.body.innerText.trim(), extra: [...document.querySelectorAll("img, svg, nav, ul, a")].filter(seen).length,
+      above: $(".sd-w-empty h1").getBoundingClientRect().top, below: innerHeight - $(".sd-w-empty p:not(.sd-w-touch)").getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth - innerWidth }`);
+    check("1, 2: one sentence and one way to choose a file", /^Drop a Markdown file, and read\.\s+Or choose one\.$/.test(r.text) && !r.extra, r);
+    check("3: more free space below than above", r.below > r.above && r.wide <= 0, r);
+    await t.run("await wait(300)");
+    check("4: the engine is asked for after the page", t.asked().indexOf("engine.js") > t.asked().indexOf("app.js"), t.asked());
+    check("35: no Vietnamese, italic, code or formula font yet", !/-vi|-ext|italic|mono|katex/.test(t.asked()), t.asked());
+    await t.done("empty page");
+    t = await visit({ scripts: false });
+    const doc = await t.call("DOMSnapshot.captureSnapshot", { computedStyles: [] });
+    check("4: the empty page is complete with no script at all", doc.documents[0].layout.text.some((i) => i >= 0 && /and read\./.test(doc.strings[i])), "");
+    await t.close();
+    t = await visit({ phone: true });
+    r = await t.run("return [document.body.innerText.trim(), document.documentElement.scrollWidth - innerWidth]");
+    check("2: a touch device says Open and offers to paste", /^Open a Markdown file, and read\.\s+Choose a file or paste text\.$/.test(r[0]) && r[1] <= 0, r);
+    await t.done("phone");
+  }
+
+  async function sign() {
+    const t = await visit();
+    await t.run("await give(file('a.md', a[0]))", LONG);
+    let r = await t.run(`const d = $(".sd-w-dots"), b = d.getBoundingClientRect(); return { o: getComputedStyle(d).opacity, right: innerWidth - b.right, top: b.top, tools: seen($(".sd-w-tools")),
+      x: b.x + b.width / 2, y: b.y + b.height / 2, last: parts().pop().compareDocumentPosition($(".sd-w-end")) & 4, end: words(".sd-w-end") }`);
+    check("5: at rest three dots, top right, half strength", r.o === "0.5" && r.right < 30 && r.top < 30 && !r.tools, r);
+    check("5: Open another file stands after the last line", r.last && r.end === "Open another file", r);
+    const mouse = (x, y) => t.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    const press = async (key, code, text) => { for (const type of [text ? "keyDown" : "rawKeyDown", "keyUp"]) await t.call("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, ...(type === "keyDown" ? { text } : {}) }); };
+    const state = () => t.run("return [seen($('.sd-w-tools')), $('.sd-w-dots').getAttribute('aria-expanded'), words('.sd-w-tools')].join()");
+    await mouse(r.x, r.y);
+    check("5: the pointer opens Aa, Aa, Open another", (await state()) === "true,true,Aa Aa Open another", await state());
+    await mouse(500, 400);
+    check("5: the pointer away closes it", /^false,false/.test(await state()), await state());
+    await t.run("$('.sd-w-dots').focus()"); await press("Enter", 13, "\r");
+    r = [await state(), await t.run("return document.activeElement.dataset.to")];
+    check("5: Enter opens it, the focus is on the look in use", /^true/.test(r[0]) && r[1] === "ia", r);
+    await press("Escape", 27);
+    r = [await state(), await t.run("return document.activeElement.className")];
+    check("5: Esc closes it and the focus is back on the dots", /^false/.test(r[0]) && r[1] === "sd-w-dots", r);
+    await t.run("$('.sd-w-dots').click()"); await t.click(500, 400);
+    check("5: a tap elsewhere closes it", /^false/.test(await state()), await state());
+    r = JSON.stringify(await t.run("return [...document.querySelectorAll('.sd-w-look')].map((b) => [b.ariaLabel, b.getAttribute('aria-pressed'), getComputedStyle(b).opacity])"));
+    check("12: Quattro is on, both looks have their names", r === '[["Quattro","true","1"],["Magazine","false","0.4"]]', r);
+    r = await t.run("return $('.sd-ql-toolbar, .sd-top, .sd-ol, .sd-xr, .sd-xr-toggle, .sd-present-btn, .sd-bar, .sd-ab, .sd-line-changed')?.outerHTML");
+    check("9: the tools of the Mac preview are off", !r, r);
+    await t.call("Emulation.setEmulatedMedia", { media: "print" });
+    check("paper: only the document is printed", await t.run("return !seen($('.sd-w-nav')) && !seen($('.sd-w-end')) && seen($('.sd-slide h1'))"), "");
+    await t.done("sign");
+  }
+
+  async function widths(look) {
+    const t = await visit({ before: `; localStorage.look = "${look}";` });
+    await t.run("await give(file('a.md', a[0]))", LONG + "\n\n" + "w".repeat(300) + "\n\n```\n" + "c".repeat(300) + "\n```\n\n$$" + "a+".repeat(200) + "b$$\n");
+    const hits = [], sideways = [], place = [];
+    for (const w of [320, 390, 600, 759, 760, 860, 861, 900, 940, 1000, 1280]) {
+      await t.call("Emulation.setDeviceMetricsOverride", { width: w, height: 700, deviceScaleFactor: 1, mobile: false });
+      const r = await t.run(`await wait(30); let hit = 0;
+        const lines = [...document.querySelectorAll(".sd-slide :is(h1, h2, p, li, td, th)")];
+        for (const at of [0, 0.2, 0.5, 0.8, 1]) {
+          scrollTo(0, at * document.documentElement.scrollHeight);
+          const s = $(".sd-w-dots").getBoundingClientRect();
+          for (const e of lines) {
+            const g = document.createRange(); g.selectNodeContents(e);
+            if ([...g.getClientRects()].some((r) => r.right > s.left && r.left < s.right && r.top < s.bottom && r.bottom > s.top)) hit++;
+          }
+        }
+        scrollTo(0, 0); return { hit, lines: lines.length, side: document.documentElement.scrollWidth - innerWidth, fixed: getComputedStyle($(".sd-w-nav")).position === "fixed" }`);
+      if (r.hit || r.lines < 100) hits.push([w, r.hit, r.lines]);
+      if (r.side > 0) sideways.push([w, r.side]);
+      if (r.fixed !== w > 860) place.push(w);
+    }
+    check(`6: the sign lies over no text, 320 to 1280 points, ${look}`, !hits.length, hits);
+    check(`6: up to 860 points it scrolls away, ${look}`, !place.length, place);
+    check(`7: the page never scrolls sideways, ${look}`, !sideways.length, sideways);
+    await t.done("widths " + look);
+  }
+
+  async function documents() {
+    const t = await visit();
+    const where = await t.run("return location.href");
+    await t.run("await give(file('trip.md', a[0]))", TRIP);
+    let r = await t.run(`return { title: document.title, links: [...document.querySelectorAll(".sd-slide a")].map((a) => [a.textContent, a.getAttribute("href"), a.target, a.rel].join("|")),
+      boxes: [...document.querySelectorAll(".sd-gone")].map((b) => b.innerText.replace(/\\s+/g, " ")), add: document.querySelectorAll(".sd-w-add").length }`);
+    check("8: the title is the first heading", r.title === "Three days", r.title);
+    check("30: links", r.links.includes("site|https://example.com/a|_blank|noopener noreferrer") && r.links.some((l) => /^part\|#/.test(l)) && r.links.includes("neighbour|||"), r.links);
+    check("20, 21: a picture that is not there is a box with its name, one on the web with its address", r.boxes.length === 2 && /^bay\.png This picture lies beside your file\. Drop it here too\.$/.test(r.boxes[0]) && /example\.com/.test(r.boxes[1]) && r.add === 1, r.boxes);
+    r = await t.run("press($('.sd-w-add')); $('.sd-w-add').focus(); $('.sd-w-add').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return clicks.join()");
+    check("20: a click or Enter on the box chooses the picture", r === "ours,ours", r);
+    r = await t.run(`scrollTo(0, 500); await wait(50); const p = document.elementFromPoint(innerWidth / 2, 300).closest("p"), y = p.getBoundingClientRect().top;
+      await give(new File([await dot()], "BAY.png", { type: "image/png" })); await until(() => $("img")?.naturalWidth);
+      return { size: $("img")?.naturalWidth, moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, left: document.querySelectorAll(".sd-w-add").length }`);
+    check("20: a dropped picture takes its place and the page does not move", r.size === 60 && Math.abs(r.moved) <= 2 && r.on && r.left === 0, r);
+    r = await t.run(`press($(".sd-slide a[href^='#']")); await wait(100); const h = document.activeElement; return { at: h.getBoundingClientRect().top, is: h.innerText, href: location.href, state: JSON.stringify(history.state) }`);
+    check("31: a link inside the document moves the page, the address stays", r.is === "The end!" && r.at >= 0 && r.at < 700 && r.href === where && r.state === '{"page":1}', r);
+    r = await t.run("const o = [view()]; history.back(); await until(() => view() === 'empty'); o.push(view(), document.title); history.forward(); await until(() => view() === 'page'); o.push(view(), document.title, location.href); return o.join()");
+    check("10: Back is the empty page, Forward the document", r === ["page", "empty", "Spacedown", "page", "Three days", where].join(), r);
+    r = await t.run(`dispatchEvent(new DragEvent("dragenter")); await wait(300); const o = [getComputedStyle($(".sd-w-drop")).opacity, words(".sd-w-drop")];
+      await give(file("next.txt", "No heading here.")); return [...o, document.documentElement.hasAttribute("data-over"), document.title].join("|")`);
+    check("11: a held file fades the text, dropped it opens. 8: no heading, so the name is the title", r === "1|Drop it, and read.|false|next.txt", r);
+    r = await t.run(`await give(file("trip.md", "![](a/b/Bay%20one.PNG)"), new File([await dot()], "bay one.png", { type: "image/png" })); await until(() => $("img")?.naturalWidth); return $("img")?.naturalWidth`);
+    check("19: a file and its picture come together", r === 60, r);
+    r = await t.run("const d = new DataTransfer(); d.setData('text/plain', '# Pasted words'); dispatchEvent(new ClipboardEvent('paste', { clipboardData: d })); await until(() => document.title === 'Pasted words'); return document.title");
+    check("2: pasted text opens", r === "Pasted words", r);
+    await t.done("documents");
+  }
+
+  async function files() {
+    const t = await visit(), names = [];
+    const bytes = (name, list) => t.run("await give(new File([new Uint8Array(a[1])], a[0])); return [view(), view() === 'page' ? $('.sd-slide h1')?.innerText : words('.sd-w-say'), !!$('.sd-w-say button')]", name, list);
+    const b = (s, code) => [...Buffer.from(s, code)];
+    for (const end of ["md", "markdown", "mdown", "mkd", "mdx", "txt", "log", "MD"]) names.push((await bytes("a." + end, b("# T " + end)))[1]);
+    check("16: every Markdown name and other text opens", names.join() === "T md,T markdown,T mdown,T mkd,T mdx,T txt,T log,T MD", names);
+    let r = await bytes("holiday.zip", [80, 75, 3, 4, 0, 0, 7]);
+    check("17: a file that is no text says so and offers another", r.join("|") === "say|holiday.zip is not a text file. Choose a Markdown file. Its name ends in .md.|true", r);
+    r = await bytes("<img src=x onerror=alert(1)>.md", [0, 0]);
+    check("17: a file name is shown as text", r[1].startsWith("<img src=x onerror=alert(1)>.md is not"), r);
+    r = await bytes("a.md", [255, 254, ...b("# Trà đá", "utf16le")]);
+    check("17: UTF-16 with its mark is text", r[1] === "Trà đá", r);
+    r = [(await bytes("a.md", b("# Đảo")))[1], (await bytes("a.md", [35, 32, 67, 97, 102, 233, 32, 128]))[1]];
+    check("18: UTF-8, then Windows-1252", r.join() === "Đảo,Café €", r);
+    r = await t.run("await give(new File([new Uint8Array(20e6 + 1).fill(97)], 'big.md')); return words('.sd-w-say')");
+    check("23: the limit is 20 MB", r === "big.md is very large. Choose a file of up to 20 MB.", r);
+    r = await t.run("await give(file('deep.md', '>'.repeat(60000) + ' deep')); return [view(), $('.sd-w-plain')?.textContent.length].join()");
+    check("24: a document nested too deep is plain text", r === "page,60005", r);
+    r = await t.run(`const slow = file("slow.md", "# Old"), read = slow.arrayBuffer.bind(slow); slow.arrayBuffer = () => wait(300).then(read);
+      const d = { files: [slow] }, e = new Event("drop"); e.dataTransfer = d; dispatchEvent(e);
+      await give(file("new.md", "# New")); await wait(600); return document.title`);
+    check("two files at once: the newest stays, also when the older is slow to read", r === "New", r);
+    r = await t.run("const s = $('.sd-w-say'); await give(file('sums.md', '$x$ '.repeat(a[0]))); await until(() => /large/.test(s.innerText), 30000); return words('.sd-w-say')", 80000);
+    check("a page too large to lay out is not shown", r === "sums.md makes a page too large to show. Choose another file.", r);
+    r = await t.run("return [Object.keys(localStorage), Object.keys(sessionStorage), document.cookie, (await indexedDB.databases()).length, location.href.endsWith('/read/')].join('|')");
+    check("no file leaves a trace on the device", r === "|||0|true", r);
+    check("34: no diagram engine and no formula font so far", !/pele|katex/.test(t.asked()), t.asked());
+    r = await t.run(`await give(file("d.md", "# D\\n\\n\`\`\`mermaid\\nflowchart LR\\n A[One] --> B[Two]\\n\`\`\`\\n\\n$$\\\\frac{1}{2}$$")); await until(() => $(".sd-slide img")?.naturalWidth); await wait(200); await document.fonts.ready;
+      return [$(".sd-slide img")?.naturalWidth > 50, !!$(".katex .vlist > span")?.style.top].join()`);
+    check("34: a diagram and a formula bring theirs, and the formula has its shape", r === "true,true" && /pele\.js/.test(t.asked()) && /katex\//.test(t.asked()), [r, t.asked()]);
+    await t.done("files");
+  }
+
+  async function patience() {
+    const t = await visit({ before: `; { const set = window.setTimeout; window.setTimeout = (f, ms) => set(f, ms === 20000 ? 4000 : ms);
+      const post = Worker.prototype.postMessage, end = Worker.prototype.terminate; window.hang = true; window.ended = 0;
+      Worker.prototype.postMessage = function (m) { if (!hang) post.call(this, m); }; Worker.prototype.terminate = function () { ended++; end.call(this); }; }` });
+    let r = await t.run("const from = performance.now(); give(file('war-and-peace.md', '# x')); await until(() => view() === 'say', 3000); const after = performance.getEntriesByName('sd-w-say')[0].startTime - from; return [after >= 390, view(), words('.sd-w-say'), $('.sd-w-say').classList.contains('sd-w-moving')].join('|')");
+    check("22: after 0.4 s the name and a moving line", r === "true|say|war-and-peace.md Opening.|true", r);
+    r = await t.run("await until(() => ended); const o = [words('.sd-w-say'), ended]; hang = false; await give(file('b.md', '# Next')); return [...o, document.title].join('|')");
+    check("22: then the engine is stopped, and the next file opens", r === "war-and-peace.md takes very long to open. Choose another file.|1|Next", r);
+    await t.done("patience");
+  }
+
+  async function looks() {
+    let t = await visit();
+    await t.run("await give(file('a.md', a[0]))", LONG);
+    let r = await t.run(`scrollTo(0, document.documentElement.scrollHeight / 2); await wait(100);
+      const p = [4, 40, 80, 120].map((y) => document.elementFromPoint(innerWidth / 2, y)?.closest("p, li")).find(Boolean), y = p.getBoundingClientRect().top;
+      $(".sd-w-look[data-to=magazine]").click(); await wait(700);
+      return { moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, kept: localStorage.look, keys: Object.keys(localStorage).join(), pressed: $(".sd-w-look[data-to=magazine]").ariaPressed }`);
+    check("14: another look keeps the place", r.on && Math.abs(r.moved) <= 3 && r.pressed === "true", r);
+    check("13: the choice is kept under the key look", r.kept === "magazine" && r.keys === "look", r);
+    const again = await visit({ reuse: t, before: "; requestAnimationFrame(() => { window.firstLook = document.documentElement.dataset.sdTheme; });" });
+    await again.run("await give(file('a.md', a[0]))", TRIP);
+    r = await again.run("await until(() => window.firstLook); return [window.firstLook, getComputedStyle(document.body).fontFamily]");
+    check("13: it is in force before the first paint", r[0] === "magazine", r);
+    check("15: Magazine loads no font and names the faces of the system", !/fonts\//.test(again.asked()) && /^-apple-system.*Segoe UI.*Roboto/.test(r[1]), [r[1], again.asked()]);
+    await again.done("Magazine"); await t.done("looks");
+    t = await visit();
+    await t.run("await give(file('v.md', '# Plain\\n\\nWords.'))");
+    const plain = t.asked();
+    await t.run("await give(file('v.md', '# Đảo\\n\\nBuổi sáng ở đảo bắt đầu bằng tiếng sóng.')); await wait(200); await document.fonts.ready");
+    check("35: the Vietnamese part comes only with its letters", !/quattro-vi/.test(plain) && /quattro-vi/.test(t.asked()), t.asked());
+    await t.done("Vietnamese");
+  }
+
+  // The open document by itself, for a host that knows the address of the text. No policy here: a
+  // second document in one page would need a second trusted type.
+  async function withAddress() {
+    const t = await visit({ walls: "bare" });
+    const r = await t.run(`const title = await new Promise((shown, failed) => { document.documentElement.dataset.view = "page";
+        SpacedownDocument($(".sd-w-end"), { waiting() {}, shown: (d, title) => shown(title), failed }).open({ name: "a.md", text: "# At home\\n\\n![](img/a.png)\\n\\n[next](../b.md)", base: a[0] + "/docs/x/a.md" }); });
+      return [title, $(".sd-slide img").src, $(".sd-slide a").href].join()`, site.other);
+    check("a document with an address: its pictures and links lie beside it", r === ["At home", site.other + "/docs/x/img/a.png", site.other + "/docs/b.md"].join(), r);
+    await t.close();
+  }
+
+  // One hostile file: what ran, what is still in the page, and whether our controls still work.
+  const LOOK = `await give(file(a[0], a[1])); document.querySelectorAll("details").forEach((d) => { d.open = !d.open; }); await wait(700);
+    const left = parts().flatMap((p) => [p, ...p.querySelectorAll("*")]).filter((e) => /^(script|iframe|object|embed|meta|base|form|link|video|audio)$/.test(e.localName) || [...e.attributes].some((x) => /^on/.test(x.name) ||
+      (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && x.value.split(/\\s+/).some((w) => /^(sd-w-(?!(mouse|touch|add|plain)$)|sd-present$)/i.test(w))))).map((e) => e.outerHTML.slice(0, 90));
+    const ran = window.__pwned || "", d = $(".sd-w-dots").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = $(".sd-w-nav").contains(top);
+    $(".sd-w-dots").click(); const opens = seen($(".sd-w-tools"));
+    clicks.length = 0; $(".sd-w-end button").click(); own[0].querySelector("[data-do]").click();
+    const loose = strangers().some((e) => e.nodeType === 3), ours = clicks.join() === "ours,ours" ? "" : "clicked " + clicks;
+    await give(file("next.md", "# Still here"));
+    const next = strangers().length === 1 && /^Still here$/.test(parts()[0].innerText.trim()), title = document.title;
+    history.back(); await until(() => view() === "empty");
+    const back = strangers().length === 0 && /^Drop a Markdown file, and read\\.\\s+Or choose one\\.$/.test(document.body.innerText.trim());
+    return { ran, left, works: free && opens && !loose && !ours && next && back && title === "Still here", why: JSON.stringify({ free, opens, loose, ours, next, back }) }`;
+  async function attacks(walls) {
+    const jobs = hostile.files(site.other), sum = { ran: [], left: [], broken: [], leaks: 0 }, from = site.leaks.length;
+    await Promise.all(Array.from({ length: 5 }, async () => {
+      for (let f; (f = jobs.shift());) {
+        const t = await visit({ walls }), r = await t.run(LOOK, f.name, f.text).catch((e) => ({ ran: "", left: [], works: false, why: e.message }));
+        if (r.ran) sum.ran.push(f.name + " " + r.ran);
+        if (r.left.length) sum.left.push(f.name + " " + r.left[0]);
+        if (!r.works) sum.broken.push(f.name + " " + (r.why || ""));
+        await t.close();
+      }
+    }));
+    return { ...sum, leaks: site.leaks.slice(from) };
+  }
+
+  try {
+    await Promise.all([emptyPage(), sign(), widths("ia"), widths("magazine"), documents(), files(), patience(), looks()]);
+    check("21: no request went to another host", !site.leaks.length, site.leaks);
+    await withAddress();
+    // One set of walls after the other, so that a leak is counted for the walls that stood.
+    const wrong = (r) => r.ran.length + r.leaks.length;
+    let r = await attacks("");
+    check("32: all walls: nothing runs, nothing leaves, nothing is left, the controls work", !wrong(r) && !r.left.length && !r.broken.length, r);
+    r = await attacks("bare");
+    check("32: the cleaning alone holds", !wrong(r) && !r.left.length && !r.broken.length, r);
+    r = await attacks("raw");
+    check("32: the policy and the page alone: nothing runs, nothing leaves", !wrong(r), r);
+    r = await attacks("none");
+    check("32: control: with both walls down the attacks work", r.ran.length && r.leaks.length >= 5, r);
+    console.log(`with both walls down: scripts of ${r.ran.length} files ran, ${r.leaks.length} requests left`);
+  } catch (e) { check("the test ran to its end", false, String(e.stack || e)); }
+  chrome.close(); site.close();
+  fs.rmSync(out, { recursive: true, force: true });
+  console.log(bad ? `web page: ${bad} of ${n} FAILED` : `web page: all ${n} passed`);
+  process.exitCode = bad ? 1 : 0;
+})();

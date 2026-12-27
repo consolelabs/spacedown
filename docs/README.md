@@ -43,6 +43,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | [dev/testing.md](dev/testing.md) | Test tiers, what CI runs and what stays local, skips, bash 3.2, known failures |
 | [decisions/0001-agpl-and-paid-feature-gate.md](decisions/0001-agpl-and-paid-feature-gate.md) | ADR 0001: AGPL, the one paid-feature gate, the offline Ed25519 license file, the license ask |
 | [contract-r1.md](contract-r1.md) | The release 1 contract: the render core's hooks and settings, which files are frozen, which part owns which section |
+| [../web/README.md](../web/README.md) | The page that opens a Markdown file in the browser: parts, build, safety, header block |
 | [verification/README.md](verification/README.md) | How to write a proof file |
 | [../assets/REFRESH.md](../assets/REFRESH.md) | Where the vendored stylesheet and highlight.js come from and how to refresh them |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Licenses of bundled third-party code and fonts |

@@ -63,6 +63,7 @@ integrations/
   safari/shared/                  settings code shared by the app and the extension
   safari/helper/                  the XPC render helper for the Safari extension
   extension/, finder-app/         the Chromium drop extension and the Finder "Open With" app (integrations/README.md)
+web/                              the page that opens a Markdown file in the browser (web/README.md)
 scripts/                          build helpers, release, screenshots, store listing
 tests/                            smoke.sh, unit tests, fixtures (fixture/, fixtures/)
 site/                             the landing page

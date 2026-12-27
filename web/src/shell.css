@@ -1,0 +1,88 @@
+/* shell.css: the few things around the page. The page itself has the look of the Mac preview:
+   integrations/safari/quick-look/Resources. Colors come from the tokens of the look. */
+:root {
+  --sd-w-soft: color-mix(in srgb, var(--ql-ink) 66%, var(--ql-paper));
+  --sd-w-hair: color-mix(in srgb, var(--ql-ink) 16%, var(--ql-paper));
+}
+[hidden],
+[data-view="empty"] body > :not(.sd-w-empty),
+[data-view="say"] body > :not(.sd-w-say),
+[data-view="page"] body > :is(.sd-w-empty, .sd-w-say) { display: none !important; }
+/* Words for a mouse or for a finger. */
+.sd-w-touch { display: none; }
+@media (hover: none) { .sd-w-touch { display: revert; } .sd-w-mouse { display: none; } }
+
+:is(.sd-w-nav, .sd-w-end, .sd-w-empty, .sd-w-say) button { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:is(.sd-w-nav, .sd-w-end, .sd-w-empty, .sd-w-say) button:focus-visible { outline: 2px solid var(--sd-w-soft); outline-offset: 5px; border-radius: 2px; }
+
+/* One sign of three dots in the corner, as in the Mac preview. The looks and the way to another
+   file open from it. */
+.sd-w-nav {
+  position: fixed;
+  z-index: 11;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  border-radius: 10px;
+  font: 13px/1 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+.sd-w-nav button { color: var(--ql-ink); border-radius: 6px; padding: 7px 10px; }
+.sd-w-nav .sd-w-dots { position: relative; padding: 0 9px; letter-spacing: 2px; font-size: 10px; line-height: 32px; opacity: .5; }
+.sd-w-dots::before { content: ""; position: absolute; inset: -6px; } /* 44 points for a finger */
+.sd-w-tools { display: none; align-items: center; gap: 2px; }
+.sd-w-nav .sd-w-look { font-size: 15px; opacity: .4; }
+.sd-w-nav .sd-w-look[data-to="ia"] { font-family: "Spacedown Quattro", ui-monospace, monospace; }
+.sd-w-nav .sd-w-look:is([aria-pressed="true"], :hover) { opacity: 1; }
+.sd-w-nav[data-open] { background: color-mix(in srgb, var(--ql-ink) 5%, var(--ql-paper)); }
+.sd-w-nav[data-open] .sd-w-tools { display: flex; }
+.sd-w-nav[data-open] .sd-w-dots { display: none; }
+@media (max-width: 860px) { .sd-w-nav { position: absolute; } }
+@media (max-width: 600px) { .sd-w-nav[data-open] { height: 44px; } .sd-w-nav[data-open] button { padding-block: 13px; } }
+
+.sd-w-end { margin-top: 5rem; color: var(--sd-w-soft); font-size: .86em; }
+.sd-w-end button { text-decoration: underline; text-decoration-color: var(--sd-w-hair); text-underline-offset: .28em; padding: .5em 0; }
+.sd-w-end button:hover { color: var(--ql-ink); }
+@media screen and (min-width: 760px) {
+  [data-sd-theme="magazine"] body:has(> .sd-slide > h2) > .sd-w-end { padding-left: var(--ql-side); }
+}
+
+/* The empty page, and the sentences of ours: above the middle of the window. */
+:is([data-view="empty"], [data-view="say"]) body { max-width: none; padding: 0; margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; }
+.sd-w-empty, .sd-w-say { align-self: center; justify-self: center; box-sizing: border-box; width: min(36.5rem, 100vw - 44px); padding-bottom: 14vh; }
+:is(.sd-w-empty, .sd-w-say) h1 { font-size: 2em; line-height: 1.22; margin: 0 0 .55em; letter-spacing: -.02em; overflow-wrap: anywhere; }
+:is(.sd-w-empty, .sd-w-say) p { margin: 0; color: var(--sd-w-soft); }
+:is(.sd-w-empty, .sd-w-say) button { color: var(--ql-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-decoration-thickness: 1px; text-underline-offset: .22em; }
+:is(.sd-w-empty, .sd-w-say) button:hover { text-decoration-color: currentColor; }
+@media (max-width: 600px) { :is(.sd-w-empty, .sd-w-say) h1 { font-size: 1.75em; } }
+.sd-w-moving::after {
+  content: "";
+  display: block;
+  width: 7rem;
+  height: 1px;
+  margin-top: 1.6em;
+  background: linear-gradient(90deg, transparent, var(--ql-ink), transparent) 0 0 / 50% 100% no-repeat, var(--sd-w-hair);
+  animation: sd-w-moving 1.4s ease-in-out infinite alternate;
+}
+@keyframes sd-w-moving { to { background-position: 100% 0, 0 0; } }
+
+/* A file is held over the window: the text fades, one line says what will happen. */
+.sd-w-drop { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; background: color-mix(in srgb, var(--ql-paper) 96%, transparent); opacity: 0; pointer-events: none; transition: opacity .18s; }
+.sd-w-drop p { font: 500 1.5em/1.3 var(--ql-head-font); color: var(--ql-ink); margin: 0 0 12vh; }
+[data-over] .sd-w-drop { opacity: 1; }
+:is(.sd-w-empty, .sd-w-say) p { transition: opacity .18s; }
+[data-over] :is(.sd-w-empty, .sd-w-say) p { opacity: 0; }
+
+/* The box of a picture that lies beside the file is the place to add it. */
+body .sd-gone.sd-gone { border: 0; background: var(--ql-code-bg); padding: 1.1em 1.25em; }
+.sd-w-add { cursor: pointer; }
+.sd-w-add:focus-visible { outline: 2px solid var(--sd-w-soft); outline-offset: 3px; }
+.sd-w-add i { font-style: normal; }
+.sd-w-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media print { .sd-w-nav, .sd-w-end, .sd-w-drop { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sd-w-drop, .sd-w-empty p, .sd-w-say p { transition: none; } .sd-w-moving::after { animation: none; } }

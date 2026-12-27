@@ -70,5 +70,6 @@ The spacedown CLI runs pandoc and entr as separate programs and includes none of
 | Font | Where it lives | License | Upstream |
 |---|---|---|---|
 | iA Writer Quattro V, iA Writer Mono V (upright and italic) | `assets/fonts/ia/*.ttf`, license text in `assets/fonts/ia/LICENSE.md` | SIL Open Font License 1.1, Copyright (c) 2018 Information Architects Inc. with Reserved Font Name "iA Writer"; based on IBM Plex, Copyright (c) 2017 IBM Corp. | https://github.com/iaolo/iA-Fonts |
+| Spacedown Quattro, Spacedown Mono: parts of the two fonts above, cut and renamed by `web/fonts/make.py`, because the reserved name stays with the originals | `web/fonts/*.woff2` | SIL Open Font License 1.1, as above | https://github.com/iaolo/iA-Fonts |
 
 The four files are embedded as base64 data URIs into the Quick Look reading skin at build time (`scripts/build-ql-skin`), because the sandboxed Quick Look webview cannot load installed fonts. The browser themes `ia` and `paper` name the fonts by family and do not embed them. `spacedown docx` sets documents in IBM Plex Sans and IBM Plex Mono (SIL OFL 1.1, IBM Corp.) by name and ships no Plex files.

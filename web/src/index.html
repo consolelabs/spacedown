@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Spacedown, a page that reads a Markdown file. Nothing you open here leaves your device.
+     Free software, AGPL-3.0-only. Source: https://github.com/consolelabs/spacedown
+     The licenses of everything this page loads: licenses.txt -->
+<html lang="en" data-view="empty" data-sd-theme="ia" data-sd-appearance="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Spacedown</title>
+<!-- styles -->
+<script src="document.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<nav class="sd-w-nav" aria-label="Look and files">
+  <button class="sd-w-dots" type="button" aria-label="Look and files" aria-expanded="false">•••</button>
+  <span class="sd-w-tools">
+    <button class="sd-w-look" type="button" data-to="ia" aria-label="Quattro">Aa</button>
+    <button class="sd-w-look" type="button" data-to="magazine" aria-label="Magazine">Aa</button>
+    <button type="button" data-do="choose">Open another</button>
+  </span>
+</nav>
+<div class="sd-w-empty">
+  <h1><span class="sd-w-mouse">Drop</span><span class="sd-w-touch">Open</span> a Markdown file, and read.</h1>
+  <p class="sd-w-mouse">Or <button type="button" data-do="choose">choose one</button>.</p>
+  <p class="sd-w-touch"><button type="button" data-do="choose">Choose a file</button> or <button type="button" data-do="paste">paste text</button>.</p>
+</div>
+<div class="sd-w-say" role="status"><h1></h1><p></p></div>
+<input id="sd-present" type="checkbox" hidden>
+<!-- the document goes here: its sections are children of the body, as in the Mac preview -->
+<footer class="sd-w-end"><button type="button" data-do="choose">Open another file</button></footer>
+<div class="sd-w-drop" aria-hidden="true"><p>Drop it, and read.</p></div>
+<input class="sd-w-file" type="file" multiple hidden>
+</body>
+</html>
