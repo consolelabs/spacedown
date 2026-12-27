@@ -150,6 +150,8 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   const top = "return [...root.querySelectorAll('.sd-slide p')].find((e) => e.getBoundingClientRect().bottom > 5).textContent.slice(0, 11)", first = await p.ours(top);
   await p.click(".sd-w-dots"); await wait(300);
   assert.strictEqual(await p.ours("return root.querySelector('.sd-w-tools').innerText.replace(/\\s+/g, ' ').trim()"), "Aa Aa Save as .md Original");
+  await p.click(".sd-w-dots"); await wait(300);
+  assert.strictEqual(await p.ours("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"), true, "a second click on the dots chose something");
   await p.click("[data-to=magazine]"); await wait(700);
   assert.strictEqual(await p.ours("return root.querySelector('html').dataset.sdTheme"), "magazine");
   assert.strictEqual(await p.ours(top), first);

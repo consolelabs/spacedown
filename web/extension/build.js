@@ -25,7 +25,7 @@ const SHELL = `<nav class="sd-w-nav" aria-label="Look and page">
   </span>
   <button class="sd-w-dots" type="button" aria-label="Look and page" aria-expanded="false">\u2022\u2022\u2022</button>
 </nav>
-<div class="sd-w-say" role="status"><h1></h1><p></p></div>
+<div class="sd-w-say" role="status"><h1></h1><p></p><button type="button" data-do="back">Back to the original</button></div>
 <p class="sd-w-by"></p>
 <input id="sd-present" type="checkbox" hidden>
 <footer class="sd-w-end"></footer>`;

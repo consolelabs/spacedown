@@ -184,7 +184,7 @@ self.spacedown = (function () {
         });
       },
       failed: function (d, why) {
-        say(doc.name + ({ slow: " takes very long to open.", large: " is too large to show." }[why] || " cannot be opened now."), "Press the icon to go back.");
+        say(doc.name + ({ slow: " takes very long to open.", large: " is too large to show." }[why] || " cannot be opened now."), "");
       }
     });
     setLook(look);

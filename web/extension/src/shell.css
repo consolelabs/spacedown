@@ -18,6 +18,10 @@ dialog::backdrop { display: none; }
 /* The three dots stay where they are when their row opens. */
 .sd-w-nav[data-open] .sd-w-dots { display: block; }
 
+/* When the engine hangs the icon cannot answer: this button needs nobody else. */
+.sd-w-say p:not(:empty) { margin-bottom: .9em; }
+.sd-w-say.sd-w-moving button { display: none; }
+
 /* Who wrote the article, when and where: one quiet line above its title. */
 .sd-w-by { margin: 0 0 1.4em; color: var(--sd-w-soft); font-size: .86em; }
 .sd-w-by:empty { display: none; }
