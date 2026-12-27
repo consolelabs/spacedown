@@ -60,11 +60,10 @@ the new `katex.min.js` and `katex.min.css` from the upstream `dist/` into that R
 `integrations/build-safari.sh` ships that file inside the Quick Look extension; the bundled CLI reads the same file, so the app
 carries the fonts once. In a checkout the CLI inlines the fonts from `assets/katex/fonts` at render time.
 
-## highlight.js (Quick Look only)
+## highlight.js
 
 `integrations/safari/quick-look/Resources/highlight.min.js` plus `hljs-theme.css` give the Quick Look
-panel the syntax colors the pandoc path already had from `--syntax-highlighting tango`. The browser
-path does not use them, since pandoc still highlights there.
+panel and the browser page their syntax colors.
 
 Upstream is highlight.js 11.11.1 (BSD-3-Clause), fetched 2026-08-25 from cdnjs: the `highlight.min.js`
 bundle plus the `github` and `github-dark` theme stylesheets, at
@@ -77,9 +76,9 @@ committing, so a bump cannot quietly ship altered bytes:
 sha512-EBLzUL8XLl+va/zAsmXwS7Z2B1F9HUHkZwyS/VKwh3S7T/U0nF4BaU29EP/ZSf6zgiIxYAnKLu6bJ8dqpmX5uw==
 ```
 
-`hljs-theme.css` is the light theme verbatim, then the dark theme wrapped in
-`@media (prefers-color-scheme: dark)`, then two rules that drop the themes' own `.hljs` background so
-the code block keeps md-style's chrome. Rebuild the file that way after any upstream bump, then run
+`hljs-theme.css` names the parts of the code and takes each color from a token (`--hl-word`, `--hl-string`
+and so on). The light values stand in that file, the dark ones in `ql-settings.css`. After an upstream bump,
+compare the class names with the new theme files, then run `node tests/hljs-bundle-test.js` and
 `node integrations/safari/quick-look/test-render.js`.
 
 ## Skim word lists (`EN_WORDS`, `CJK_CHARS` in `skim-surprise.html`)

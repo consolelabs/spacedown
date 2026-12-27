@@ -92,7 +92,7 @@
   // The passages of html, in order: { print, n, tag, attrs, at, inside, own, end, lists, quotes }.
   //   n        which start tag of a passage element it is, to find it again in a live page
   //   at, end  the element; inside: after its start tag; own: where its own text ends
-  //   lists, quotes  how many of them it stands in
+  //   lists, quotes  how many of them it stands in; a list with numbers counts 1.1, as it is wider
   // A list item is one passage, with its first paragraph. A block further down in the item
   // (a paragraph, code, an inner list) is not part of it. All text in a table row is the row.
   // The label of a callout ("Note") belongs to the first passage of the callout.
@@ -116,7 +116,7 @@
         p.end = end;
         if (!p.own) p.own = at;
       }
-      if (o.tag === "ul" || o.tag === "ol") lists--;
+      if (o.tag === "ul" || o.tag === "ol") lists -= o.tag === "ol" ? 11 : 10;
       if (o.tag === "blockquote") { quotes--; label = null; }
     }
     // Close the last open tag of this name, and what is still open in it.
@@ -186,7 +186,7 @@
       var firstParagraph = item && !up.own && tag === "p" && !/\S/.test(up.text);
       if (item && !up.own && !firstParagraph) up.own = at;
       if (BOX[tag]) {
-        if (tag === "ul" || tag === "ol") lists++;
+        if (tag === "ul" || tag === "ol") lists += tag === "ol" ? 11 : 10;
         if (tag === "blockquote") quotes++;
         start(tag, -1, null);
         continue;
@@ -200,7 +200,7 @@
         up.tag = tag; up.attrs = attrs; up.n = n; up.at = at; up.inside = from;
       } else if (!up || item) {
         passage = { n: n, tag: tag, attrs: attrs, at: at, inside: from, own: 0, end: 0,
-          lists: lists, quotes: quotes, text: "", label: "" };
+          lists: lists / 10, quotes: quotes, text: "", label: "" };
         if (label) { passage.label = label.text; label.text = ""; label = null; }
         else if (tag === "p" && /\sclass="sd-callout-head"/.test(attrs)) label = passage;
         all.push(passage);
@@ -320,10 +320,14 @@
   var WORD = AT + '{content:"New";position:absolute;overflow:hidden;font-size:1px;line-height:1;' +
     "text-indent:0;color:transparent;pointer-events:none}";
   var BAR = "width:3px;border-radius:2px;background:var(--sd-new)";
-  var LIGHT = "--sd-new:#1f7ae0", DARK = "--sd-new:#6cb2ff";
-  var COLOURS = ":root{" + LIGHT + "}" +
-    '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + DARK + "}}" +
-    ':root[data-sd-appearance="dark"]{' + DARK + "}";
+  var LIGHT = "--sd-new:color-mix(in srgb,#1f7ae0 62%,var(--ql-ink))", DARK = LIGHT.replace("#1f7ae0", "#6cb2ff");
+  function scheme(light, dark) {
+    return ":root{" + light + '}@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + dark + "}}" +
+      ':root[data-sd-appearance="dark"]{' + dark + "}";
+  }
+  // Safari before 16.2 mixes no colors.
+  var COLOURS = scheme(LIGHT, DARK) + "@supports not (color:color-mix(in srgb,red,red)){" + scheme("--sd-new:#1f7ae0", "--sd-new:#6cb2ff") + "}" +
+    ":root{--sd-dots:var(--sd-new)}p.sd-line a{color:var(--sd-new)}";
   // The jump from the line on top must not end under the toolbar.
   var JUMP = '[data-sd-new],[id^="sd-new"]{scroll-margin-top:4rem}';
 
@@ -333,10 +337,11 @@
   function previewCss(fresh) {
     var depths = {};
     fresh.forEach(function (p) { depths[p.lists + "-" + p.quotes] = p; });
-    // The indents of ql-reading.css: a list 2.2em, a quote 1em and its line.
+    // The indents of ql-reading.css: a list --ql-list, one with numbers 1.1 of it, a quote 1.15em and its line. In rem, because the
+    // bar has a letter size of 1px.
     var indents = Object.keys(depths).map(function (key) {
       var p = depths[key];
-      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * 2.2rem + " + p.quotes + " * (1rem + 1px))}";
+      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * var(--ql-list) * 1rem + " + p.quotes + " * (1.15rem + 2px))}";
     }).join("");
     return [COLOURS, JUMP, indents, WORD,
       "[data-sd-new]:not(tr),tr[data-sd-new]>:first-child{position:relative}",
@@ -386,6 +391,11 @@
     }
   }
 
+  // Magazine keeps a margin for its headings, so the text can start further in than its section.
+  function textLeft(root, win) {
+    return root.getBoundingClientRect().left + parseFloat(win.getComputedStyle(root).paddingLeft);
+  }
+
   function drawBars(doc, marked) {
     var win = doc.defaultView, layer = doc.createElement("div");
     layer.className = "sd-new-bars";
@@ -396,7 +406,7 @@
     function place() {
       var origin = layer.getBoundingClientRect();
       var boxes = marked.map(function (x) {
-        var r = x.el.getBoundingClientRect(), top = r.top, bottom = r.bottom, left = x.root.getBoundingClientRect().left;
+        var r = x.el.getBoundingClientRect(), top = r.top, bottom = r.bottom, left = textLeft(x.root, win);
         if (x.inner) bottom = x.inner.getBoundingClientRect().top - parseFloat(win.getComputedStyle(x.inner).marginTop);
         for (var up = x.el.parentElement; up && up !== x.root; up = up.parentElement) {
           var box = up.getBoundingClientRect();
@@ -473,7 +483,7 @@
       word.setAttribute("data-sd-new", "");
       if (!head) return;
       x.head = true;
-      var table = x.el.closest("table"), left = word.getBoundingClientRect().left - x.root.getBoundingClientRect().left;
+      var table = x.el.closest("table"), left = word.getBoundingClientRect().left - textLeft(x.root, doc.defaultView);
       if (table.scrollWidth <= table.clientWidth + 1) word.style.setProperty("--sd-new-in", Math.max(0, left) + "px");
     });
     drawBars(doc, marked.filter(function (x) { return !x.head; }));

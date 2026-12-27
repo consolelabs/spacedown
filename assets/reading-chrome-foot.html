@@ -851,7 +851,7 @@
     if (e.key === "[" && !e.metaKey && !e.ctrlKey && !e.altKey) {
       var ae = document.activeElement;
       var editable = ae && (ae.isContentEditable ||
-        /^(input|textarea|select)$/i.test(ae.tagName));
+        /^(input|textarea|select)$/i.test(ae.tagName) && !ae.classList.contains("sd-switch"));
       if (!editable && doc.classList.contains("sd-has-toc")) {
         e.preventDefault(); toggleToc(); return;
       }
@@ -859,7 +859,7 @@
     // reading mode toggle: bare "s" turns the last-used mode on or off, same guards as "["
     if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey) {
       var se = document.activeElement;
-      var typing = se && (se.isContentEditable || /^(input|textarea|select)$/i.test(se.tagName));
+      var typing = se && (se.isContentEditable || /^(input|textarea|select)$/i.test(se.tagName) && !se.classList.contains("sd-switch"));
       if (!typing) { e.preventDefault(); toggleLastMode(); return; }
     }
     if (!(e.metaKey || e.ctrlKey)) return;

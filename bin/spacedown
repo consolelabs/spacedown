@@ -21,7 +21,7 @@
 
 set -euo pipefail
 
-VERSION="1.5.0"
+VERSION="1.6.0"
 
 # Resolve this script's own directory, following symlinks (it is symlinked onto
 # PATH at ~/.local/bin/spacedown). Used to locate the bundled assets/.
@@ -40,11 +40,11 @@ SELF="${SCRIPT_DIR}/$(basename "$_src")"
 #   vscode-preview-head.html    the VSCodium / VS Code Markdown preview look (assets/REFRESH.md)
 #   reading-chrome-head/foot    outline sidebar + zoom + copy-source + reading modes
 #   skim-surprise.html          optional engine for the "Skim" reading mode
-#   ia-theme.css tm-theme.css paper-theme.css   the reading themes; each is one plain .css file
-#       so the SAME file also works as a VS Code / VSCodium `markdown.styles` entry
+#   ia-theme.css tm-theme.css paper-theme.css   the themes for VS Code / VSCodium (`markdown.styles`);
+#       the page has the look of the preview: ql-reading.css and ql-settings.css of the core
 #   cli-base.css                the plain browser page those sheets are written on top of
 #   katex/fonts                 the KaTeX fonts, inlined as data: URIs on a page with math
-#   fonts/ia                    the iA Writer fonts (SIL OFL), inlined by the ia and paper themes
+#   fonts/ia                    the iA Writer fonts (SIL OFL), inlined in the modes that use them
 #   livereload-foot.html        --watch only: a poll script injected into the page
 RENDER_JS="${SCRIPT_DIR}/../assets/sd-cli-render.js"
 # The Quick Look core: the repo copy in a checkout, the app's own extension when this CLI is
@@ -65,7 +65,7 @@ spacedown: render markdown (with LaTeX via KaTeX) to HTML; optionally open in br
 Usage:
   spacedown docx <file> [-o out.docx]
   spacedown <file> [--out PATH] [--no-open] [--watch] [--title STR]
-                    [--font-mode ia|tm|paper|read|mono] [--standalone | --no-standalone]
+                    [--font-mode ia|magazine|tm|paper|read|mono] [--standalone | --no-standalone]
                     [--shot PNG [--shot-width N] [--shot-height N] [--offline]]
                     [--lint-json FILE] [--help] [--version]
   spacedown mcp
@@ -105,9 +105,9 @@ Flags:
                     {"rules":[...],"sentenceWordLimit":N,"findings":[{"rule","line",
                     "excerpt","message"}]}. line is null when the source line is not found.
                     Not with a <dir>.
-  --font-mode MODE  ia (default): iA Writer's Quattro reading look, set in the
-                    free iA Writer Quattro and Mono fonts (system fonts when
-                    those are not installed). tm: serif reading look ported
+  --font-mode MODE  ia (default): Quattro, set in the free iA Writer
+                    Quattro and Mono fonts. magazine: the system font,
+                    section headings in the margin. tm: serif reading look ported
                     from thinkingmachines.ai. paper: warm paper theme in the
                     iA Writer fonts. mono: full editor fidelity (mirrored
                     monospace everywhere). read: proportional serif prose for
@@ -117,7 +117,7 @@ Flags:
 
 Env:
   SPACEDOWN_THEME_CSS=FILE  a plain CSS theme that replaces the CSS of the active
-                    ia, tm or paper mode (same contract as assets/ia-theme.css).
+                    ia, magazine, tm or paper mode (assets/ia-theme.css is one).
                     read and mono are unaffected.
   SPACEDOWN_EMBED_IMAGES=0  keep image paths as written. By default a local image
                     (relative or absolute path, up to 5 MB) is embedded as a data: URI
@@ -312,12 +312,12 @@ SHOT_W=1300
 SHOT_H=1100
 OFFLINE=0
 LINT_JSON=""
-# Body font mode: "ia" (default), "tm" and "paper" = reading themes; "mono" = full editor
+# Body font mode: "ia" (default), "magazine", "tm" and "paper" = reading themes; "mono" = full editor
 # fidelity (mirrored mono everywhere); "read" = proportional serif. Override default via
 # $SPACEDOWN_FONT_MODE. It becomes the core's `theme` setting; the app's stored theme is not read.
 FONT_MODE="${SPACEDOWN_FONT_MODE:-ia}"
-FONT_MODE_RE='^(ia|tm|paper|read|mono)$'
-FONT_MODE_MSG="--font-mode must be 'ia', 'tm', 'paper', 'read', or 'mono'"
+FONT_MODE_RE='^(ia|magazine|tm|paper|read|mono)$'
+FONT_MODE_MSG="--font-mode must be 'ia', 'magazine', 'tm', 'paper', 'read', or 'mono'"
 
 if [[ $# -eq 0 ]]; then
   usage >&2

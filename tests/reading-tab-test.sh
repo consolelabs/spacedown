@@ -66,8 +66,7 @@ check(ReadingSample(resources: URL(fileURLWithPath: "/nowhere")).html(settings: 
 // The sample as it stands in the tab, measured in a web view that is never on the screen.
 NSApplication.shared.setActivationPolicy(.prohibited)
 let zoom = 0.58, seen = NSSize(width: 492, height: 260)
-let web = WKWebView(frame: NSRect(origin: .zero, size: seen))
-web.pageZoom = zoom
+let web = WKWebView(frame: NSRect(x: 0, y: 0, width: seen.width / zoom, height: seen.height / zoom))
 func measure(_ html: String, _ script: String) -> Double {
     var value = -1.0, done = false
     web.loadHTMLString(html, baseURL: nil)
@@ -80,22 +79,77 @@ func measure(_ html: String, _ script: String) -> Double {
 for theme in ThemeOption.all {
     var settings: [String: Any] = off
     settings["theme"] = theme.id
-    // With each cell on one line: more than the text column, and no more than the window less 29 points on each side.
-    let html = sample.html(settings: settings) ?? "", text = measure(html, "document.querySelector('p').clientWidth")
-    let table = measure(html, """
-    var t = document.querySelector('table');
-    t.style.cssText = 'display: table; width: max-content; max-width: none';
-    t.querySelectorAll('th, td').forEach(function (c) { c.style.cssText = 'min-width: 0 !important; white-space: nowrap'; });
-    t.getBoundingClientRect().width
-    """)
-    check(text > 0 && table > text && table <= Double(seen.width) / zoom - 58,
-          "\(theme.name): the table needs more than the text column and fits the window (\(Int(table)), text \(Int(text)))")
+    // The row "Wide tables" changes the sample in every theme, and never cuts the table.
+    let wide = sample.html(settings: ["theme": theme.id]) ?? "", narrow = sample.html(settings: ["theme": theme.id, "wideTables": false]) ?? ""
+    let sizes = [wide, narrow].flatMap { html in ["width", "height"].map { measure(html, "document.querySelector('table').getBoundingClientRect().\($0)") } }
+    let past = measure(wide, "(t => Math.max(t.scrollWidth - t.clientWidth, t.getBoundingClientRect().right - innerWidth))(document.querySelector('table'))")
+    check(sizes[0] > sizes[2] && sizes[1] < sizes[3] && past <= 0,
+          "\(theme.name): the table takes the window, all of it to be seen (\(sizes.map { Int($0) }), past the edge \(Int(past)))")
     let edge = Double(seen.height) / zoom
     let tops = [settings, ["theme": theme.id], ["theme": theme.id, "topLine": false]].map {
         measure(sample.html(settings: $0) ?? "", "document.querySelector('h2').getBoundingClientRect().top")
     }
     check(tops.allSatisfy { $0 >= edge }, "\(theme.name): no heading is cut at the lower edge (\(tops.map { Int($0) }), edge \(Int(edge)))")
 }
+
+// The two looks in General: a small page each, drawn by the render core.
+let offered = { (stored: String) in ThemeOption.shown(with: stored).map { $0.name } }
+check(offered("ia") == ["Quattro", "Magazine"] && offered("magazine") == ["Quattro", "Magazine"], "two looks for everybody: Quattro and Magazine")
+check(ThemeOption.all.dropFirst(2).allSatisfy { offered($0.id) == ["Quattro", "Magazine", $0.name] }, "an older theme is the third, for somebody who uses it")
+store.set("magazine", forKey: "theme")
+check(SettingsModel().theme == "magazine", "Magazine is read back from the store")
+store.set("paper", forKey: "theme")
+let chooser = SettingsModel()
+let third = { ThemeOption.shown(with: chooser.themeAtOpen).dropFirst(2).map { $0.id } }
+check(chooser.theme == "paper" && third() == ["paper"], "a stored older theme is kept and offered")
+chooser.theme = "magazine"
+chooser.reload()
+check(store.string(forKey: "theme") == "magazine" && third() == ["paper"], "a choice is stored at once, and the older theme stays while the window is open")
+chooser.theme = "paper"
+chooser.restoreDefaults(keys: SettingsModel.generalKeys)
+check(chooser.theme == "ia" && third() == ["paper"], "also after Restore defaults")
+chooser.reload(opening: true)
+check(chooser.theme == "ia" && third().isEmpty, "the next time the window opens there are two")
+store.set("mono", forKey: "theme")
+chooser.reload()
+check(third() == ["mono"], "the theme in use always has a page, also when it was set elsewhere")
+store.removeObject(forKey: "theme")
+for (window, themes) in [(780.0, Array(ThemeOption.all.prefix(2))), (860.0, ThemeOption.all)] {
+    web.frame.size = NSSize(width: window, height: window * 0.725)
+    for theme in themes {
+        let html = sample.look(theme.id, appearance: "light") ?? "", name = "\(theme.name), \(Int(window)) wide"
+        let end = measure(html, "Math.max(...[...document.querySelectorAll('section *')].map(e => e.getBoundingClientRect().bottom)) / innerHeight")
+        let start = measure(html, "document.querySelector('h1').getBoundingClientRect().top / innerHeight")
+        let tools = measure(html, "[...document.body.children].filter(e => !e.matches('section') && e.getClientRects().length).length")
+        let side = measure(html, "document.querySelector('section p').getBoundingClientRect().left - document.querySelector('h2').getBoundingClientRect().left")
+        check(html.contains("data-sd-theme=\"\(theme.id)\"") && tools == 0 && start > 0.05 && end > 0.7 && end < 0.96,
+              "\(name): the whole text and no tools on its small page (\(Int(start * 100)) to \(Int(end * 100)) percent)")
+        check((side > 100) == (theme.id == "magazine"), "\(name): headings stand \(side > 100 ? "in the margin" : "over the text")")
+    }
+}
+
+// The choice as it stands in General.
+func every(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(every) }
+func general(_ model: SettingsModel, _ check: SpaceBarCheck) -> NSView {
+    let view = NSHostingView(rootView: GeneralSettingsView(model: model, spaceBar: SpaceBarModel(check: check), sample: sample))
+    let room = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+    room.isReleasedWhenClosed = false
+    room.contentView = view
+    view.layoutSubtreeIfNeeded()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    return view
+}
+for (stored, count) in [("ia", 2), ("paper", 3)] {
+    store.set(stored, forKey: "theme")
+    store.set("dark", forKey: "appearance")
+    let model = SettingsModel()
+    let view = general(model, SpaceBarCheck(answer: .another, checkedAt: Date())), all = every(view)
+    let widths = all.compactMap { ($0 as? WKWebView).map { Int($0.convert($0.bounds, to: view).width.rounded()) } }
+    check(widths.count == count && Set(widths) == [count == 2 ? 236 : 153], "\(stored): \(count) pages of one size side by side (\(widths))")
+    let end = all.dropFirst().map { $0.convert($0.bounds, to: view).maxY }.max() ?? 0
+    check(CommandLineTool.isBundled && end > 600 && end <= 708, "\(stored): the fullest General has room for every row (\(Int(end)))")
+}
+for k in ["theme", "appearance"] { store.removeObject(forKey: k) }
 
 // No script runs in the sample, also without its content policy.
 func find(_ v: NSView) -> WKWebView? { (v as? WKWebView) ?? v.subviews.lazy.compactMap(find).first }
@@ -147,6 +201,9 @@ exit(failures == 0 ? 0 : 1)
 SWIFT
 # The Resources folder as the app carries it: the build adds the page style and the fonts.
 CORE="${WORK}/core"
+# Beside the test binary, so General has the row that only an app with the tool has.
+mkdir -p "${WORK}/cli/bin"
+touch "${WORK}/cli/bin/spacedown"
 mkdir "$CORE" "${WORK}/probe"
 cp "${ROOT}/integrations/safari/quick-look/Resources/"* "$CORE/"
 cp "${ROOT}/assets/vscode-preview-head.html" "$CORE/md-style.html"

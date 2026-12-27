@@ -1,10 +1,9 @@
-/* spacedown "paper" reading theme, the default font mode. An original design:
+/* spacedown "paper" reading theme. An original design:
    warm paper ground, a modest heading scale, soft hairlines, one accent for links.
 
-   TWO uses, same file:
-   1. `spacedown --font-mode=paper`: the CLI wraps this into a temp <style> head
-      partial via --include-in-header.
-   2. VS Code / VSCodium `markdown.styles` entry (plain CSS, no wrapper).
+   For VS Code and VSCodium: an entry of `markdown.styles` (plain CSS, no wrapper). It also
+   works as SPACEDOWN_THEME_CSS for `spacedown --font-mode=paper`. The CLI page itself has the
+   look of the Quick Look preview (ql-reading.css, ql-settings.css) and does not load it.
 
    Fonts: iA Writer Quattro and iA Writer Mono by Information Architects, free
    under the SIL Open Font License 1.1 (github.com/iaolo/iA-Fonts). Referenced by

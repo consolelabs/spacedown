@@ -18,17 +18,11 @@
 
   // ---- Colours ----
   // A picture cannot see the colours and fonts of the page, so they are written into it. Paper and
-  // ink of each theme, light then dark: of the preview (ql-settings.css), and of the browser page
-  // (assets/*-theme.css, vscode-preview-head.html). test-diagrams.js compares them.
-  var PREVIEW = {
-    ia: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"], tm: ["#ffffff", "#282828", "#1b1a19", "#e6e2dc"],
-    paper: ["#fbfaf7", "#242321", "#1f1e1c", "#e4e1da"], read: ["#fcfcfc", "#1f1f1f", "#1a1a1a", "#d6d6d6"],
-    mono: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"]
-  };
-  var EDITOR = ["#ffffff", "#3b3b3b", "#23252a", "#e3e3e6"];
-  var BROWSER = {
-    ia: PREVIEW.ia, tm: ["#ffffff", "#282828", "#23252a", "#f2f2f4"],
-    paper: ["#fbfaf7", "#242321", "#19191b", "#dedcd6"], read: EDITOR, mono: EDITOR
+  // ink of each theme, light then dark, from ql-settings.css. test-diagrams.js compares them.
+  var COLOURS = {
+    ia: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"], magazine: ["#ffffff", "#1f2124", "#17181a", "#d4d6d9"],
+    tm: ["#ffffff", "#282828", "#1b1a19", "#e6e2dc"], paper: ["#fbfaf7", "#242321", "#1f1e1c", "#e4e1da"],
+    read: ["#fcfcfc", "#1f1f1f", "#1a1a1a", "#d6d6d6"], mono: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"]
   };
   var GREYS = [
     { muted: "#63636a", line: "#5a5a60", surface: "#f1f1f3", "surface-alt": "#e6e6e9", border: "#b4b4ba", accent: "#5a5a60" },
@@ -39,7 +33,7 @@
   var FONTS = "--pele-font:-apple-system,system-ui,sans-serif;--pele-font-mono:ui-monospace,Menlo,monospace";
 
   function style(cfg, dark) {
-    var set = (cfg.surface === "cli" ? BROWSER : PREVIEW)[cfg.theme] || PREVIEW.ia, grey = GREYS[dark ? 1 : 0];
+    var set = COLOURS[cfg.theme] || COLOURS.ia, grey = GREYS[dark ? 1 : 0];
     var out = "--pele-bg:" + set[dark ? 2 : 0] + ";--pele-fg:" + set[dark ? 3 : 1];
     for (var name in grey) out += ";--pele-" + name + ":" + grey[name];
     SERIES.forEach(function (c, i) { out += ";--pele-series-" + (i + 1) + ":" + c; });

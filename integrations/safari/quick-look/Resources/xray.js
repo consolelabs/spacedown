@@ -314,7 +314,7 @@
   }
 
   function controls(cfg) {
-    return '<input type="checkbox" id="sd-xray" hidden' + (cfg.xrayEnabled ? " checked" : "") + ">";
+    return '<input type="checkbox" id="sd-xray" class="sd-switch" aria-label="X-ray"' + (cfg.xrayEnabled ? " checked" : "") + ">";
   }
 
   function toolbar(cfg) {
@@ -365,13 +365,11 @@
       ON + "long[data-sd-words]::after{content:attr(data-sd-words) \"w\";display:inline-block;margin-left:6px;padding:1px 5px;border-radius:4px;" +
         "background:var(--sd-xr-long);color:var(--sd-xr-ink);font:400 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;" +
         "vertical-align:2px;text-decoration:none;white-space:nowrap}",
-      ".sd-xr-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;padding:3px 9px;" +
-        "border:1px solid var(--ql-rule,#1a1a1a);border-radius:4px;background:var(--ql-paper,#fcfcfc);" +
-        "color:var(--ql-ink,#1a1a1a);user-select:none;-webkit-user-select:none}",
+      ".sd-xr-toggle{display:flex;align-items:center;gap:8px}",
       "#sd-xray:checked ~ .sd-ql-toolbar .sd-xr-name{font-weight:600}",
       ".sd-xr-legend{display:none;gap:4px}",
       "#sd-xray:checked ~ .sd-ql-toolbar .sd-xr-legend{display:flex}",
-      ".sd-xr-chip{padding:0 6px;border-radius:2px;color:var(--sd-xr-ink);font-size:11px}",
+      ".sd-xr-chip{padding:2px 6px;margin:-2px 0;border-radius:2px;color:var(--sd-xr-ink);font-size:11px}",
       chips,
       ".sd-xr-chip-ticket{box-shadow:inset 0 0 0 1px var(--sd-xr-ink)}"
     ].join("\n");

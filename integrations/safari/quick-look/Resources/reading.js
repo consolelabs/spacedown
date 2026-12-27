@@ -99,17 +99,7 @@
     });
   }
 
-  // The label takes the place of a picture that was alone in its paragraph, so the skin's rules
-  // for such a picture and the caption below it are repeated for the label. A box or another
-  // picture below it is no caption.
-  var CAPTIONS = {
-    panel: [".7em", "font-size:.82em;line-height:1.5;opacity:.72"],
-    ia: [".7em", "font-size:.82em;line-height:1.5;opacity:.72;text-align:center"],
-    paper: [".6em", "font-size:.85em;line-height:1.5;color:var(--paper-muted)"]
-  };
-
-  function pictureCss(cfg) {
-    var cli = cfg.surface === "cli", cap = CAPTIONS[cli ? cfg.theme : "panel"], alone = "p:has(>.sd-pic:only-child)";
+  function pictureCss() {
     var dark = "--sd-soft:#9b9ba3;--sd-hair:rgba(255,255,255,.2)", open = "label.sd-pic>input:checked";
     return ".sd-gone{--sd-soft:#63636a;--sd-hair:rgba(0,0,0,.16)}" +
       '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]) .sd-gone{' + dark + "}}" +
@@ -126,9 +116,6 @@
       ".sd-pic{cursor:zoom-in}" +
       ".sd-pic>input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}" +
       ".sd-pic>input:focus-visible+img{outline:2px solid var(--ql-accent);outline-offset:3px}" +
-      (cap ? alone + "{margin-bottom:" + cap[0] + "}" + alone + "+p:not(.sd-diagram,:has(>.sd-gone,>.sd-pic:only-child)){" + cap[1] + "}" : "") +
-      (cli && cfg.theme === "ia" ? 'p>.sd-pic:only-child>img[src^="data:image/svg+xml"]:not([width]),' +
-        'p>.sd-pic:only-child>img[src$=".svg"]:not([width]){width:100%}' : "") +
       // The picture itself fills the window, no second copy of its data. The space below the page
       // stands in for the gap it leaves, so the page cannot jump and closing finds the same place.
       "@media screen{" + open + "+img{position:fixed;inset:0;z-index:2000;box-sizing:border-box;" +
@@ -166,7 +153,7 @@
 
   // Width of a text in letters of the usual width. The Quattro face of ia and paper has four widths.
   function widthOf(text, theme) {
-    if (tableScale(theme) !== 0.875) return text.length;
+    if (theme !== "ia" && theme !== "paper") return text.length;
     for (var sum = 0, i = 0; i < text.length; i++) sum += WIDTHS.get(text.charAt(i)) || 1;
     return sum;
   }
@@ -234,8 +221,7 @@
     })];
   }
 
-  // Size of the table text beside the reading size, from ql-reading.css and ql-settings.css.
-  function tableScale(theme) { return theme === "ia" || theme === "paper" ? 0.875 : 0.82; }
+  var TABLE_TEXT = 0.88; // beside the text of the page, from ql-reading.css
 
   // The core marks a table that cannot fit the text column well (sd-wide). Such a table takes the
   // window: sd-full on its thead, one floor per column on its first row (sd-m<n>), sd-w<n>, the window
@@ -244,7 +230,7 @@
   // measures); sd-o only has to say whether the table is wider than the text column.
   function wideTables(html, cfg, page) {
     if (html.indexOf('<table class="sd-wide">') < 0) return html;
-    var windows = {}, naturals = {}, em = cfg.textSize * tableScale(cfg.theme);
+    var windows = {}, naturals = {}, em = cfg.textSize * TABLE_TEXT;
     html = pieces(html, /<table class="sd-wide">/g, "</table>", function (table, inner) {
       var longest = [], piece = [], line = [];
       inner = pieces(inner, /<tr\b[^>]*>/g, "</tr>", function (tr, row) {
@@ -283,12 +269,12 @@
 
   // A table that fits: the window scrolls, and the header stops at `top`, with a cover over the
   // rows that pass above it. The clip keeps the cover inside the table, so it hides nothing
-  // before the header has to stay. Its lower edge repeats the table's top rule.
-  function inWindow(sel, top, rule) {
+  // before the header has to stay.
+  function inWindow(sel, top) {
     return sel + "{display:table;overflow:visible;max-height:none;padding-left:0;margin-left:0;clip-path:inset(0 -100vw -2px)}" +
       sel + " thead th{top:" + top + "px}" +
       (top ? sel + ' thead th::before{content:"";position:absolute;left:0;right:0;bottom:100%;' +
-        "box-sizing:border-box;height:" + (top + 1) + "px;border-bottom:1px solid " + rule + ";background:var(--ql-paper)}" + sel + " thead th:first-child::before{box-shadow:-18px 0 var(--ql-paper)}" : "");
+        "height:" + (top + 1) + "px;background:var(--ql-paper)}" + sel + " thead th:first-child::before{box-shadow:-18px 0 var(--ql-paper)}" : "");
   }
   // One that does not: it scrolls in its own box, and the header stays there. The 18 points on
   // the left are room for the bar beside a new row, which the box would cut off.
@@ -300,23 +286,18 @@
 
   var TABLE = "table:not(.sd-frontmatter):not(.sd-data)";
   var CENTRED = "{transform:translateX(calc(var(--sd-way,-1)*50%))}";
-  var RULE = { ia: "var(--ia-table-rule)", paper: "var(--paper-rule-strong)", tm: "var(--tm-fg4)" };
   // The marks sit on the thead: the core and the browser page know the table tag as it is.
   function marked(cls) { return TABLE + ":has(>." + cls + "):not(li *,blockquote *,details *,td *)"; }
 
   function tableCss(cfg, page) {
     var cli = cfg.surface === "cli", reading = page && page.reading;
-    var rule = cli ? RULE[cfg.theme] || "var(--sd-rule)" : "var(--ql-rule)";
     var css = TABLE + " thead th{position:sticky;top:0;z-index:2}" + TABLE +
-      ' thead th::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:' + rule + "}" +
+      ' thead th::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--ql-head-rule,currentColor)}' +
       // The bar of a new row stands left of the table; it goes away under the header too.
       TABLE + " thead th:first-child{box-shadow:-18px 0 var(--ql-paper)}";
-    // The browser page of this theme fills its header cells already.
-    if (!(cli && cfg.theme === "tm")) css += TABLE + " thead th{background-color:var(--ql-paper)}";
-    if (cli) css += TABLE + ":not(:has(>.sd-full)){max-width:100%!important}" + inBox(TABLE + ".sd-scroll") + inWindow(TABLE + ".sd-fit", 0, rule) + inWindow(TABLE + ".sd-fit.sd-low", 52, rule);
-    // The rules of the box start where its text starts.
-    else css += inBox(TABLE + ".sd-wide") + TABLE + ".sd-wide{border-image:linear-gradient(90deg,transparent 18px," +
-      "var(--ql-rule) 18px) 1}" + inWindow(TABLE + ":not(.sd-wide)", 37, rule);
+    css += TABLE + " thead th{background-color:var(--ql-paper)}";
+    if (cli) css += TABLE + ":not(:has(>.sd-full)){max-width:100%!important}" + inBox(TABLE + ".sd-scroll") + inWindow(TABLE + ".sd-fit", 0) + inWindow(TABLE + ".sd-fit.sd-low", 52);
+    else css += inBox(TABLE + ".sd-wide") + inWindow(TABLE + ":not(.sd-wide)", 0);
     if (reading && reading.windows && reading.windows.length) {
       css += ":root{--sd-room:calc(100vw - 58px)}" +
         (cli ? "html.sd-has-toc:not(.sd-toc-collapsed){--sd-room:calc(100vw - 312px)}" : "") +
@@ -335,16 +316,24 @@
       for (var n = 1; n <= MIN_CHARS; n++) css += "table:not(.sd-loose) .sd-full .sd-m" + n + "{min-width:" + n + "ch!important}";
       if (!cli) {
         reading.windows.forEach(function (w) {
-          css += "@media (min-width:" + w + "px){" + inWindow(marked("sd-w" + w) + ".sd-wide", 37, rule) +
-            marked("sd-w" + w) + ".sd-wide" + CENTRED + marked("sd-w" + w) + ".sd-wide{border-image:none}" +
+          css += "@media (min-width:" + w + "px){" + inWindow(marked("sd-w" + w) + ".sd-wide", 0) +
+            marked("sd-w" + w) + ".sd-wide" + CENTRED +
             marked("sd-w" + w) + ".sd-wide .sd-full :is(th,td){min-width:0!important}}";
         });
       }
     }
+    // Magazine: a wide table starts where its headings start, and may use the free room on the right.
+    if (cfg.theme === "magazine" && reading && reading.windows && reading.windows.length) {
+      css += "@media (min-width:760px){body:has(>.sd-slide>h2)>#sd-present:not(:checked)~.sd-slide>table:has(>.sd-full){" +
+        "left:0!important;right:auto!important;transform:none!important;min-width:100%!important;" +
+        "margin-left:clamp(var(--ql-side)*-1,(100% - var(--sd-natural,0px))*999,0px)!important;" +
+        "max-width:calc(100% + var(--ql-side) + max(0px,(var(--sd-room) + 58px - var(--ql-measure) - var(--ql-side) - 4rem)/2))!important}}";
+    }
     // A narrow window: every table on the page itself is a box that scrolls sideways (present.js),
     // so the place of its header counts from the table, not from the window.
     var narrow = "#sd-present:not(:checked)~.sd-slide>" + TABLE + " thead th";
-    return "@media screen{" + css + "@media (max-width:600px){" + narrow + "{top:0}" + narrow + "::before{content:none}}}";
+    return "@media screen{" + css + "@media (max-width:600px){:root{--sd-room:calc(100vw - 44px)}" +
+      "table:not(.sd-loose) .sd-full .sd-m" + MIN_CHARS + "{min-width:10ch!important}" + narrow + "{top:0}" + narrow + "::before{content:none}}}";
   }
 
   // ---- Line on top -----------------------------------------------------------------------
@@ -426,14 +415,12 @@
     return '<p class="sd-line"' + (hide ? " hidden" : "") + ">" + parts.join(DOT) + "</p>";
   }
 
-  function lineCss() {
-    var dark = "--sd-soft:#9b9ba3;--sd-link:#6cb2ff";
-    return ".sd-line{--sd-soft:#63636a;--sd-link:#1f7ae0;margin:0 0 1.9em;font-size:.76em;line-height:1.6;" +
-      "color:var(--sd-soft);font-variant-numeric:tabular-nums}.sd-line[hidden]{display:none}" +
-      ".sd-line a{color:var(--sd-link)!important;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
-      '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]) .sd-line{' + dark + "}}" +
-      ':root[data-sd-appearance="dark"] .sd-line{' + dark + "}" +
-      "#sd-present:checked~.sd-top .sd-line{display:none}@media print{.sd-line{display:none}}";
+  function lineCss(cfg) {
+    return (cfg.surface === "cli" ? ".sd-line{margin:0 0 1.9em;font-size:.76em;line-height:1.6;"
+      : ".sd-line{order:-1;margin:0;padding:8px 10px;overflow:hidden;text-overflow:ellipsis;text-wrap:nowrap;") +
+      "color:var(--ql-ink-soft);font-variant-numeric:tabular-nums}.sd-line[hidden]{display:none}" +
+      ".sd-line a{color:inherit;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
+      "#sd-present:checked~* .sd-line{display:none}@media print{.sd-line{display:none}}";
   }
 
   // The browser page: count the last change from now, and add what changes.js found in the
@@ -593,9 +580,11 @@
       if (cfg.wideTables) html = wideTables(html, cfg, page);
       return cfg.wrapCode ? wrapCode(html) : html;
     },
-    top: topLine,
+    // In the browser the line stands over the text. In the preview it rests in the toolbar.
+    top: function (cfg, page) { return cfg.surface === "cli" ? topLine(cfg, page) : ""; },
+    toolbar: function (cfg, page) { return cfg.surface === "cli" ? "" : topLine(cfg, page); },
     css: function (cfg, page) {
-      return pictureCss(cfg) + "\n" + tableCss(cfg, page) + (cfg.topLine ? "\n" + lineCss() : "") +
+      return pictureCss() + "\n" + tableCss(cfg, page) + (cfg.topLine ? "\n" + lineCss(cfg) : "") +
         (cfg.wrapCode ? "\n" + codeCss() : "") + (cfg.surface === "cli" ? "\n" + COPY_CSS : "");
     },
     init: init

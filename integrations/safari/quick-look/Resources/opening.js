@@ -14,24 +14,29 @@
   // size where nothing else is said. docs/verification/opening/heights.js compares the guess
   // with a browser; run it after a change to those stylesheets.
 
-  var WINDOW = 820, SIDES = 52; // the window, and the side padding of html
+  var WINDOW = 820, SIDES = 4; // the window, and the padding of the body on both sides, in em
   var ENOUGH = 5000; // far past the tallest window the rest no longer matters
   var MAX_CELL = 20000; // characters of a cell; the rest cannot change the height of the window
 
   // Mean advance of a letter, a space, a capital and a bold letter.
-  var IA = [0.572, 0.45, 0.61, 0.575], SERIF = [0.484, 0.24, 0.68, 0.56], MONO = [0.6, 0.6, 0.6, 0.6];
-  // Headings outside the ia theme: size, line height, space above and below.
-  var PLAIN = { h1: [1.7, 1.25, 0, 0.8], h2: [1.35, 1.3, 0, 0.7], h3: [1.12, 1.35, 1.8, 0.4] };
+  var IA = [0.56, 0.45, 0.61, 0.575], SERIF = [0.484, 0.24, 0.68, 0.56], MONO = [0.6, 0.6, 0.6, 0.6],
+    SANS = [0.485, 0.24, 0.66, 0.55];
+  // Headings: size, line height, space above and below, in em of the heading.
+  var IA_HEADS = { h1: [1.5, 1.3, 0, 0.75], h2: [1.12, 1.4, 2.5, 0.5], h3: [1, 1.62, 1.9, 0.3] };
+  var PLAIN = { h1: [1.7, 1.25, 0, 0.8], h2: [1.35, 1.3, 2.5, 0.7], h3: [1.12, 1.35, 1.9, 0.4] };
+  // Magazine: an h2 stands in the margin and only keeps its distance.
+  var SIDE_HEADS = { h1: [2.1, 1.12, 0, 0.7], h2: [1, 0, 2.7, 0], h3: [1, 1.6, 1.8, 0.25] };
   var THEMES = {
-    ia: { face: IA, column: 38, line: 1.64, table: 0.875, heads: {} },
-    tm: { face: SERIF, column: 40, line: 1.65, table: 0.82, heads: PLAIN },
-    paper: { face: IA, column: 40, line: 1.6, table: 0.875, heads: PLAIN },
-    read: { face: SERIF, column: 40, line: 1.6, table: 0.82, heads: PLAIN },
-    mono: { face: MONO, column: 42, line: 1.6, table: 0.82, heads: PLAIN }
+    ia: { face: IA, column: 36.5, line: 1.62, heads: IA_HEADS },
+    magazine: { face: SANS, column: 33, line: 1.6, heads: SIDE_HEADS, scale: 0.96, gap: 1, side: 10.4 },
+    tm: { face: SERIF, column: 40, line: 1.65, heads: PLAIN },
+    paper: { face: IA, column: 40, line: 1.6, heads: PLAIN },
+    read: { face: SERIF, column: 40, line: 1.6, heads: PLAIN },
+    mono: { face: MONO, column: 42, line: 1.6, heads: PLAIN }
   };
   // A table on the whole window keeps 58 points free; one in its own box is 80vh high at most.
   var TALLEST = 1040, SHORTEST = 320, FREE = 58, BOX = 0.8;
-  var CODE = 0.94, CODE_LINE = 1.357, CODE_SIDES = 34, H2_ABOVE = 32, LIST_BELOW = 16;
+  var CODE = 0.84, CODE_LINE = 1.55, CODE_PAD = 2.1, CODE_SIDES = 2.5, TABLE = 0.88, PROPS = 0.82;
   var WIDE = "[\\u1100-\\u11ff\\u2e80-\\u9fff\\uac00-\\ud7af\\uf900-\\ufaff\\uff00-\\uff60]";
   var IS_WIDE = new RegExp(WIDE), ALL_WIDE = new RegExp(WIDE, "g");
   var ENTITY = /&(?:#\d+|#x[\da-f]+|\w+);/gi;
@@ -131,20 +136,20 @@
   }
 
   // Automatic table layout: each column between its longest word and its longest cell.
-  function tableHeight(html, width, em, pictures, fits) {
+  function tableHeight(html, width, em, pictures, fits, face) {
     var full = /<thead class="sd-full/.test(html);
     if (/sd-wide/.test(html)) html = solidCells(html);
-    var props = /^<table[^>]*sd-frontmatter/.test(html), pad = props ? 14 : em, columns = [];
+    var props = /^<table[^>]*sd-frontmatter/.test(html), pad = em, columns = [];
     var rows = (ended(html, "</tr>").match(/<tr\b[\s\S]*?<\/tr>/g) || []).map(function (row) {
       row = ended(row, "</td>", "</th>");
       var cells = [], re = /<t[hd]\b([^>]*)>([\s\S]*?)<\/t[hd]>/g, m;
       while ((m = re.exec(row))) {
         m[2] = m[2].slice(0, MAX_CELL);
-        var key = props && !cells.length, size = key ? 13 : em, side = props && !key ? 2 * pad : pad;
+        var key = props && !cells.length, size = em, side = pad;
         // In a table that fits the window a column may shrink to its longest word.
         var floor = !fits && (full ? /\bsd-m(\d+)/ : /min-width:(\d+)ch/).exec(m[1]), text = plain(m[2].replace(/<br\s*\/?>/g, "\n"));
         var longest = function (parts) {
-          return parts.reduce(function (w, p) { return Math.max(w, wordWidth(p, MONO) * size); }, 0);
+          return parts.reduce(function (w, p) { return Math.max(w, wordWidth(p, face) * size); }, 0);
         };
         var most = longest(text.split("\n")), least = longest(text.split(/[\s-]+/));
         if (floor || !full && /sd-narrow/.test(m[1])) least = Math.max(least, (floor ? +floor[1] : 22) * 0.6 * size);
@@ -164,16 +169,16 @@
       c.width = most <= room ? c.most * room / most : c.least + (c.most - c.least) * (room - least) / (most - least);
     });
     return rows.reduce(function (high, cells) {
-      return high + (props ? 12 : 1.2 * em) + 0.5 + cells.reduce(function (tall, cell, i) {
-        var lines = Lines(columns[i].width - cell.side + 0.5), line = cell.size * 1.71;
+      return high + (props ? 0.32 : 1.1) * em + (props ? 0 : 1) + cells.reduce(function (tall, cell, i) {
+        var lines = Lines(columns[i].width - cell.side + 0.5), line = cell.size * 1.5;
         cell.html.split(/<br\s*\/?>/).forEach(function (part, n) {
           if (n) lines.br(line);
           (part.match(/<img\b[^>]*>/g) || []).forEach(function (tag) {
             var size = pictureSize(tag, columns[i].width - cell.side, em, pictures);
-            lines.add(size ? size.w : em, size ? size.h + 0.4 * em : line);
+            lines.add(size ? size.w : em, size ? size.h : line);
             lines.cut();
           });
-          addText(lines, part.replace(/<[^>]*>/g, ""), MONO, false, cell.size, line);
+          addText(lines, part.replace(/<[^>]*>/g, ""), face, false, cell.size, line);
         });
         return Math.max(tall, line, lines.end());
       }, 0);
@@ -218,9 +223,10 @@
   }
 
   function pageHeight(html, cfg, pictures) {
-    var em = cfg.textSize, theme = THEMES[cfg.theme] || THEMES.ia, face = theme.face;
-    var column = Math.min(theme.column * em, WINDOW - SIDES - 3.2 * em);
-    var y = 2.2 * em, gap = 0, lines = null, caption = false, code = 0, boxed = [];
+    var theme = THEMES[cfg.theme] || THEMES.ia, em = cfg.textSize * (theme.scale || 1), face = theme.face;
+    var below = (theme.gap || 1.15) * em; // under a paragraph, a list, a quote, code
+    var column = Math.min(theme.column * em, WINDOW - SIDES * em - (/<h2\b/.test(html) ? theme.side || 0 : 0) * em);
+    var y = 4.2 * em, gap = 0, lines = null, caption = false, code = 0, boxed = [];
     var box = { name: "body", left: 0, size: em, line: theme.line }, boxes = [box];
 
     function text() { return lines || (lines = Lines(column - box.left)); }
@@ -258,7 +264,7 @@
     function picture(tag) {
       var size = pictureSize(tag, column - box.left, em, pictures);
       box.picture = true;
-      text().add(size ? size.w : 1.5 * em, size ? size.h + 0.4 * em : height());
+      text().add(size ? size.w : 1.5 * em, size ? size.h : height());
     }
     function formula(part) {
       var tall = mathHeight(part) * box.size;
@@ -290,11 +296,11 @@
       }
       if (name === "span") { if (whole) formula(whole); }
       else if (name === "table") {
-        var props = /sd-frontmatter/.test(tag), size = em * (props ? 0.875 : theme.table), room = column - box.left;
+        var props = /sd-frontmatter/.test(tag), size = em * (props ? PROPS : TABLE), room = column - box.left;
         var natural = /\bsd-o(\d+)/.exec(whole), needs = /\bsd-w(\d+)/.exec(whole);
         var fits = !!needs && +needs[1] <= WINDOW && boxes.length === 1;
         if (natural && +natural[1] > room && boxes.length === 1) room = WINDOW - FREE;
-        var high = tableHeight(whole, room, size, pictures, fits);
+        var high = tableHeight(whole, room, size, pictures, fits, face);
         flush();
         // The height of such a box follows the window, so it is settled at the end.
         if (/sd-wide/.test(tag) && !fits) {
@@ -302,7 +308,7 @@
           high = Math.min(high, BOX * TALLEST);
         }
         solid(high);
-        space(props ? 24 : 20);
+        space((props ? 2.6 : 1.6) * size);
       } else if (name === "samp" && /sd-gone/.test(tag)) {
         // The box for a picture that is not there: a title and a step, beside a sign.
         var step = 0;
@@ -321,25 +327,22 @@
         addText(text(), whole.replace(/<[^>]*>/g, ""), face, box.bold, box.size, height());
       } else if (name === "pre") {
         flush();
-        solid(34 + codeHeight(whole, Math.floor((column - box.left - CODE_SIDES) / (0.6 * CODE * em))) * em * CODE *
-          (/sd-boxdraw/.test(tag) ? 1.2 : CODE_LINE));
-        space(LIST_BELOW);
-      } else if (name === "details" && whole) { flush(); solid(height()); } // closed: one line shows
+        solid(em * CODE * (CODE_PAD + codeHeight(whole, Math.floor(((column - box.left) / (em * CODE) - CODE_SIDES) / 0.6)) *
+          (/sd-boxdraw/.test(tag) ? 1.2 : CODE_LINE)));
+        space(below);
+      } else if (name === "details" && whole) { flush(); space(0.55 * em); solid(height()); } // closed: one line shows
       else if (/^h[1-6]$/.test(name)) {
-        var head = theme.heads[name] || [1, theme.line, name === "h1" ? 0 : 1.8, name < "h3" ? 1.6 : 0.2];
+        var head = theme.heads[name] || [1, theme.line, 1.6, 0.3];
         var size = head[0] * em;
-        push(name, { size: size, line: head[1], bold: true, above: name === "h2" ? H2_ABOVE : head[2] * size, below: head[3] * size });
-      } else if (/class="sd-line"/.test(tag)) {
-        push(name, { size: 0.76 * em, line: 1.6, below: 1.444 * em }); // the line on top
+        push(name, { size: size, line: head[1], bold: true, above: head[2] * size, below: head[3] * size });
       } else if (name === "p") {
-        push(name, caption ? { size: 0.82 * em, line: 1.5, below: 1.312 * em } : { below: /sd-callout-head/.test(tag) ? 4 : (box.name === "li" ? 0.7 : 1.6) * em });
+        push(name, caption ? { size: 0.82 * em, line: 1.5, below: 1.558 * em } : { below: /sd-callout-head/.test(tag) ? 4 : box.name === "li" ? 0.5 * em : below });
         caption = false;
       } else if (name === "ul" || name === "ol") {
-        push(name, box.name === "li" ? { left: 2.2 * em, above: 0.2 * em }
-          : { left: 2.2 * em, below: box.name === "blockquote" ? 1.6 * em : LIST_BELOW });
-      } else if (name === "li") push(name, { above: 0.28 * em, below: 0.28 * em });
-      else if (name === "blockquote") push(name, { left: 2 * em + 1, above: 1.6 * em, below: 1.6 * em, edge: 0.1 * em });
-      else if (name === "hr") { flush(); space(1.8 * em); solid(2); space(1.8 * em); }
+        push(name, box.name === "li" ? { left: 1.5 * em, above: 0.32 * em, below: 0.32 * em } : { left: 1.5 * em, below: below });
+      } else if (name === "li") push(name, { above: 0.32 * em, below: 0.32 * em });
+      else if (name === "blockquote") push(name, { left: 1.15 * em + 2, below: below });
+      else if (name === "hr") { flush(); space(2.4 * em); solid(1); space(2.4 * em); }
       else if (/^(div|section|article|figure|figcaption|summary|center|details|dl|dt|dd)$/.test(name)) push(name, {});
       else if (name === "br") { if (!box.gone || lines) text().br(height()); }
       else if (name === "img") picture(tag);
@@ -347,7 +350,7 @@
       else if (name === "code") code++;
     }
     flush();
-    y += gap + 4 * em;
+    y += gap + 6 * em;
     // Boxes of 80vh: find the window that holds the page it gives them.
     var rest = boxed.reduce(function (sum, h) { return sum - Math.min(h, BOX * TALLEST); }, y), page = y;
     for (var i = 0; boxed.length && i < 20; i++) {

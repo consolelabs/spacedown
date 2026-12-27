@@ -18,7 +18,6 @@
 
 import Cocoa
 import Combine
-import CoreText
 import JavaScriptCore
 import QuickLookUI
 import SwiftUI
@@ -29,7 +28,6 @@ import WebKit
 enum SettingsWindow {
     /// Called once from AppDelegate.applicationDidFinishLaunching.
     static func install() {
-        registerBundledFonts()
         let env = ProcessInfo.processInfo.environment
         if let name = env["SPACEDOWN_SETTINGS_TAB"] {
             let tab = SettingsTab(rawValue: name) ?? .general
@@ -40,18 +38,6 @@ enum SettingsWindow {
     /// Open the window, on `tab` when given, and bring it forward.
     static func show(tab: SettingsTab? = nil) {
         SettingsWindowController.shared.present(tab: tab)
-    }
-
-    /// The preview shows the iA faces when the bundled CLI carries them. Best effort: a
-    /// missing file leaves the system fallback in place.
-    private static func registerBundledFonts() {
-        guard let base = Bundle.main.resourceURL?.appendingPathComponent("cli/assets/fonts/ia") else { return }
-        for name in ["iAWriterQuattroV.ttf", "iAWriterMonoV.ttf"] {
-            let url = base.appendingPathComponent(name)
-            if FileManager.default.fileExists(atPath: url.path) {
-                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-            }
-        }
     }
 }
 
@@ -144,7 +130,7 @@ final class SettingsWindowController: NSWindowController {
 
     private static func makeView(for tab: SettingsTab, model: SettingsModel) -> AnyView {
         switch tab {
-        case .general: return AnyView(GeneralSettingsView(model: model, spaceBar: .shared))
+        case .general: return AnyView(GeneralSettingsView(model: model, spaceBar: .shared, sample: .shipped))
         case .reading: return AnyView(ReadingSettingsView(model: model, sample: .shipped))
         case .xray: return AnyView(XraySettingsView(model: model))
         }
@@ -154,7 +140,7 @@ final class SettingsWindowController: NSWindowController {
         if let tab = tab, let index = SettingsTab.shown.firstIndex(of: tab) {
             tabs.selectedTabViewItemIndex = index
         }
-        model.reload()
+        model.reload(opening: window?.isVisible != true)
         NSApp.activate(ignoringOtherApps: true)
         fit(in: visibleFrame)
         window?.center()
@@ -495,6 +481,8 @@ final class SettingsModel: ObservableObject {
     /// The comma list as typed. The store gets the trimmed, non-empty entries.
     @Published var fillerText: String { didSet { saveFillers() } }
     @Published var xrayTicketIds: Bool { didSet { save("xrayTicketIds", xrayTicketIds) } }
+    /// The theme found when the window opened. An older one stays on offer while the person tries the others.
+    @Published private(set) var themeAtOpen: String
     /// The rows of the Reading tab, by contract name.
     @Published private(set) var reading: [String: Bool]
 
@@ -505,6 +493,7 @@ final class SettingsModel: ObservableObject {
     init() {
         let v = Snapshot(store: SpacedownSettings.store)
         theme = v.theme
+        themeAtOpen = v.theme
         appearance = v.appearance
         textSize = v.textSize
         outlineDefault = v.outlineDefault
@@ -520,11 +509,12 @@ final class SettingsModel: ObservableObject {
     }
 
     /// Re-read the store, without writing anything back.
-    func reload() {
+    func reload(opening: Bool = false) {
         let v = Snapshot(store: store)
         loading = true
         defer { loading = false }
         theme = v.theme
+        if opening || !ThemeOption.shown(with: themeAtOpen).contains(where: { $0.id == v.theme }) { themeAtOpen = v.theme }
         appearance = v.appearance
         textSize = v.textSize
         outlineDefault = v.outlineDefault
@@ -622,52 +612,24 @@ final class SettingsModel: ObservableObject {
     }
 }
 
-// MARK: - Themes (the preview's twin of ql-settings.css)
+// MARK: - Themes
 
 struct ThemeOption: Identifiable {
     let id: String
     let name: String
-    let families: [String]
-    let design: Font.Design
-    /// Heading size relative to the body; iA keeps headings at body size, bold.
-    let headingScale: CGFloat
-    let leading: CGFloat
-    let paper: (light: UInt32, dark: UInt32)
-    let ink: (light: UInt32, dark: UInt32)
-    let mono: [String]
 
-    static let all: [ThemeOption] = [
-        ThemeOption(id: "ia", name: "iA", families: ["iA Writer Quattro V", "iA Writer Quattro S"], design: .default,
-                    headingScale: 1.0, leading: 0.64,
-                    paper: (0xFCFCFC, 0x1A1A1A), ink: (0x1A1A1A, 0xCCCCCC), mono: ["iA Writer Mono V"]),
-        ThemeOption(id: "tm", name: "Thinking Machines serif", families: ["Georgia"], design: .serif,
-                    headingScale: 1.3, leading: 0.65,
-                    paper: (0xFFFFFF, 0x1B1A19), ink: (0x282828, 0xE6E2DC), mono: ["SF Mono", "Menlo"]),
-        ThemeOption(id: "paper", name: "Paper", families: ["iA Writer Quattro V", "iA Writer Quattro S"], design: .default,
-                    headingScale: 1.3, leading: 0.6,
-                    paper: (0xFBFAF7, 0x1F1E1C), ink: (0x242321, 0xE4E1DA), mono: ["iA Writer Mono V"]),
-        ThemeOption(id: "read", name: "Read serif", families: ["Georgia"], design: .serif,
-                    headingScale: 1.3, leading: 0.6,
-                    paper: (0xFCFCFC, 0x1A1A1A), ink: (0x1F1F1F, 0xD6D6D6), mono: ["JetBrains Mono", "Menlo"]),
-        ThemeOption(id: "mono", name: "Mono", families: ["iA Writer Mono V", "iA Writer Mono S"], design: .monospaced,
-                    headingScale: 1.3, leading: 0.6,
-                    paper: (0xFCFCFC, 0x1A1A1A), ink: (0x1A1A1A, 0xCCCCCC), mono: ["iA Writer Mono V"]),
+    static let all = [
+        ThemeOption(id: "ia", name: "Quattro"),
+        ThemeOption(id: "magazine", name: "Magazine"),
+        ThemeOption(id: "tm", name: "Thinking Machines serif"),
+        ThemeOption(id: "paper", name: "Paper"),
+        ThemeOption(id: "read", name: "Read serif"),
+        ThemeOption(id: "mono", name: "Mono"),
     ]
 
-    static func named(_ id: String) -> ThemeOption { all.first { $0.id == id } ?? all[0] }
-
-    private static let installed = Set(NSFontManager.shared.availableFontFamilies)
-
-    private func firstInstalled(_ names: [String]) -> String? { names.first { Self.installed.contains($0) } }
-
-    func bodyFont(_ size: CGFloat) -> Font {
-        if let family = firstInstalled(families) { return .custom(family, size: size) }
-        return .system(size: size, design: design)
-    }
-
-    func codeFont(_ size: CGFloat) -> Font {
-        if let family = firstInstalled(mono) { return .custom(family, size: size) }
-        return .system(size: size, design: .monospaced)
+    /// The first two are for everybody. An older one is there only for somebody who uses it.
+    static func shown(with stored: String) -> [ThemeOption] {
+        all.prefix(2) + all.dropFirst(2).filter { $0.id == stored }
     }
 }
 
@@ -725,19 +687,11 @@ private struct RestoreBar: View {
 struct GeneralSettingsView: View {
     @ObservedObject var model: SettingsModel
     let spaceBar: SpaceBarModel
-    @Environment(\.colorScheme) private var colorScheme
+    let sample: ReadingSample
 
     private var followSystem: Binding<Bool> {
         Binding(get: { model.appearance == "system" },
                 set: { model.appearance = $0 ? "system" : model.lastExplicitAppearance })
-    }
-
-    private var previewScheme: ColorScheme {
-        switch model.appearance {
-        case "dark": return .dark
-        case "light": return .light
-        default: return colorScheme
-        }
     }
 
     var body: some View {
@@ -757,25 +711,21 @@ struct GeneralSettingsView: View {
 
             Divider()
 
-            SettingRow("Theme") {
-                Picker("Theme", selection: $model.theme) {
-                    ForEach(ThemeOption.all) { Text($0.name).tag($0.id) }
-                }
-                .labelsHidden()
-                .frame(width: 240)
-            }
+            ThemeChoice(model: model, sample: sample)
 
             SettingRow("Appearance") {
-                Toggle("Follow system light and dark", isOn: followSystem)
-                if model.appearance != "system" {
-                    Picker("Appearance", selection: $model.appearance) {
-                        Text("Light").tag("light")
-                        Text("Dark").tag("dark")
+                HStack(spacing: 12) {
+                    Toggle("Follow system light and dark", isOn: followSystem)
+                    if model.appearance != "system" {
+                        Picker("Appearance", selection: $model.appearance) {
+                            Text("Light").tag("light")
+                            Text("Dark").tag("dark")
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 180)
                 }
+                .fixedSize()
             }
 
             SettingRow("Text size") {
@@ -803,9 +753,6 @@ struct GeneralSettingsView: View {
 
             Divider()
 
-            TypePreview(theme: ThemeOption.named(model.theme), size: model.textSize, scheme: previewScheme)
-                .layoutPriority(1)   // gives way when the Light and Dark choice needs its row
-
             Spacer(minLength: 0)
             RestoreBar { model.restoreDefaults(keys: SettingsModel.generalKeys) }
         }
@@ -814,32 +761,65 @@ struct GeneralSettingsView: View {
     }
 }
 
-private struct TypePreview: View {
-    let theme: ThemeOption
-    let size: Int
-    let scheme: ColorScheme
-
-    private var paper: Color { Color(hex: scheme == .dark ? theme.paper.dark : theme.paper.light) }
-    private var ink: Color { Color(hex: scheme == .dark ? theme.ink.dark : theme.ink.light) }
+/// One small page for each look, side by side: a click, the space bar or VoiceOver picks one, and
+/// the arrow keys go from page to page.
+struct ThemeChoice: View {
+    @ObservedObject var model: SettingsModel
+    let sample: ReadingSample
+    @FocusState private var focus: String?
 
     var body: some View {
-        let s = CGFloat(size)
-        VStack(alignment: .leading, spacing: s * 0.6) {
-            Text("Spacedown")
-                .font(theme.bodyFont(s * theme.headingScale))
-                .fontWeight(.bold)
-            Text("Press the spacebar on a Markdown file in Finder and read it as a page.")
-                .font(theme.bodyFont(s))
-                .lineSpacing(s * theme.leading * 0.5)
-            Text("render(file)")
-                .font(theme.codeFont(s * 0.94))
+        let shown = ThemeOption.shown(with: model.themeAtOpen)
+        let gap: CGFloat = shown.count > 2 ? 16 : 20
+        let width = ((492 - gap * CGFloat(shown.count - 1)) / CGFloat(shown.count)).rounded(.down)
+        VStack(spacing: 12) {
+            Text("Theme").accessibilityHidden(true)
+            HStack(spacing: gap) {
+                ForEach(shown) { option in
+                    let picked = option.id == model.theme
+                    Button { model.theme = option.id } label: {
+                        VStack(spacing: 9) {
+                            ThemePage(theme: option.id, appearance: model.appearance, sample: sample,
+                                      width: width, window: shown.count > 2 ? 860 : 780)
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+                                .overlay(RoundedRectangle(cornerRadius: 9.5).inset(by: -1.5)
+                                    .stroke(Color.accentColor, lineWidth: picked ? 3 : 0))
+                            Text(option.name).fontWeight(picked ? .semibold : .regular).fixedSize()
+                        }
+                        .contentShape(Rectangle())
+                        .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 13).inset(by: -7))
+                    }
+                    .buttonStyle(.plain)
+                    .focused($focus, equals: option.id)
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+            }
+            .onMoveCommand { direction in
+                guard let at = shown.firstIndex(where: { $0.id == focus }) else { return }
+                let next = direction == .left ? at - 1 : direction == .right ? at + 1 : at
+                if shown.indices.contains(next) { focus = shown[next].id }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Theme")
         }
-        .foregroundColor(ink)
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 190, alignment: .topLeading)
-        .background(paper)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// The page of one look: a preview `window` points wide, made small. The older themes have
+/// larger headings, so a row with one of them takes a larger window.
+private struct ThemePage: View {
+    let theme: String
+    let appearance: String
+    let sample: ReadingSample
+    let width: CGFloat
+    let window: CGFloat
+
+    var body: some View {
+        SamplePageView(html: sample.look(theme, appearance: appearance))
+            .shrunk(to: CGSize(width: width, height: (width * 0.725).rounded()), by: width / window)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityHidden(true)
     }
 }
 
@@ -880,7 +860,7 @@ struct ReadingSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             SamplePageView(html: sample.html(settings: sampleSettings))
-                .frame(height: 260)
+                .shrunk(to: CGSize(width: 492, height: 260), by: 0.58)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
                 .accessibilityElement(children: .ignore)
@@ -958,14 +938,40 @@ final class ReadingSample {
     The last boat back leaves at seven in the evening.
     """
 
+    private static let letter = """
+    # Three days on the island
+
+    The ferry leaves at seven, while the harbour is still asleep. Stand on the left side of the deck.
+
+    ## What to pack
+
+    Less than you think. The guesthouse has towels, and the shop by the pier sells the rest.
+
+    - A hat, and a light jacket
+    - Good shoes for the cliff path
+
+    ## Getting around
+
+    The Island Boat Club runs every line, and tickets are sold on board.
+    """
+
+    /// The small page of one look in General: the text alone, without the tools and the line on top.
+    func look(_ theme: String, appearance: String) -> String? {
+        render(Self.letter, ["theme": theme, "appearance": appearance], [:])
+            .flatMap { html($0, "body { padding-top: 3rem !important; } body > :not(.sd-slide) { display: none; }") }
+    }
+
     /// Nil when the core is not there (an app built without its extension).
     func html(settings: [String: Any]) -> String? {
         let now = Date().timeIntervalSince1970 * 1000, day = 86_400_000.0
         // Opened yesterday without one passage, changed ten minutes ago.
         let before = Self.text.replacingOccurrences(of: Self.newPassage, with: "")
         let memory = render(before, settings, ["now": now - day, "modified": now - 2 * day])?["memory"] as? String
-        guard let page = render(Self.text, settings, ["now": now, "modified": now - 600_000, "memory": memory ?? ""]),
-              let body = page["body"] as? String else { return nil }
+        return render(Self.text, settings, ["now": now, "modified": now - 600_000, "memory": memory ?? ""]).flatMap { html($0, "") }
+    }
+
+    private func html(_ page: [AnyHashable: Any], _ css: String) -> String? {
+        guard let body = page["body"] as? String else { return nil }
         func part(_ name: String) -> String { page[name] as? String ?? "" }
         // The order of buildPreviewHTML in the extension. The sample never scrolls, so no bar.
         return """
@@ -975,7 +981,7 @@ final class ReadingSample {
         <style>body { margin: 0; padding: 16px 22px; }</style>
         \(styles)
         <style>\(part("css"))</style>
-        <style>html { overflow: hidden; }</style>
+        <style>html { overflow: hidden; } \(css)</style>
         </head><body>\(part("chrome"))\(part("top"))\(body)</body></html>
         """
     }
@@ -1020,7 +1026,6 @@ struct SamplePageView: NSViewRepresentable {
         configuration.websiteDataStore = .nonPersistent()
         let page = Page(frame: .zero, configuration: configuration)
         page.navigationDelegate = page
-        page.pageZoom = 0.58
         page.alphaValue = 0   // no white flash before the first page
         return page
     }
@@ -1029,6 +1034,14 @@ struct SamplePageView: NSViewRepresentable {
         guard let html = html, html != page.shown else { return }
         page.shown = html
         page.loadHTMLString(html, baseURL: nil)
+    }
+
+    /// The picture of the page made small. With a small zoom of the page instead, the system font
+    /// would put more room between its letters.
+    func shrunk(to size: CGSize, by scale: CGFloat) -> some View {
+        frame(width: size.width / scale, height: size.height / scale)
+            .scaleEffect(scale)
+            .frame(width: size.width, height: size.height)
     }
 }
 

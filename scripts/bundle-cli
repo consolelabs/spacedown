@@ -12,8 +12,9 @@
 # the app's own extension (Contents/PlugIns/SpacedownQL.appex/Contents/Resources), so no
 # render engine is copied here. Left out on purpose: the KaTeX script, stylesheet and fonts (the
 # extension has all three: build-ql-katex embeds the fonts in its stylesheet), the iA TTF fonts
-# (install them from assets/fonts/ia in the repo; the page falls back to system fonts), the python
-# page filters pandoc used to need, and assets/REFRESH.md (maintainer notes). Run it before the app is signed: the signature seals
+# (build-ql-skin embeds them in the style sheet of the extension, and the page takes them from
+# there), the theme files for VS Code (they are in the repo), the python page filters pandoc used
+# to need, and assets/REFRESH.md (maintainer notes). Run it before the app is signed: the signature seals
 # these files.
 set -euo pipefail
 
@@ -26,7 +27,7 @@ mkdir -p "$DEST/bin" "$DEST/assets" "$DEST/scripts"
 rsync -a "${ROOT}/bin/spacedown" "$DEST/bin/"
 rsync -a --delete --delete-excluded --exclude REFRESH.md --exclude fonts/ia --exclude katex/fonts --exclude katex/katex.min.js --exclude katex/katex.min.css \
   --exclude embed-images.py --exclude inline-katex.py --exclude frontmatter-to-table.py --exclude callouts-to-html.py \
-  --exclude details-summary.py --exclude eq-labels.py --exclude tsv-tables.py "${ROOT}/assets/" "$DEST/assets/"
+  --exclude "*-theme.css" --exclude details-summary.py --exclude eq-labels.py --exclude tsv-tables.py "${ROOT}/assets/" "$DEST/assets/"
 rsync -a "${ROOT}/scripts/sd-settings" "$DEST/scripts/"
 chmod 755 "$DEST/bin/spacedown" "$DEST/scripts/sd-settings"
 echo "$DEST/bin/spacedown"

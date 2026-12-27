@@ -2,13 +2,9 @@
    typography of https://thinkingmachines.ai/blog/on-policy-distillation/
    (thinkingmachines.ai/css/typography.css + common.css, fetched 2026-07-18).
 
-   TWO uses, same file:
-   1. `spacedown --font-mode=tm` (bin/spacedown): the CLI wraps this file's
-      content into a temp style element (opening and closing tags) and injects it into the
-      pandoc-rendered page's <head> via `--include-in-header`.
-   2. VS Code / VSCodium's native markdown preview: point this file at the
-      `markdown.styles` setting directly (it's plain CSS, no wrapper needed,
-      VS Code links it as a stylesheet into the preview iframe).
+   For VS Code and VSCodium: an entry of `markdown.styles` (plain CSS, no wrapper). It also
+   works as SPACEDOWN_THEME_CSS for `spacedown --font-mode=tm`. The CLI page itself has the
+   look of the Quick Look preview (ql-reading.css, ql-settings.css) and does not load it.
 
    Injection order (bin/spacedown): STYLE_HEAD -> FONT_HEAD -> this asset ->
    CHROME_HEAD (reading-chrome-head.html). This asset does NOT come last: the

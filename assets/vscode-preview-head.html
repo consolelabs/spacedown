@@ -541,47 +541,26 @@ pre {
 
 /* Frontmatter properties table (table.sd-frontmatter): a clean, borderless, header-less
    metadata block, no outer box, no accent rail (a box outline + color did not read
-   clean). Just key/value pairs separated by a faint hairline. Emitted as raw HTML by
+   clean). Emitted as raw HTML by
    assets/frontmatter-to-table.py. .frontmatter-error below is kept (a valid future hook). */
 table.sd-frontmatter {
 	display: table;                 /* override base `table { display:block }` */
 	width: 100%;                    /* fills the column, so it ends on the same right edge as the text */
 	max-width: 100%;
-	border: none;                   /* no outer box, no left rail */
+	border: none;
 	border-radius: 0;
 	border-collapse: collapse;
-	margin: 0 0 24px;               /* = h1 margin-top, matches heading rhythm */
-	box-shadow: none;
+	margin: 0 0 2.6em;
+	font-size: .82em;
 	overflow: visible;
 }
 table.sd-frontmatter col.sd-fm-col-key { width: 1% !important; }
 table.sd-frontmatter col.sd-fm-col-val { width: auto !important; }
-table.sd-frontmatter td {
-	padding: 6px 14px;
-	border: none;
-	border-bottom: 1px solid var(--sd-rule-soft); /* horizontal hairline, content-row tone */
-	vertical-align: top;
-	text-align: left;
-}
-table.sd-frontmatter tr:last-child td { border-bottom: none; }
-table.sd-frontmatter td.sd-fm-key {
-	font-family: var(--vscode-editor-font-family, "SF Mono", Monaco, Menlo, Consolas, monospace);
-	font-size: 13px;
-	color: var(--sd-ink-muted);       /* muted: keys recede, values lead */
-	white-space: nowrap;
-	max-width: 240px;
-	overflow-wrap: break-word;
-}
-table.sd-frontmatter td.sd-fm-val {
-	color: var(--vscode-editor-foreground);
-	word-break: break-word;
-	overflow-wrap: anywhere;        /* a 300+ char value wraps freely */
-}
+/* No lines: key and value share one baseline. */
+table.sd-frontmatter td { padding: .16em 1em .16em 0; border: 0; line-height: 1.5; vertical-align: baseline; }
+table.sd-frontmatter td.sd-fm-key { color: var(--ql-ink-soft); white-space: nowrap; max-width: 240px; }
+table.sd-frontmatter td.sd-fm-val { overflow-wrap: anywhere; }
 table.sd-frontmatter td.sd-fm-val code { white-space: normal; } /* let inline code wrap */
-table.sd-frontmatter td.sd-fm-val .sd-fm-scalar {
-	font-family: var(--vscode-editor-font-family, "SF Mono", Monaco, Menlo, Consolas, monospace);
-	color: var(--vscode-editor-foreground); /* typed scalar: mono, no chip */
-}
 
 /* Long values (>=160 chars, tagged .sd-fm-long): open the leading so the wrapped text
    reads as a paragraph; the explicit (1)/(2)/(3) enumeration is broken onto lines by the
@@ -608,8 +587,6 @@ table.sd-frontmatter td.sd-fm-long.sd-fm-expanded .sd-fm-clamp {
 
 /* The table fills the column like every other block (one right edge); a long value wraps at
    the column width and the key column stays narrow via the colgroup. */
-table.sd-frontmatter td:first-child { padding-left: 0; } /* keys start on the text edge, under the hairline start */
-table.sd-frontmatter.sd-fm-has-long td.sd-fm-key { vertical-align: top; }
 
 .frontmatter-error {
 	margin-bottom: 16px;
@@ -752,19 +729,6 @@ th, td { font-variant-numeric: tabular-nums; }
 /* Inline code inside a heading reads as colored text, not an oversized chip. */
 h1 code, h2 code, h3 code, h4 code, h5 code, h6 code { background: none; padding: 0; }
 
-/* (7b) Reading measure + rhythm (designer pass 2026-07-12; palette untouched).
-   Cap the measure on TEXT blocks only. The 2026-06-11 body-wide max-width was removed
-   because it clipped display math and code; scoping the cap to prose-type elements
-   excludes pre / table / .katex-display, so those keep full width + their own
-   horizontal scroll and that regression cannot recur. --sd-measure (50rem) = about 83 chars per line in the ia font, narrower than the old 60rem (about 106) to cut side-to-side eye travel. */
-body > p, body > ul, body > ol, body > blockquote,
-body > h1, body > h2, body > h3, body > h4, body > h5, body > h6 {
-  max-width: var(--sd-measure);
-}
-/* A table that fits the measure and a section rule end on the prose edge too, so the page
-   keeps one right edge. A .sd-wide table scrolls inside the same column. */
-body > table:not(.sd-wide), body > hr { max-width: var(--sd-measure); }
-body > hr { margin-left: 0; } /* ia centers hr with auto margins; a capped rule starts on the text edge */
 /* Code blocks hug their content like tables (same width recipe as the table rule):
    a 55-char SQL block no longer paints a full-bleed gray slab. */
 /* border-box: max-width includes the 16px padding + border, otherwise the pre's
@@ -787,11 +751,6 @@ div.sourceCode { overflow: visible; margin: 0; width: max-content; max-width: 10
    the back door). The pre is the one filled, bordered, scrolling box; re-assert it. */
 pre.sourceCode { background-color: var(--vscode-textCodeBlock-background); }
 /* (Page width cap lives in the body rule, section 2.) */
-/* A section boundary announces itself: H2 gets more air than a paragraph gap.
-   Deliberate divergence from upstream's uniform 24px; H3+ keep the VS Code rhythm. */
-body > h2 { margin-top: 32px; }
-/* Top-level lists carry the same 16px bottom rhythm as paragraphs; nested stay tight. */
-body > ul, body > ol { margin-bottom: 16px; }
 /* Display-size mono reads as a title, not a code string, with a whisper of tracking.
    Whole display-heading family (h1-h3); smaller mono headings keep 0 for legibility. */
 h1, h2, h3 { letter-spacing: -0.01em; }
@@ -936,21 +895,17 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 <style>
-/* Callouts ("> [!type] title"). Two shapes share these rules: the pandoc path wraps
-   the blockquote in a classed div (assets/callouts-to-html.py); the Quick Look appex
-   puts the classes on the blockquote itself (quick-look/Resources/ql-render.js). */
-.sd-callout-head { font-weight: 600; margin: 0 0 4px; }
-.sd-callout-head .sd-callout-title { font-weight: 600; }
-blockquote.sd-callout-note,      .sd-callout-note      > blockquote { border-left-color: var(--sd-callout-note); }
-blockquote.sd-callout-tip,       .sd-callout-tip       > blockquote { border-left-color: var(--sd-callout-tip); }
-blockquote.sd-callout-important, .sd-callout-important > blockquote { border-left-color: var(--sd-callout-important); }
-blockquote.sd-callout-warning,   .sd-callout-warning   > blockquote { border-left-color: var(--sd-callout-warning); }
-blockquote.sd-callout-caution,   .sd-callout-caution   > blockquote { border-left-color: var(--sd-callout-caution); }
-.sd-callout-note      .sd-callout-head { color: var(--sd-callout-note); }
-.sd-callout-tip       .sd-callout-head { color: var(--sd-callout-tip); }
-.sd-callout-important .sd-callout-head { color: var(--sd-callout-important); }
-.sd-callout-warning   .sd-callout-head { color: var(--sd-callout-warning); }
-.sd-callout-caution   .sd-callout-head { color: var(--sd-callout-caution); }
+/* Callouts ("> [!type] title"). The color of a type is mixed with the ink of the page, so it says
+   what it means and does not shout. */
+.sd-callout-note { --sd-callout: var(--sd-callout-note); }
+.sd-callout-tip { --sd-callout: var(--sd-callout-tip); }
+.sd-callout-important { --sd-callout: var(--sd-callout-important); }
+.sd-callout-warning { --sd-callout: var(--sd-callout-warning); }
+.sd-callout-caution { --sd-callout: var(--sd-callout-caution); }
+blockquote.sd-callout { border-left-color: color-mix(in srgb, var(--sd-callout) 60%, var(--ql-paper)); }
+.sd-callout-head { margin: 0 0 .15em; font-size: .86em; font-weight: 600; color: color-mix(in srgb, var(--sd-callout) 74%, var(--ql-ink)); }
+/* Safari before 16.2 mixes no colors. */
+@supports not (color: color-mix(in srgb, red, red)) { blockquote.sd-callout { border-left-color: var(--sd-callout); } .sd-callout-head { color: var(--sd-callout); } }
 
 /* (10b) Syntax colors routed through tokens. Pandoc writes the tango palette into
    the page head ABOVE this file, so these rules win on source order at equal
@@ -972,7 +927,7 @@ code span.va { color: var(--sd-syn-var); }
    Quick Look reading skin so the two surfaces agree.
    The syntax tokens shift tango's dark-on-light hues to light-on-dark ones:
    tango's #204a87 keyword and #0000cf number are unreadable on a dark panel. */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     /* Not a token: it tells the engine to paint native widgets dark. Without it an
        unchecked task-list checkbox stays a white square on the dark page. */
