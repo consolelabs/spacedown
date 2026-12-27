@@ -29,7 +29,7 @@ else
 fi
 
 # Every test file has a line in tests.sh, so a new one cannot be forgotten.
-for f in tests/*-test.sh tests/*-test.js scripts/test-*.sh integrations/safari/quick-look/test-*.js; do
+for f in tests/*-test.sh tests/*-test.js scripts/test-*.sh integrations/safari/quick-look/test-*.js web/test/*-test.js; do
     case "$f" in
     tests/mcp-test.js) where=tests/smoke.sh ;;           # a section of the smoke suite
     tests/intel-slice-test.sh) where=.github/workflows/ci.yml ;; # needs an Intel Mac and a built app
@@ -40,7 +40,7 @@ for f in tests/*-test.sh tests/*-test.js scripts/test-*.sh integrations/safari/q
 done
 
 # A hidden browser still shows on the desktop of the person who works on that Mac.
-for f in $(grep -lE -- '--headless|Helium\.app|--shot|"shot"' tests/*.sh tests/*.js scripts/test-*.sh integrations/safari/quick-look/test-*.js); do
+for f in $(grep -lE -- '--headless|Helium\.app|--shot|"shot"|headless Chrome' tests/*.sh tests/*.js scripts/test-*.sh integrations/safari/quick-look/test-*.js web/test/*-test.js); do
     [ "$f" != scripts/test-check.sh ] || continue
     if grep -Fq "browser-ok.sh" "$f"; then ok "$f asks before it opens a browser"; else bad "$f can open a browser and does not ask tests/browser-ok.sh"; fi
 done

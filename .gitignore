@@ -32,6 +32,10 @@ __pycache__/
 # The landing site pages are source, not render output.
 !site/*.html
 
+# The web page: its source stays, what web/build.js writes does not.
+!web/src/*.html
+web/dist/
+
 # Agent worktrees and personal agent settings.
 .claude/worktrees/
 .claude/settings.local.json

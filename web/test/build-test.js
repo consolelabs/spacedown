@@ -21,8 +21,8 @@ const rules = SITE + fs.readFileSync(path.join(out, "_headers"), "utf8"), policy
 check("the page has the policy of the rules", policy("/read/") === "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types sd", policy("/read/"));
 check("the worker has a policy of its own", policy("/read/worker.js") === "default-src 'none'; script-src 'self'", policy("/read/worker.js"));
 check("no unsafe-inline, no unsafe-eval", !/unsafe/.test(PAGE_POLICY + WORKER_POLICY));
-check("the other pages of the site still run no script", policy("/") === "default-src 'none'; style-src 'self'; img-src 'self'", policy("/"));
-check("control: without the '!' lines two policies would count", /self', default-src/.test(headersFor(rules.replace(/^\s+! .*\n/gm, ""), "/read/")["content-security-policy"]));
+check("the other pages of the site still run no script", policy("/") === "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'", policy("/"));
+check("control: without the '!' lines two policies would count", /form-action 'none', default-src/.test(headersFor(rules.replace(/^\s+! .*\n/gm, ""), "/read/")["content-security-policy"]));
 
 // ---- index.html and the addresses ----
 check("no script, style or handler inside index.html", !/<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc=)/i.test(html));
