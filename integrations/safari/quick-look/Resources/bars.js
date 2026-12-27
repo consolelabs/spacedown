@@ -35,9 +35,15 @@
       return { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " ", minus: "-", ndash: "-" }[n];
     });
   }
+  // A footnote mark and a second line stand apart from the words: "Total 1" is a total.
   function textOf(html) {
-    return decode(html.indexOf("<") < 0 ? html : html.replace(/<[^>]*>/g, "")).replace(/[\s\u00A0\u202F\u2009]+/g, " ").trim();
+    return decode(html.indexOf("<") < 0 ? html : html.replace(/<(?:sup|sub|br)\b[^>]*>/g, " ").replace(/<[^>]*>/g, "")).replace(/[\s\u00A0\u202F\u2009]+/g, " ").trim();
   }
+
+  // A cell with one of these is no plain number: 10 with a raised 2, two lines, a struck number, a
+  // formula, which holds its number three times.
+  var APART = /<(?:sup|sub|br|del|s)\b| class="katex/;
+  function amountOf(html) { return html.length > MAX_CELL || APART.test(html) ? "\uE000" : textOf(html); }
 
   var EMPTY = /^(?:|[-\u2010-\u2015\u2212]{1,3}|n\/?a|none|\?|\.{3}|\u2026|x|tbd|không có|k\/c)$/i;
   // Sign, money, digits, a short unit. No room for two readings, so it takes one pass.
@@ -155,28 +161,50 @@
     }
   }
 
+  // The name of a column: no signs at its end. A very long one is no name. Loops and not patterns,
+  // because a pattern that ends with $ starts again at every sign.
+  function nameOf(html) {
+    if (html.length > MAX_CELL) return "#";
+    var name = textOf(html), end = name.length;
+    while (end && "*:.".indexOf(name.charAt(end - 1)) >= 0) end--;
+    return name.slice(0, end);
+  }
+
+  // "Size (MB)" is "Size".
+  function withoutBracket(name) {
+    var at = name.charAt(name.length - 1) === ")" ? name.indexOf("(", name.lastIndexOf(")", name.length - 2) + 1) : -1;
+    return at < 0 ? name : name.slice(0, at).trim();
+  }
+
   function table(html, page) { // from <table to </table>
     if (/ (?:col|row)span=|<table/.test(html.slice(6))) return html;
     var head = [], rows = html.split("<tr"), body = [], i;
     if (rows.length - 2 < MIN_ROWS || rows.length > MAX_ROWS) return html;
-    cellsOf(rows[1], function (attrs, inner) { head.push(textOf(inner).replace(/[*:.]+$/, "")); });
+    cellsOf(rows[1], function (attrs, inner) { head.push(nameOf(inner)); });
     if (head.length < 2 || OTHER_ROWS[head[0].toLowerCase()] === 1) return html;
     for (i = 2; i < rows.length; i++) {
       var cells = [];
-      cellsOf(rows[i], function (attrs, inner, at) { cells.push({ text: inner.length > MAX_CELL ? "\uE000" : textOf(inner), at: at, attrs: attrs }); });
+      cellsOf(rows[i], function (attrs, inner, at) { cells.push({ text: cells.length ? amountOf(inner) : inner.length > MAX_CELL ? "" : textOf(inner), at: at, attrs: attrs }); });
       body.push(cells);
     }
     var sum = body.map(function (cells) { return !!cells.length && SUM_ROW.test(cells[0].text); });
+    // Rows with a cell in each column. A column with fewer cells than gaps gets no bars, and a table
+    // with thousands of headings over short rows takes no time.
+    var filled = [], counted = 0;
+    body.forEach(function (cells, r) {
+      if (sum[r]) return;
+      counted++;
+      for (var i = 0; i < cells.length; i++) filled[i] = (filled[i] || 0) + 1;
+    });
     var add = body.map(function () { return []; }), any = 0;
     for (var c = 1; c < head.length; c++) {
-      if (noAmount(head[c])) continue;
+      if (!filled[c] || filled[c] * 2 < counted || noAmount(head[c])) continue;
       var bars = lengths(body.map(function (cells) { return cells[c] ? cells[c].text : ""; }), sum);
       if (!bars) continue;
       any++;
       bars.forEach(function (v, r) { if (v !== null) { add[r].push([body[r][c], v]); if (page) (page.bars = page.bars || {})[v] = 1; } });
     }
     if (!any) return html;
-    
     return rows.slice(0, 2).concat(rows.slice(2).map(function (row, r) {
       var out = "", from = 0;
       add[r].forEach(function (x) {
@@ -193,7 +221,7 @@
   function noAmount(written) {
     var name = written.toLowerCase();
     if (NO_AMOUNT[name] === 1 || name.length < 2 || /^\S*(?:_|-|[a-z](?=[A-Z]))(?:id|node|key|code|version|year|date|port|index|no|nr)$/i.test(written)) return true;
-    var last = name.replace(/\s*\([^)]*\)$/, "").split(" ").pop(), start = name.split(/[ _]/)[0];
+    var last = withoutBracket(name).split(" ").pop(), start = name.split(/[ _]/)[0];
     return NO_AMOUNT[last] === 1 && last !== "time" && last !== "lines" && last !== "pages" || /^(?:#|id|port|version|year|năm|since|temp|temperature|nhiệt|lat|lon|latitude|longitude|offset)$/.test(start);
   }
 

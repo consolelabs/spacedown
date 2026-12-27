@@ -33,7 +33,7 @@ same("no built-in words", "The API and the CPU.", "");
 same("letters that do not fit the words", "trí tuệ nhân tạo (AI) giúp đọc.\n\nHỏi AI.", "");
 same("letters from the middle of words", "Smart mode (SAM) is on.\n\nUse SAM.", "");
 same("half a word", "Activation-aware Weight Quantization (AWQ).\n\nUse AWQ.", "");
-same("F11 two meanings", NAS + "The NAS hums.\n\nNational Academy of Sciences (NAS).\n\nThe NAS again.", "");
+same("F11 two meanings", NAS + "The NAS hums.\n\nNational Academy of Sciences (NAS).\n\nThe NAS again.\n\nWorld Health Organization (WHO).\n\nThe WHO.", "WHO=World Health Organization");
 same("the same meaning twice, in other clothes", NAS + "Network-Attached Storages (NAS).\n\nThe NAS hums.", "NAS=Network attached storage");
 
 // ---- F2: where the line stands ----
@@ -41,6 +41,7 @@ same("one for each paragraph", NAS + "The NAS hums, the NAS blinks.\n\nThe NAS r
 same("not where it is explained", NAS.trim() + " The NAS hums.", "");
 same("not in headings, table headers, links, code, formulas and diagrams", NAS +
   "## NAS\n\n| NAS |\n|---|\n| x |\n\n[NAS](a.md), `NAS`, $NAS$\n\n```\nNAS\n```\n\n    NAS\n\n```mermaid\nflowchart LR\n  A[NAS] --> B\n```\n", "");
+same("code gives no meaning, and a word in it gets no mark", "`Network attached storage (NAS)`\n\n    Network attached storage (NAS)\n\nThe NAS.\n\nWorld Health Organization (WHO).\n\n`WHO` and <kbd>WHO</kbd>", "");
 same("in a cell, a list and a quote", NAS + "| a | b |\n|---|---|\n| x | NAS |\n\n- NAS\n\n> NAS", Array(3).fill("NAS=Network attached storage").join("; "));
 same("not as a piece of a name, a path or an address", NAS + "NAS-4, x/NAS/y, NAS.md, NAS_HOST, @NAS, #NAS, NAS 4, XNAS.", "");
 same("not in words that are all capitals", "Information technology (IT) helps.\n\nPLEASE DO IT NOW.", "");
@@ -49,6 +50,8 @@ const spaced = show(NAS + "Tom &amp; the NAS &lt;b&gt; hum.").body;
 check("the text beside it is not changed", spaced.replace(/<\/?abbr[^>]*>/g, "") === show(NAS + "Tom &amp; the NAS &lt;b&gt; hum.", { explainWords: false }).body);
 const hostile = show('<abbr title="a&quot; onclick=&quot;x&lt;b&gt;">QQ</abbr>.\n\nThe QQ.').body;
 check("a hostile meaning stays text", /data-sd-m="A&quot; onclick=&quot;x&lt;b&gt;"/.test(hostile) && !/ onclick="/.test(hostile), hostile);
+const cut = show("*[Eacute]: some thing\n*[NAS]: network attached storage\n\n&Eacute;cole &amp; NAS.").body;
+check("an entity is never cut", cut.includes("&Eacute;cole &amp; ") && cut.includes(">NAS</abbr>."), cut);
 check("the page with line marks", marks(NAS + "The NAS hums.", {}, { name: "a.md" }) === "NAS=Network attached storage");
 
 // ---- The look ----
@@ -59,6 +62,7 @@ check("F3 after 0.25 s, within 0.12 s", css.includes("animation:sd-ab .12s .25s 
 check("F5 above the line, held on both sides", /left:0;right:0;width:fit-content;margin:-\.45em auto 0;transform:translateY\(-100%\)/.test(rule(".sd-ab::after")));
 check("F6 the box, light and dark", css.includes("--sd-ab-paper:#fff") && css.includes("--sd-ab-paper:#2c2c2e;--sd-ab-ink:#ececec") && rule(".sd-ab::after").includes("font:400 .86em/1.4 -apple-system"));
 check("F7 no CSS anchors: they hang the preview on macOS 27.3.1", !/anchor-|position-area|position-try|anchor\(/.test(css));
+check("F5 below the line only where the system can do it, else above", css.includes("@supports (animation-timeline:view()){") && !css.split("@supports (animation-timeline:view()){")[0].includes("view-timeline"));
 check("F8 the box is there only while it shows, and no text of the page",
   !/content:/.test(rule(".sd-ab::after")) && /:is\(\.sd-ab:hover,\.sd-ab:focus-visible\)::after\{content:attr\(data-sd-m\)/.test(css) && rule(".sd-ab::after").includes("pointer-events:none"));
 check("F10 not printed, not in Word", /@media print\{\.sd-ab\{text-decoration:none\}[^@]*content:none/.test(css) && marks(NAS + "The NAS hums.", {}, { bodyOnly: true }) === "");
@@ -87,6 +91,12 @@ const fill = (s) => s.repeat(Math.ceil(200000 / s.length));
   ["long words", fill("Aaaaaaaaaaaaaaaa ".repeat(16) + "(AAAAAAAAAAAA) ")]].forEach(([name, src]) => {
   const times = timesPlain(src, "");
   check("steady time: " + name + " (" + times + " times ordinary text)", times < 12);
+});
+// These grow slowly, so the text is long and the limit low.
+const long = (s) => s.repeat(Math.ceil(500000 / s.length));
+[["brackets with one end", long("(") + ")"], ["small brackets", long("(AB) ")], ["words beside entities", "Network attached storage (NAS).\n\n" + long("x/NAS &amp; ")]].forEach(([name, src]) => {
+  const times = timesPlain(src, "");
+  check("steady time, 0.5 MB: " + name + " (" + times + " times ordinary text)", times < 3.5);
 });
 check("no hook failed", SD.errors.length === 0, SD.errors.join("; "));
 if (fail) { console.error("\nabbr: " + fail + " FAILED"); process.exit(1); }

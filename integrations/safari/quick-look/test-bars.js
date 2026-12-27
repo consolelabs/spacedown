@@ -32,7 +32,15 @@ same("1.200 with ₫ is twelve hundred", table("Price", ["1.200 ₫", "600 ₫",
 same("1.200,50 can only be read one way", table("Price", ["1.200,50 €", "600,25 €", "300 €"]), "100 50 25");
 same("1.200 and 2.400: the same lengths either way", table("Speed", ["1.200", "2.400", "0.600"]), "50 100 25");
 
+same("G6 a total with a mark or a second line is a total", table("Photos", ["10", "20", "40", ["Total<sup>1</sup>", "70"], ["Total<br>of all", "70"]]), "25 50 100 - -");
+
 // ---- No bar ----
+none("a raised number is no part of the amount", "Photos", ["10<sup>2</sup>", "40", "60"]);
+none("nor a lowered one", "Photos", ["20<sub>1</sub>", "40", "60"]);
+none("two lines are two numbers", "Photos", ["10<br>20", "400", "600"]);
+none("a formula holds its number three times", "Photos", ["$5$", "$10$", "$40$"]);
+none("a struck number beside a new one", "Photos", ["~~20~~30", "40", "60"]);
+none("a heading longer than 400 characters", "Photos " + "and more ".repeat(50), ["10", "20", "40"]);
 none("1.200 beside 950: two ways to read it", "Price", ["1.200", "950", "300"]);
 none("mixed units", "Result", ["12 ms", "3 users", "40 ms"]);
 none("two currencies", "Price", ["$12", "€3", "$40"]);
@@ -54,6 +62,10 @@ none("lists with a comma", "Notes", ["1,2", "1,3", "1,8"]);
 none("nearly the same", "Photos", ["98", "99", "100"]);
 none("rows that are different things", "Now", ["10", "300", "50"], "Setting");
 check("the first column names the rows", !/<td class="sd-bar/.test(show("| Photos | Album |\n|---|---|\n| 10 | a |\n| 20 | b |\n| 40 | c |\n").body));
+const html = (cell, more) => "<table><thead><tr><th>Album</th><th>Photos</th></tr></thead><tbody>" + [10, 20, 40].map((n) => "<tr><td>x</td><td" + cell + ">" + n + (more || "") + "</td></tr>").join("") + "</tbody></table>";
+const bars = (h) => (show(h).body.match(/class="sd-bar/g) || []).length;
+check("merged cells and a table in a table have none, the same table without them has", bars(html("")) === 3 && bars(html(' rowspan="1"')) === 0 && bars(html(' colspan="1"')) === 0 &&
+  bars(html("", "<table><tr><td>1</td></tr></table>")) === 0);
 check("front matter and data tables", !show("---\na: 10\nb: 20\nc: 40\n---\n\nHi.").body.includes("sd-bar"));
 
 // ---- The look ----
@@ -113,7 +125,10 @@ if (process.platform === "darwin") {
 
 // ---- Time ----
 const row = (s) => "|a|bb|\n|-|-|\n" + ("|x|" + s + "|\n").repeat(Math.floor(200000 / (s.length + 4)));
-[["digits and commas", row("1,".repeat(190))], ["digits and spaces", row("1" + " 1".repeat(190))], ["one cell of digits", row("1".repeat(60000))]].forEach(([name, src]) => {
+const heading = (sign) => "|aa|bb" + sign.repeat(60000) + "x|\n|--|--|\n|xx|10|\n|yy|20|\n|zz|40|\n";
+[["digits and commas", row("1,".repeat(190))], ["digits and spaces", row("1" + " 1".repeat(190))], ["one cell of digits", row("1".repeat(60000))],
+  ["a heading of (", heading("(")], ["a heading of :", heading(":")], ["a heading of .", heading(".")],
+  ["40,000 headings over 1,990 short rows", "<table><thead><tr>" + "<th>bb</th>".repeat(40000) + "</tr></thead><tbody>" + "<tr><td>x</td></tr>".repeat(1990) + "</tbody></table>"]].forEach(([name, src]) => {
   const times = timesPlain(src, "");
   check("steady time: " + name + " (" + times + " times ordinary text)", times < 12);
 });

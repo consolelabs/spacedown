@@ -15,6 +15,7 @@
   var MAX_MEANING = 100; // characters
   var MAX_KEYS = 500;    // meanings in one document
   var MAX_MARKS = 4000;  // marks in one document
+  var MAX_BRACKETS = 20000; // brackets read in one document
 
   // Text in these gives no meaning and gets no mark.
   var SKIP = { pre: 1, code: 1, kbd: 1, samp: 1, script: 1, style: 1, svg: 1, math: 1, textarea: 1 };
@@ -200,7 +201,7 @@
 
   // meanings: abbreviation -> meaning, or null when the document gives two.
   function meanings(blocks) {
-    var found = new Map();
+    var found = new Map(), brackets = 0;
     function add(short, long, block) {
       var key = base(short), old = found.get(key);
       if (old === undefined && found.size >= MAX_KEYS) return;
@@ -212,7 +213,7 @@
       }
     }
     blocks.forEach(function (block) {
-      var text = block.text, at = -1, m;
+      var text = block.text, at = -1, end = -1, m;
       (block.titles || []).forEach(function (t) {
         var word = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}&.-]{0,10}[\p{L}\p{N}]/u.exec(text.slice(t[0], t[0] + 13));
         if (word && t[1].trim() && t[1].length <= MAX_MEANING) add(word[0], t[1], block);
@@ -222,9 +223,10 @@
         if (m && m[2].trim().length <= MAX_MEANING) add(m[1], m[2], block);
       });
       while ((at = text.indexOf("(", at + 1)) >= 0) {
-        var end = text.indexOf(")", at);
+        if (end < at) end = text.indexOf(")", at); // the same end serves every bracket before it
         if (end < 0) break;
         if (end - at > MAX_MEANING + 40) continue;
+        if (++brackets > MAX_BRACKETS) return;
         var body = text.slice(at + 1, end), short = body.split(/[,;]|\s(?:or|and|for)\s/)[0].trim().replace(/^["\u201C']|["\u201D']$/g, "");
         if (isShort(short)) {
           var long = before(text.slice(Math.max(0, at - MAX_MEANING - 20), at), short);
@@ -279,15 +281,15 @@
       }
       if (p.block !== last) { last = p.block; done.clear(); }
       if (p.quiet || marks >= MAX_MARKS) { out += p.raw; return; }
-      var raw = p.raw, from = 0, m;
+      // With an entity in the piece the places differ from the text of the block: look at the piece
+      // alone, with a sign for each letter of an entity, so that no entity is cut.
+      var raw = p.raw, from = 0, m, own = raw.indexOf("&") < 0 ? null : raw.replace(/&#?\w+;/g, function (e) { return new Array(e.length + 1).join("&"); });
       USE.lastIndex = 0;
-      while ((m = USE.exec(raw))) {
+      while ((m = USE.exec(own || raw))) {
         var word = m[0], s = m.index, key = base(word), k = known.get(key);
         if (!k || k.two || done.has(key) || k.blocks.has(p.block)) continue;
-        var text = p.block.text, at = raw.indexOf("&") < 0 ? p.at + s : -1;
-        // With an entity in the piece the places differ: look at the raw text alone.
-        if (at < 0 ? !alone(raw.replace(/&nbsp;/g, "      "), s, s + word.length) || shouted(raw, s, s + word.length)
-          : !alone(text, at, at + word.length) || shouted(text, at, at + word.length)) continue;
+        var text = own || p.block.text, at = own ? s : p.at + s;
+        if (!alone(text, at, at + word.length) || shouted(text, at, at + word.length)) continue;
         done.add(key);
         marks++;
         // On the page Tab stops at the first one of each section.
