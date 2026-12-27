@@ -62,6 +62,8 @@ check("9 a colour with a meaning is mixed with the ink", /\.sd-callout-head \{[^
 check("10 front matter has no lines, and one baseline", /table\.sd-frontmatter td \{[^}]*border: 0;[^}]*vertical-align: baseline/.test(base));
 check("11 a code box is as wide as the text and has no frame", /width: auto;\s*border: 0/.test(css(sheet, "pre, pre.sourceCode")) &&
   /border: 1px/.test(css(sheet, "pre", PRINT)));
+check("code on the page in the browser stands as far from the next text as in the preview", value(css(sheet, "div.sourceCode"), "margin") === "0 0 calc(var(--ql-gap) * .84)" &&
+  em(value(css(sheet, "pre, pre.sourceCode"), "font-size")) === 0.84);
 check("13 numbers in tables have one width and stand on the line", value(css(sheet, "table"), "font-variant-numeric") === "tabular-nums lining-nums");
 
 // ---- Tables ----

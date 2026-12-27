@@ -201,7 +201,7 @@ pre, pre.sourceCode {
   line-height: 1.55;
   tab-size: 4;
 }
-div.sourceCode { width: auto; }
+div.sourceCode { width: auto; margin: 0 0 calc(var(--ql-gap) * .84); }  /* the box of the browser page around a pre with no margin */
 pre:not(.hljs) { padding: 1.05em 1.25em; }
 pre code { line-height: inherit; color: inherit; }
 /* Formulas keep the letters of KaTeX. */
