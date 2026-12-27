@@ -9,6 +9,7 @@
   var page;               // the open document, web/src/document.js
   var input;              // our file input, held from the start: a document cannot stand in for it
   var reads = 0;          // the newest file wins, also when an older one is slow to read
+  var reading = null;     // the pictures that came with the file that is being read
 
   function $(selector) { return document.querySelector(selector); }
   function each(selector, act) { document.querySelectorAll(selector).forEach(act); }
