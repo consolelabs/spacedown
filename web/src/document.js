@@ -31,6 +31,7 @@ window.SpacedownDocument = function (end, host) {
 
   var worker = null, busy = false, job = 0, waiting, giveUp;
   var now = null;            // the open document
+  var standing = null;       // the one whose elements stand in the page: another one may still be on its way
   var blocks = [];           // its elements, children of the body
   var addresses = new Map(); // File -> blob address, for the pictures of the open document
   var addressesOf = null;    // the document they belong to
@@ -64,7 +65,7 @@ window.SpacedownDocument = function (end, host) {
   function render(doc, stay) {
     stop();
     engine(); busy = true; now = doc;
-    if (!stay) waiting = setTimeout(function () { host.waiting(doc); }, 400);
+    if (!stay || doc !== standing) waiting = setTimeout(function () { host.waiting(doc); }, 400);
     // A file that keeps the engine busy is stopped. The page itself never waits for it.
     giveUp = setTimeout(function () {
       stop(); now = null;
@@ -86,11 +87,11 @@ window.SpacedownDocument = function (end, host) {
   // ---- The document ----
   function show(page, doc, stay) {
     var fresh = build(page, doc), heading;
-    if (stay && sameShape(fresh.blocks)) {
+    if (stay && doc === standing && sameShape(fresh.blocks)) {
       return keepPlace(function () { sheet.replaceSync(fresh.css); exchange(fresh.blocks); });
     }
     clear();
-    blocks = fresh.blocks;
+    blocks = fresh.blocks; standing = doc;
     sheet.replaceSync(fresh.css);
     blocks.forEach(function (b) { heading = heading || b.querySelector("h1, h2, h3, h4, h5, h6"); });
     end.before(fresh.all);
@@ -100,7 +101,7 @@ window.SpacedownDocument = function (end, host) {
   // Nothing of a closed document stays, also not its styles.
   function clear() {
     blocks.forEach(function (b) { b.remove(); });
-    blocks = [];
+    blocks = []; standing = null;
     sheet.replaceSync("");
   }
 
@@ -252,6 +253,7 @@ window.SpacedownDocument = function (end, host) {
     again: function () { if (now) render(now, true); },
     add: function (files) { files.forEach(function (f) { now.pictures[plain(f.name)] = f; }); render(now, true); },
     current: function () { return now; },
+    busy: function () { return busy; },
     // Off the page. current() stays, so it can be opened again.
     close: function () { stop(); clear(); },
     start: engine, keepPlace: keepPlace, jump: jump

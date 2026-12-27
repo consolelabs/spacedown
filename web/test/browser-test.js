@@ -176,6 +176,16 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("11: a held file fades the text, dropped it opens. 8: no heading, so the name is the title", r === "1|Drop it, and read.|false|next.txt", r);
     r = await t.run(`await give(file("trip.md", "![](a/b/Bay%20one.PNG)"), new File([await dot()], "bay one.png", { type: "image/png" })); await until(() => $("img")?.naturalWidth); return $("img")?.naturalWidth`);
     check("19: a file and its picture come together", r === 60, r);
+    r = await t.run(`const read = File.prototype.arrayBuffer; File.prototype.arrayBuffer = async function () { await wait(300); return read.call(this); };
+      const drop = (f) => { const d = new DataTransfer(); d.items.add(f); dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); };
+      drop(file("later.md", "# Later\n\n![](bay.png)")); await wait(60); drop(new File([await dot()], "bay.png", { type: "image/png" }));
+      await until(() => document.title === "Later" && $("img")?.naturalWidth, 3000); File.prototype.arrayBuffer = read; return [document.title, $("img")?.naturalWidth].join()`);
+    check("19: a picture that comes while its file is read joins it", r === "Later,60", r);
+    r = await t.run(`const long = "\n\n" + "word ".repeat(60000); await give(file("one.md", "# One" + long));
+      const d = new DataTransfer(); d.items.add(file("two.md", "# Two" + long)); dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
+      for (let i = 0; i < 24; i++) { $(".sd-w-look[data-to=" + (i % 2 ? "ia" : "magazine") + "]").click(); await wait(6); }
+      await until(() => $(".sd-slide h1")?.innerText === "Two" && document.title === "Two", 4000); return [$(".sd-slide h1")?.innerText, document.title].join()`);
+    check("12: the look changes while a file opens: its title comes along", r === "Two,Two", r);
     r = await t.run("const d = new DataTransfer(); d.setData('text/plain', '# Pasted words'); dispatchEvent(new ClipboardEvent('paste', { clipboardData: d })); await until(() => document.title === 'Pasted words'); return document.title");
     check("2: pasted text opens", r === "Pasted words", r);
     await t.done("documents");
@@ -298,6 +308,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("32: the cleaning alone holds", !wrong(r) && !r.left.length && !r.broken.length, r);
     r = await attacks("raw");
     check("32: the policy and the page alone: nothing runs, nothing leaves", !wrong(r), r);
+    check("32: the page alone takes our names off a document", !r.left.concat(r.broken).some((line) => /^11-names/.test(line)), r.left.concat(r.broken));
     r = await attacks("none");
     check("32: control: with both walls down the attacks work", r.ran.length && r.leaks.length >= 5, r);
     console.log(`with both walls down: scripts of ${r.ran.length} files ran, ${r.leaks.length} requests left`);

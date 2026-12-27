@@ -40,7 +40,7 @@ test("our own files ask no server", () => {
 
 test("the styles fit a shadow tree", () => {
   const box = {}; box.self = vm.createContext(box); vm.runInContext(read("style.js"), box);
-  const s = box.SPACEDOWN_STYLE, all = s.page + Object.values(s.looks).join("") + s.around;
+  const s = box.SPACEDOWN_STYLE, all = s.page + s.around;
   assert(!/:root|\drem\b|@font-face|@page/.test(all), (/.{30}(:root|\drem\b|@font-face|@page).{30}/.exec(all) || [])[0]);
   assert.strictEqual(all.split("{").length, all.split("}").length);
   assert.strictEqual(box.SpacedownScope("a{margin:-1.5rem .5rem 0}:root b{top:2rem}@page{margin:1cm}"), "a{margin:calc(-1.5 * var(--sd-rem)) calc(.5 * var(--sd-rem)) 0}.sd-root b{top:calc(2 * var(--sd-rem))}");

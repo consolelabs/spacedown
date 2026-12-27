@@ -72,25 +72,30 @@
   function take(list) {
     var files = [].slice.call(list), others = files.filter(function (f) { return !isPicture(f); }), pictures = {};
     if (!files.length) return;
-    var read = ++reads;
     files.filter(isPicture).forEach(function (f) { pictures[f.name.normalize("NFC").toLowerCase()] = f; });
     var file = others.filter(isMarkdown)[0] || others[0];
-    // Pictures alone belong to the page that is open.
-    if (!file) return root.dataset.view === "page" ? page.add(files) : notText(files[0]);
+    // Pictures alone belong to the file that is on its way, or to the page that is open.
+    if (!file && reading) return Object.assign(reading, pictures);
+    if (!file) return page.busy() || root.dataset.view === "page" ? page.add(files) : notText(files[0]);
+    var read = ++reads;
+    reading = null;
     if (file.size > LIMIT) return say(file.name + " is very large.", [button("Choose a file", choose), " of up to 20 MB."]);
+    reading = pictures;
     file.arrayBuffer().then(function (buffer) {
       if (read !== reads) return;
+      reading = null;
       var text = decode(new Uint8Array(buffer));
       if (text === null) notText(file); else open({ name: file.name, text: text, pictures: pictures });
     }, function () { // a folder, or a file that is gone
       if (read !== reads) return;
+      reading = null;
       say(file.name + " cannot be opened.", [button("Choose a Markdown file", choose), "."]);
     });
   }
 
   // The entry in the history holds a mark, never the document or its name.
   function open(doc) {
-    reads++;
+    reads++; reading = null;
     history[history.state ? "replaceState" : "pushState"]({ page: 1 }, "");
     page.open(doc);
   }
@@ -169,7 +174,7 @@
     });
 
     addEventListener("popstate", function (e) {
-      reads++;
+      reads++; reading = null;
       page.close();
       if (e.state && page.current()) page.open(page.current()); else empty();
     });
