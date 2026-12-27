@@ -13,3 +13,4 @@ Each line is one lesson that cost time once. Read the note before you do the wor
 - [Handlers outlive their attributes](handlers-outlive-attributes.md): in an extension, taking `onerror` off parsed HTML leaves the handler alive in the world of the site; show a copy, and test each wall alone.
 - [A closed tree has doors](closed-tree-has-doors.md): a custom element of the site, a window selection or `is=` hands it our closed shadow tree; make the host in a parsed document, and give a library a copy of the page.
 - [A covered window stands still](covered-window-stands-still.md): a tab left open by a browser test hides the next window, and its timers come seconds late; close every tab, and let no page wait for a timer alone.
+- [A press before the first paint is refused](press-before-paint.md): Chrome lets an extension in only once the tab shows the page, and never makes up for it; ask for a new press, and wait for the paint in tests.

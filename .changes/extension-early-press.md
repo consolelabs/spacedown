@@ -1,0 +1,2 @@
+- extension: a press before the browser has the page says so and asks for one more press.
+- extension: our page stays when a site opens two dialogs at once.

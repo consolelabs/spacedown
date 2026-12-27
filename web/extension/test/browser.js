@@ -3,6 +3,9 @@
 const fs = require("fs"), os = require("os"), path = require("path");
 const { spawn } = require("child_process");
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Chrome lets an extension in once the tab shows the page. A press before the first paint is refused, so
+// every page of the tests has something to see.
+const painted = "performance.getEntriesByType('paint').length > 0";
 
 async function launch(extension) {
   const bin = process.env.SPACEDOWN_TEST_BROWSER;
@@ -23,19 +26,22 @@ async function launch(extension) {
   const send = (method, params, sessionId) => new Promise((ok, no) => { waiting[++n] = { ok, no, method }; child.stdio[3].write(JSON.stringify({ id: n, method, params: params || {}, sessionId }) + "\0"); });
   const targets = async () => (await send("Target.getTargets", { filter: [{}] })).targetInfos;
   const { id } = await send("Extensions.loadUnpacked", { path: path.resolve(extension) });
-  // Loaded again, as after an update: the new background script is there when this comes back.
-  async function reload() {
-    await send("Extensions.loadUnpacked", { path: path.resolve(extension) });
-    for (const end = Date.now() + 30000; Date.now() < end; await wait(60)) if ((await targets()).some((t) => t.type === "service_worker" && t.url.includes(id))) break;
-    await wait(300);
+  // The icon answers once the browser has installed the background script. A press before that meets nobody.
+  async function ready() {
+    for (const end = Date.now() + 60000; Date.now() < end; await wait(60)) {
+      const t = (await targets()).find((t) => t.type === "service_worker" && t.url.includes(id));
+      // The old one may still be listed, and hang: it gets 2 s to answer.
+      if (t && await Promise.race([wait(2000), inExtension(t, "chrome.action.onClicked.hasListeners() && !!self.registration.active && self.registration.active.state === 'activated'").catch(() => false)])) return wait(300);
+    }
+    throw new Error("the background script did not start");
   }
-  // The icon answers once the browser has installed the background script.
-  while (!(await targets()).some((t) => t.type === "service_worker" && t.url.includes(id))) await wait(50);
-  await wait(300);
+  // Loaded again, as after an update: the new background script is there when this comes back.
+  async function reload() { await send("Extensions.loadUnpacked", { path: path.resolve(extension) }); await ready(); }
+  await ready();
   await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
 
   async function open(url, o) {
-    o = Object.assign({ width: 1100, height: 800, dark: false, wait: 700 }, o);
+    o = Object.assign({ width: 1100, height: 800, dark: false, wait: 0 }, o);
     const { targetId } = await send("Target.createTarget", { url: "about:blank", newWindow: true }); // the press goes to the tab in front
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const to = (method, params) => send(method, params, sessionId);
@@ -99,7 +105,7 @@ async function launch(extension) {
       close: () => send("Target.closeTarget", { targetId }),
     };
     // On a busy machine the page comes later than the wait above.
-    for (const end = Date.now() + 40000; Date.now() < end && url !== "about:blank"; await wait(60)) if (await page.site("location.href !== 'about:blank' && document.readyState === 'complete'").catch(() => false)) break;
+    for (const end = Date.now() + 40000; Date.now() < end && url !== "about:blank"; await wait(60)) if (await page.site("location.href !== 'about:blank' && document.readyState === 'complete' && " + painted).catch(() => false)) break;
     page.url = await page.site("location.href").catch(() => url);
     return page;
   }
@@ -109,17 +115,21 @@ async function launch(extension) {
     await send("Target.detachFromTarget", { sessionId });
     return r.result.value;
   }
-  // The sentence under the icon: a popup, or a tab where the browser shows no popup.
-  async function said(ms) {
-    for (const end = Date.now() + (ms || 20000); Date.now() < end; await wait(80)) {
+  // The sentence under the icon that fits: a popup, or a tab where the browser shows no popup. On a slow
+  // machine "still on its way" may come before it. None: the last one that was seen.
+  async function said(fits, ms) {
+    let last = "";
+    for (const end = Date.now() + (ms || 30000); Date.now() < end; await wait(80)) {
       const t = (await targets()).find((x) => x.url.startsWith(`chrome-extension://${id}/say.html`) && x.type !== "tab");
       const text = t && await inExtension(t, "document.querySelector('p').textContent + '|' + (document.querySelector('button').hidden ? '' : document.querySelector('button').textContent)").catch(() => "");
-      if (text && text !== "|") { await wait(200); await send("Target.closeTarget", { targetId: t.targetId }).catch(() => 0); return { url: t.url, text }; }
+      if (!text || text === "|") continue;
+      last = text;
+      if (fits.test(text)) { await wait(200); await send("Target.closeTarget", { targetId: t.targetId }).catch(() => 0); break; }
     }
-    return null;
+    return last;
   }
   return {
-    id, path: path.resolve(extension), send, targets, open, reload, said, seen, wait,
+    id, path: path.resolve(extension), send, targets, open, reload, said, seen, wait, painted,
     // The words of a file, once it is saved.
     async saved(name, ms) {
       const file = path.join(downloads, name);

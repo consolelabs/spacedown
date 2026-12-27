@@ -118,7 +118,7 @@ self.spacedown = (function () {
     // of those, and its code would get the closed tree. So it is made elsewhere and brought here.
     var host = document.adoptNode(new DOMParser().parseFromString("", "text/html").createElement("spacedown-page")), root = host.attachShadow({ mode: "closed" });
     var dialog = document.createElement("dialog"), html = document.createElement("html"), body = document.createElement("body");
-    var open = now = { host: host, root: root, dialog: dialog, body: body, look: look, doc: doc, title: document.querySelector("title") && document.title, x: scrollX, y: scrollY, playing: [], faces: new Set() };
+    var open = now = { host: host, root: root, dialog: dialog, body: body, look: look, doc: doc, title: document.querySelector("title") && document.title, x: scrollX, y: scrollY, playing: [], faces: new Set(), raising: 0 };
 
     html.className = "sd-root";
     html.lang = document.documentElement.lang;
@@ -161,10 +161,13 @@ self.spacedown = (function () {
     }
     // The site took us out of its page: give it back whole.
     open.watch = new MutationObserver(function () { if (!host.isConnected) back(); });
-    // A dialog or popover of the site opened above ours: ours goes on top again.
+    // A dialog or popover of the site opened above ours: ours goes on top again. The event of the
+    // closing comes later, and a site may open two before the first one is here: they are counted.
     open.above = function (e) {
       if (e.newState !== "open" || e.target === host) return;
-      open.raising = true; dialog.close(); dialog.showModal(); dialog.focus({ preventScroll: true });
+      var at = dialog.scrollTop;
+      open.raising++; dialog.close(); dialog.showModal(); dialog.focus({ preventScroll: true });
+      dialog.scrollTop = at;
     };
     function setLook(to) {
       open.look = html.dataset.sdTheme = to;
@@ -233,7 +236,7 @@ self.spacedown = (function () {
       else if (link && shut() && /^https?:/i.test(href)) { e.preventDefault(); tell({ link: href }); }
     });
     dialog.addEventListener("cancel", function (e) { e.preventDefault(); });
-    dialog.addEventListener("close", function () { if (open.raising) open.raising = false; else if (now === open) back(); });
+    dialog.addEventListener("close", function () { if (open.raising) open.raising--; else if (now === open) back(); });
     root.addEventListener("error", late, true);
     // What the person does here is not for the site: no shortcut of it, no word added to a copy.
     ["keydown", "keypress", "keyup", "copy", "cut", "paste", "click", "auxclick", "contextmenu", "selectstart"].forEach(function (type) {

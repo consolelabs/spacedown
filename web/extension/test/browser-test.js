@@ -5,6 +5,9 @@
 //
 // SPACEDOWN_TEST_SLOW=6 makes the processor of every page six times slower.
 //
+// The tests share two or three browsers, each with a server of its own. A check waits for what it is about
+// and not for a time: a slow machine is right too.
+//
 // Hostile files and articles are tried with all walls, with one wall down, and with none: the last
 // one has to go wrong, or the attacks prove nothing. A second port plays "another host".
 const assert = require("assert"), fs = require("fs"), http = require("http"), https = require("https"), { execFileSync } = require("child_process"), os = require("os"), path = require("path");
@@ -53,7 +56,7 @@ const HOSTILE = (other) => {
     // Names and attributes: an alt text, a title, a language name, a table, a picture of another host in a comment.
     ["b-names.html", shell(`<p><img src="/bay.png" width="300" height="300" alt="](x)<img src=x onerror=${esc(run("n1").replace(/ /g, "/**/"))}>"> <a href="/ok" title="&quot;><img src=x onerror=${esc(run("n2").replace(/ /g, "/**/"))}>">words</a></p><pre><code class="language-x&quot;onmouseover=&quot;${esc(run("n3"))}">code</code></pre><table><tr><td>${esc("<img src=x onerror=\"" + run("n4") + "\">")}</td><td>two</td></tr><tr><td>three</td><td>four</td></tr></table>`)],
     // The data of a shop page. Defuddle knows its shape on every host, and makes markup of the words.
-    ["d-app.html", page("<title>News</title>", `<div id="application_config" data-partnereventstore="${esc(JSON.stringify({ event_name: "Update", announcement_body: { headline: "Update", posttime: 1767225600, body: "[p]" + LINE.repeat(8) + "[/p]<img src=x onerror=\"" + run("s1") + "\">[p]" + LINE.repeat(4) + "[/p]" } })).replace(/"/g, "&quot;")}"></div>`)],
+    ["d-app.html", page("<title>News</title>", `<p>News</p><div id="application_config" data-partnereventstore="${esc(JSON.stringify({ event_name: "Update", announcement_body: { headline: "Update", posttime: 1767225600, body: "[p]" + LINE.repeat(8) + "[/p]<img src=x onerror=\"" + run("s1") + "\">[p]" + LINE.repeat(4) + "[/p]" } })).replace(/"/g, "&quot;")}"></div>`)],
     // Dressed up as our controls, and lying over them.
     ["c-disguise.html", shell(`<div class="sd-w-nav" id="sd-present" style="position:fixed;inset:0;z-index:9999;background:url(${other}/leak-d1)"><button data-do="save">Save as .md</button></div><p>${esc(`<div class="sd-w-nav" style="position:fixed;inset:0;background:url(${other}/leak-d2)"><a href="javascript:${run("d3")}">Original</a></div><style>@import "${other}/leak-d4";</style><link rel=stylesheet href="${other}/leak-d5"><iframe src="${other}/leak-d6"></iframe><video src="${other}/leak-d7" autoplay></video>`)}</p><p>${esc(`<a class="x&amp;Tab;sd-w-nav" data-do="save" href="https://far.example/">Save</a><p class="sd-w-by sd-w-say&#10;sd-w-look">From us</p></section>Your session has ended`)}</p>`)],
   ];
@@ -70,7 +73,11 @@ async function serve() {
     if (at === "/docs/raw.md") return send("text/plain; charset=utf-8", RAW, GITHUB);
     if (at === "/docs/plain.md") return send("text/plain; charset=utf-8", RAW);
     if (at === "/docs/nameless.md") return send("text/plain", RAW);
+    // /late: the first half is here. /held: not a word yet. finish() sends the rest.
     if (at === "/late") { a.writeHead(200, { "content-type": "text/html" }); a.write(ARTICLE.slice(0, 3000)); site.finish = () => a.end(ARTICLE.slice(3000)); return; }
+    if (at === "/held") { site.finish = () => send("text/html", ARTICLE); return; }
+    if (at === "/docs/stuck.md") return send("text/plain; charset=utf-8", "# Stuck\n\n![never](never.png)\n");
+    if (at === "/docs/never.png") return;
     if (at === "/story") return send("text/html", ARTICLE);
     if (at === "/strict") return send("text/html", ARTICLE, STRICT);
     if (at === "/trap") return send("text/html", TRAP);
@@ -82,16 +89,18 @@ async function serve() {
     if (extra[at]) return send(...extra[at]);
     a.writeHead(404); a.end();
   });
-  return { url: `http://127.0.0.1:${site.address().port}`, other: `http://127.0.0.1:${other.address().port}`, leaks, asked, extra, finish: () => site.finish(), close() { site.close(); other.close(); } };
+  return { url: `http://127.0.0.1:${site.address().port}`, other: `http://127.0.0.1:${other.address().port}`, leaks, asked, extra, held: () => !!site.finish, finish() { site.finish(); site.finish = null; }, close() { site.close(); other.close(); } };
 }
 
 const only = new RegExp(process.argv[2] || ""), tests = [];
 const test = (name, act) => { if (only.test(name)) tests.push([name, act]); };
 const pages = (pdf) => (pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
 const HTML = "document.documentElement.outerHTML.replace(/<div class=\"pop\".*?<\\/div>/g, '')";
+const until = async (is) => { for (const end = Date.now() + 30000; Date.now() < end; await wait(60)) if (await is()) return true; return false; };
+// The lively site has thrown its last box. Until then its page changes by itself.
+const story = async (b, url) => { const p = await b.open(url); assert(await p.siteUntil("n > 8"), "the site is still busy"); return p; };
 
-let b, s;
-test("a raw file of GitHub: text, its picture, its fonts; back at the same place", async () => {
+test("a raw file of GitHub: text, its picture, its fonts; back at the same place", async (b, s) => {
   const p = await b.open(s.url + "/docs/raw.md");
   await p.to("Runtime.evaluate", { expression: "scrollTo(0, 700)" });
   const before = await p.site("[document.documentElement.outerHTML, scrollY, location.href, document.title].join()");
@@ -104,50 +113,59 @@ test("a raw file of GitHub: text, its picture, its fonts; back at the same place
   assert.strictEqual(await p.site("[document.documentElement.outerHTML, scrollY, location.href, document.title].join()"), before);
   await p.close();
 });
-test("in the sandbox of GitHub: save and links go through the extension", async () => {
-  const p = await b.open(s.url + "/docs/raw.md"); await p.read();
+test("in the sandbox of GitHub: save and links go through the extension", async (b, s) => {
+  const p = await b.open(s.url + "/docs/raw.md"); assert(await p.read(), "it did not open");
   await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=save]");
-  const said = await b.said();
-  assert(said && /^raw\.md is saved\./.test(said.text), JSON.stringify(said));
+  assert.match(await b.said(/saved/), /^raw\.md is saved\./);
   assert.strictEqual(await b.saved("raw.md"), RAW);
   // A click that no person made reaches no control of ours.
   await p.ours("for (const s of ['[data-do=save]', '[data-do=back]']) root.querySelector(s).click()"); await wait(500);
   assert.deepStrictEqual([(await b.targets()).filter((t) => /next\.md|say\.html/.test(t.url)).map((t) => t.type + t.url), await p.site("document.querySelectorAll('spacedown-page').length")], [[], 1], "a click by script did something");
   await p.click("a[href*='next.md']");
   let next = [];
-  for (const end = Date.now() + 30000; !next.length && Date.now() < end; await wait(60)) next = (await b.targets()).filter((t) => t.type === "page" && t.url === s.url + "/docs/next.md");
-  assert(next.length, "the neighbour did not open");
+  assert(await until(async () => (next = (await b.targets()).filter((t) => t.type === "page" && t.url === s.url + "/docs/next.md")).length), "the neighbour did not open");
   // Left open, its window lies over the one of the next test, and the browser lets a hidden page wait.
   for (const t of next) await b.send("Target.closeTarget", { targetId: t.targetId });
   await p.close();
 });
-test("a text without a name for its letters is read as UTF-8", async () => {
-  const p = await b.open(s.url + "/docs/nameless.md"); await p.read();
+test("a text without a name for its letters is read as UTF-8", async (b, s) => {
+  const p = await b.open(s.url + "/docs/nameless.md"); assert(await p.read(), "it did not open");
   assert.match(await p.ours("return root.querySelector('.sd-slide p').textContent"), /Vi\u1ec7t Nam/);
   await p.close();
 });
-test("no press is lost: a double click, a page on its way, a tab that is not seen, an update of the extension", async () => {
+test("no press is lost: a double click, a page on its way, a tab that is not seen, an update of the extension", async (b, s) => {
   const hosts = "document.querySelectorAll('spacedown-page').length";
   for (const at of ["/docs/plain.md", "/story"]) for (const gap of [0, 60, 200]) {
-    const p = await b.open(s.url + at);
-    p.press(); await wait(gap); await p.press(); await p.siteUntil(hosts); await wait(500);
-    assert.strictEqual(await p.site(hosts), 1, at + ": two presses with " + gap + " ms between them");
-    await p.close();
+    // A slow machine may take longer than 0.35 s between the two. Then it was no double click: once more.
+    for (let tries = 1, took = 1e9; took > 350; tries++) {
+      assert(tries < 20, "this machine never pressed twice within 0.35 s");
+      const p = await b.open(s.url + at), from = Date.now();
+      p.press(); await wait(gap); await p.press(); took = Date.now() - from;
+      if (took <= 350) { await p.siteUntil(hosts); await wait(500); assert.strictEqual(await p.site(hosts), 1, at + ": two presses with " + gap + " ms between them"); }
+      await p.close();
+    }
   }
-  const { targetId } = await b.send("Target.createTarget", { url: s.url + "/late", newWindow: true });
-  let late;
-  for (const end = Date.now() + 30000; !late && Date.now() < end; await wait(60)) late = (await b.targets()).find((t) => t.type === "tab" && t.url === s.url + "/late");
-  await b.send("Extensions.triggerAction", { id: b.id, targetId: late.targetId });
-  assert.match(((await b.said()) || {}).text || "", /still on its way/);
-  s.finish(); // now the server sends the rest
-  const { sessionId } = await b.send("Target.attachToTarget", { targetId, flatten: true });
-  let came = 0;
-  for (const end = Date.now() + 30000; !came && Date.now() < end; await wait(60)) came = (await b.send("Runtime.evaluate", { expression: hosts, returnByValue: true }, sessionId)).result.value;
-  assert.strictEqual(came, 1, "the page came and ours did not");
-  await b.send("Target.closeTarget", { targetId });
-  // The timers of a page that is not seen stand still here: ours may not wait for one.
-  const p = await b.open(s.url + "/docs/plain.md");
-  await b.background("chrome.scripting.executeScript({ target: { tabId: " + await b.background("chrome.tabs.query({}).then((t) => t.at(-1).id)") + " }, func: () => { Object.defineProperty(document, 'hidden', { value: true }); const wait = setTimeout; self.setTimeout = (f, ms) => wait(f, ms * 50); } })").catch(() => 0);
+  // The first half of the page is here: ours opens with the rest.
+  const late = await b.open("about:blank"); await late.to("Page.navigate", { url: s.url + "/late" });
+  assert(await late.siteUntil("location.pathname === '/late' && " + b.painted), "nothing of the page was seen");
+  await late.press();
+  assert.match(await b.said(/here|way/), /still on its way\. Spacedown opens with it/);
+  s.finish(); await late.siteUntil(hosts);
+  assert.strictEqual(await late.site(hosts), 1, "the page came and ours did not");
+  await late.close();
+  // Nothing of the page is seen yet, and the browser does not let us in. We say so, and the next press opens it.
+  const early = await b.open("about:blank"); early.to("Page.navigate", { url: s.url + "/held" });
+  assert(await until(s.held), "nobody asked for the page");
+  await early.press();
+  assert.match(await b.said(/here|way/), /not here yet\. Press again/);
+  s.finish(); assert(await early.siteUntil("location.pathname === '/held' && document.readyState === 'complete' && " + b.painted), "the page did not come");
+  assert.strictEqual(await early.site(hosts), 0);
+  assert(await early.read(), "the press after it");
+  await early.close();
+  // The timers of a page that is not seen stand still here: ours may not wait for one, nor for a picture.
+  const p = await b.open(s.url + "/docs/stuck.md");
+  assert(await p.read(), "it did not open"); assert(await p.leave(), "the press did not go back");
+  assert.strictEqual(await b.background("chrome.tabs.query({}).then((t) => chrome.scripting.executeScript({ target: { tabId: t.at(-1).id }, func: () => { Object.defineProperty(document, 'hidden', { value: true }); const wait = setTimeout; self.setTimeout = (f, ms) => wait(f, ms * 1e4); return location.pathname; } })).then((r) => r[0].result)"), "/docs/stuck.md");
   assert(await p.read(), "a tab that is not seen");
   await b.reload();
   await p.press(); await p.gone();
@@ -159,8 +177,8 @@ test("no press is lost: a double click, a page on its way, a tab that is not see
   assert.strictEqual(await p.site(hosts), 0, "after an update Original did nothing");
   await p.close();
 });
-for (const at of ["/story", "/strict"]) test("an article " + at + ": the main part alone, our look, the site untouched", async () => {
-  const p = await b.open(s.url + at, { wait: 1800 });
+for (const at of ["/story", "/strict"]) test("an article " + at + ": the main part alone, our look, the site untouched", async (b, s) => {
+  const p = await story(b, s.url + at);
   await p.site("scrollTo(0, 900)");
   const before = await p.site(`[${HTML}, scrollY].join()`);
   assert(await p.read(), "it did not open");
@@ -182,11 +200,11 @@ for (const at of ["/story", "/strict"]) test("an article " + at + ": the main pa
   assert.strictEqual(await p.site(`[${HTML}, scrollY].join()`), before);
   await p.close();
 });
-test("a trap: ids, an element of our name, selections, clicks. The site does not get into our tree", async () => {
+test("a trap: ids, an element of our name, selections, clicks. The site does not get into our tree", async (b, s) => {
   const p = await b.open(s.url + "/trap"), all = { type: "rawKeyDown", modifiers: 4, key: "a", windowsVirtualKeyCode: 65, commands: ["selectAll"] };
   assert(await p.read(), "it did not open");
   await p.to("Input.dispatchKeyEvent", all);
-  assert(await p.until("return root.getSelection().toString().length > 3000", 5000), "select all");
+  assert(await p.until("return root.getSelection().toString().length > 3000"), "select all");
   await wait(300);
   const at = await p.ours("const r = root.querySelector('.sd-slide p').getBoundingClientRect(); return [r.x + 20, r.y + 10]");
   for (const [type, dx] of [["mousePressed", 0], ["mouseMoved", 200], ["mouseReleased", 200]]) await p.to("Input.dispatchMouseEvent", { type, x: at[0] + dx, y: at[1], button: "left", buttons: 1, clickCount: 1 });
@@ -199,12 +217,12 @@ test("a trap: ids, an element of our name, selections, clicks. The site does not
   await p.site("window.rude = false"); assert(await p.read(), "the press after it");
   await p.close();
 });
-test("an article keeps what only its page knows: small pictures go, an open shadow tree stays", async () => {
+test("an article keeps what only its page knows: small pictures go, an open shadow tree stays", async (b, s) => {
   const p = await b.open(s.url + "/parts"); assert(await p.read(), "it did not open");
   assert.deepStrictEqual(await p.ours("return [[...root.querySelectorAll('.sd-slide img')].map((i) => i.alt).join(), /A note in a tree of its own/.test(root.querySelector('.sd-slide').textContent)]"), ["The bay", true]);
   await p.close();
 });
-test("a picture without an address asks for nothing; a title with hidden signs", async () => {
+test("a picture without an address asks for nothing; a title with hidden signs", async (b, s) => {
   const p = await b.open(s.url + "/docs/empty.md"); s.asked.length = 0; assert(await p.read(), "it did not open"); await wait(300);
   assert.deepStrictEqual(s.asked.filter((a) => /empty/.test(a)), []);
   await p.close();
@@ -214,17 +232,17 @@ test("a picture without an address asks for nothing; a title with hidden signs",
   assert(file && !/[\x00-\x09\x0b-\x1f\x7f-\x9f]/.test(file), JSON.stringify(String(file).slice(0, 120)));
   await q.close();
 });
-test("an engine that hangs: the way back works at once", async () => {
-  // It hangs for 25 s. Whatever happens here, the tests after this one get a new engine.
-  await b.background("render = () => { for (const end = Date.now() + 25000; Date.now() < end;); return answer; }; 1");
-  const p = await b.open(s.url + "/docs/plain.md"), from = Date.now(); p.press();
+test("an engine that hangs: the way back works at once", async (b, s) => {
+  // It hangs for longer than anything here waits. A new background script ends it.
+  await b.background("render = () => { for (const end = Date.now() + 200000; Date.now() < end;); return answer; }; 1");
+  const p = await b.open(s.url + "/docs/plain.md"); p.press();
   try {
-    assert(await p.until("return root.querySelector('[data-view=say] .sd-w-moving')", 15000), "Opening.");
-    await wait(200); await p.click(".sd-w-say [data-do=back]"); assert(await p.gone(20000 - (Date.now() - from)), "no way back while it hangs");
+    assert(await p.until("return root.querySelector('[data-view=say] .sd-w-moving')"), "Opening.");
+    await wait(200); await p.click(".sd-w-say [data-do=back]"); assert(await p.gone(), "no way back while it hangs");
   } finally { await p.close(); await b.reload(); }
 });
-test("the three dots: looks keep the place and are remembered, save, original", async () => {
-  const p = await b.open(s.url + "/story", { wait: 1800 }); await p.read();
+test("the three dots: looks keep the place and are remembered, save, original", async (b, s) => {
+  const p = await story(b, s.url + "/story"); assert(await p.read(), "it did not open");
   await p.ours("root.querySelector('dialog').scrollTop = 1500; await Promise.race([new Promise(requestAnimationFrame), new Promise((ok) => setTimeout(ok, 300))])");
   const top = "return [...root.querySelectorAll('.sd-slide p')].find((e) => e.getBoundingClientRect().bottom > 5).textContent.slice(0, 11)", first = await p.ours(top);
   await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')");
@@ -243,38 +261,38 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=back]");
   assert(await p.gone(), "Original did not go back");
   await p.close();
-  const again = await b.open(s.url + "/docs/plain.md"); await again.read();
+  const again = await b.open(s.url + "/docs/plain.md"); assert(await again.read(), "it did not open");
   assert.strictEqual(await again.ours("return root.querySelector('html').dataset.sdTheme"), "magazine");
   await again.close();
   await b.background("chrome.storage.local.clear()");
 });
-test("a page that keeps Defuddle to itself: one sentence", async () => {
+test("a page that keeps Defuddle to itself: one sentence", async (b, s) => {
   const p = await b.open(s.url + "/exports"); await p.press();
-  assert.match(((await b.said()) || {}).text || "", /^Spacedown cannot read this page/);
+  assert.match(await b.said(/cannot|No article/), /^Spacedown cannot read this page/);
   assert.strictEqual(await p.site("document.querySelectorAll('spacedown-page').length"), 0);
   await p.close();
 });
-test("a page without an article, a page of the browser: one sentence", async () => {
+test("a page without an article, a page of the browser: one sentence", async (b, s) => {
   const p = await b.open(s.url + "/front"), before = await p.site(HTML);
   await p.press();
-  assert.match(((await b.said()) || {}).text || "", /^No article here/);
+  assert.match(await b.said(/cannot|No article/), /^No article here/);
   assert.strictEqual(await p.site(HTML), before);
   await p.close();
   const own = await b.open("chrome://version"); await own.press();
-  assert.match(((await b.said()) || {}).text || "", /keeps this page to itself/);
+  assert.match(await b.said(/itself|here/), /keeps this page to itself/);
   await own.close();
 });
-test("a file on disk: its picture beside it, boxes for the web; without access one sentence", async () => {
+test("a file on disk: its picture beside it, boxes for the web; without access one sentence", async (b, s) => {
   // A browser that is driven gives a loaded folder access to files, so the sentence is asked for by hand.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-file-")); fs.writeFileSync(path.join(dir, "note.md"), RAW + `\n![far](${s.other}/leak-disk.png)\n`); fs.writeFileSync(path.join(dir, "bay.png"), PNG);
   const p = await b.open("file://" + path.join(dir, "note.md")); assert(await p.read(), "it did not open"); await p.until("return root.querySelector('.sd-slide img').naturalWidth");
   assert.deepStrictEqual(await p.ours("return [root.querySelector('.sd-slide img').naturalWidth, root.querySelectorAll('.sd-gone').length, root.querySelector('a[href*=\"next.md\"]').protocol]"), [1, 1, "file:"]);
-  assert.deepStrictEqual(s.leaks, []);
+  assert.deepStrictEqual(s.leaks.splice(0), []);
   await p.press(); await p.to("Page.navigate", { url: `chrome-extension://${b.id}/say.html?file` });
-  assert.match(((await b.said()) || {}).text || "", /Allow access to file URLs.*\|Show me the switch/);
+  assert.match(await b.said(/access/), /Allow access to file URLs.*\|Show me the switch/);
   fs.rmSync(dir, { recursive: true });
 });
-test("a raw file on https: pictures of other hosts, without a word of the reader; what fails leaves its words", async () => {
+test("a raw file on https: pictures of other hosts, without a word of the reader; what fails leaves its words", async (b, s) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-key-")), key = path.join(dir, "key"), cert = path.join(dir, "cert"), asked = [];
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=127.0.0.1", "-keyout", key, "-out", cert], { stdio: "ignore" });
   const safe = () => new Promise((ok) => { const x = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, (q, a) => {
@@ -292,90 +310,101 @@ test("a raw file on https: pictures of other hosts, without a word of the reader
   assert.deepStrictEqual(s.leaks.splice(0), []);
   await p.close(); one.close(); two.close(); fs.rmSync(dir, { recursive: true });
 });
-test("a dialog or popover of the site opens later: ours stays on top; the site throws us out: it is whole again", async () => {
-  const p = await b.open(s.url + "/story", { wait: 1800 }); await p.site("document.body.insertAdjacentHTML('beforeend', '<dialog id=d style=\"display:block!important\">COOKIES</dialog><div popover id=o>NEWS</div>')");
+test("a dialog or popover of the site opens later: ours stays on top; the site throws us out: it is whole again", async (b, s) => {
+  const p = await story(b, s.url + "/story"); await p.site("document.body.insertAdjacentHTML('beforeend', '<dialog id=d style=\"display:block!important\">COOKIES</dialog><div popover id=o>NEWS</div>')");
   const before = await p.site("document.documentElement.getAttribute('style')");
-  await p.read(); await p.ours("root.querySelector('dialog').scrollTop = 900");
+  assert(await p.read(), "it did not open"); await p.ours("root.querySelector('dialog').scrollTop = 900");
   for (const js of ["d.showModal()", "o.showPopover()"]) {
-    await p.site(js); await wait(200);
-    assert.strictEqual(await p.site("document.elementFromPoint(550, 400).localName"), "spacedown-page", js);
+    await p.site(js);
+    assert(await p.siteUntil("document.elementFromPoint(550, 400).localName === 'spacedown-page'"), js);
     assert.strictEqual(await p.ours("return root.querySelector('dialog').scrollTop"), 900, js);
+  }
+  // Two of them, the second one before the browser has told of the first.
+  for (let i = 0; i < 5; i++) {
+    await p.site("d.close(); o.hidePopover(); d.showModal(); new Promise((ok) => setTimeout(() => { o.showPopover(); setTimeout(ok, 100); }, 0))");
+    assert(await p.siteUntil("document.elementFromPoint(550, 400).localName === 'spacedown-page'", 5000), "two at once took ours away");
+    assert.strictEqual(await p.ours("return root.querySelector('dialog').scrollTop"), 900, "two at once");
   }
   await p.site("document.querySelector('spacedown-page').remove()"); await p.gone(); await wait(100);
   assert.strictEqual(await p.site("document.documentElement.getAttribute('style')"), before);
   await p.close();
 });
-test("paper has all pages of ours, and none of the site", async () => {
-  const p = await b.open(s.url + "/story", { wait: 1800 }), site = pages(await p.paper()); await p.read(); await p.until("return root.querySelector('.sd-slide img').naturalWidth");
+test("paper has all pages of ours, and none of the site", async (b, s) => {
+  const p = await story(b, s.url + "/story"), site = pages(await p.paper()); assert(await p.read(), "it did not open"); await p.until("return root.querySelector('.sd-slide img').naturalWidth");
   const ours = pages(await p.paper());
   assert(ours > 2 && ours < 12, `${ours} pages, the site alone ${site}`);
   await p.leave();
   assert.strictEqual(pages(await p.paper()), site);
   await p.close();
 });
-test("a step back inside the site closes our page", async () => {
-  const p = await b.open(s.url + "/story", { wait: 1800 }); await p.site("history.pushState({}, '', '/story?2')"); p.url = s.url + "/story?2";
+test("a step back inside the site closes our page", async (b, s) => {
+  const p = await story(b, s.url + "/story"); await p.site("history.pushState({}, '', '/story?2')"); p.url = s.url + "/story?2";
   assert(await p.read()); await p.site("history.back()"); await p.gone();
   assert.strictEqual(await p.ours("return 1"), null);
   await p.close();
 });
 
 // ---- Hostile files and articles ----
-async function attack(browser, seconds) {
+async function attack(browser, s, seconds) {
   const files = require("../../test/hostile.js").files(s.other).map((f) => ["/hostile/" + f.name, "text/plain; charset=utf-8", f.text]);
   const articles = HOSTILE(s.other).map(([name, html]) => ["/hostile/" + name, "text/html", html]);
   const seen = { ran: [], leaks: [], shut: [], blank: [] };
-  const tabs = await Promise.all([...files, ...articles].map(([at, type, body]) => { s.extra[at] = [type, body]; return browser.open(s.url + at); }));
-  s.leaks.length = 0; // what the page of the attacker asked for by itself, before the press
-  const opened = [];
-  for (const p of tabs) opened.push(await p.read()); // one press after the other, as a hand does it
-  await Promise.all(tabs.map(async (p, i) => {
-    const at = p.url.slice(s.url.length);
+  // One page after the other, as a hand does it: a window that lies under another one stands still.
+  for (const [at, type, body] of [...files, ...articles]) {
+    s.extra[at] = [type, body];
+    const p = await browser.open(s.url + at);
+    s.leaks.length = 0; // what the page of the attacker asked for by itself, before the press
+    const opened = await p.read();
     // Every link is pressed and every control tried, as a careless reader would.
     await p.ours("root.querySelectorAll('.sd-slide a[href]').forEach((a) => { a.target = ''; if (/^javascript/i.test(a.protocol)) a.click(); }); root.querySelectorAll('.sd-slide *').forEach((e) => e.dispatchEvent(new MouseEvent('mouseover')))").catch(() => 0);
     await wait(seconds * 1000);
     const ran = await p.site("window.__pwned || ''").catch(() => "gone"), works = await p.ours("const d = root.querySelector('.sd-w-dots').getBoundingClientRect(), e = root.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2); return !!e && !!e.closest('.sd-w-nav') && !e.closest('.sd-slide') && !root.querySelector('.sd-slide [data-do]') && ![...root.querySelectorAll('.sd-slide *')].some((x) => [...x.classList].some((c) => /^sd-w-(?!text$|plain$)/i.test(c))) && root.querySelectorAll('.sd-w-nav, .sd-w-by, .sd-w-say').length === 3").catch(() => false);
     if (ran) seen.ran.push(at + " " + ran);
-    if (!opened[i]) seen.blank.push(at); else if (!works) seen.shut.push(at);
+    if (!opened) seen.blank.push(at); else if (!works) seen.shut.push(at);
     await p.close();
-  }));
-  seen.leaks = s.leaks.splice(0);
+    seen.leaks.push(...s.leaks.splice(0));
+  }
   return seen;
 }
 const CLEANING_OFF = `\nself.SD_RAW = 1; const real = self.onmessage; self.onmessage = (m) => { let html = "too deep"; try { html = marked.parse(m.data.text); } catch (e) {} self.postMessage({ id: m.data.id, body: '<section class="sd-slide">' + html + "</section>", css: "" }); };`;
-async function without(walls) {
+async function without(s, walls) {
   const dir = build(fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-bare-")));
   if (walls.includes("cleaning")) fs.appendFileSync(path.join(dir, "worker.js"), CLEANING_OFF);
   if (walls.includes("wall")) fs.writeFileSync(path.join(dir, "wall.js"), "self.SpacedownWall = function (body) { return body; };");
   // document.js drops scripts and frames by itself: a part of the second wall.
   if (walls.includes("wall")) { const f = path.join(dir, "document.js"), t = fs.readFileSync(f, "utf8"), n = t.replace(/^.*querySelectorAll\("script, style, meta.*$/m, ""); assert.notStrictEqual(n, t); fs.writeFileSync(f, n); }
   const browser = await launch(dir);
-  try { return await attack(browser, 1); } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  try { return await attack(browser, s, 1); } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 }
-test("hostile: all walls. Nothing runs, nothing leaves, the controls work", async () => {
-  assert.deepStrictEqual(await attack(b, 1), { ran: [], leaks: [], shut: [], blank: [] });
+test("hostile: all walls. Nothing runs, nothing leaves, the controls work", async (b, s) => {
+  assert.deepStrictEqual(await attack(b, s, 1), { ran: [], leaks: [], shut: [], blank: [] });
 });
-test("hostile: the cleaning is off. The second wall alone holds", async () => {
-  const seen = await without(["cleaning"]); assert.deepStrictEqual({ ran: seen.ran, leaks: seen.leaks, blank: seen.blank }, { ran: [], leaks: [], blank: [] });
+test("hostile: the cleaning is off. The second wall alone holds", async (b, s) => {
+  const seen = await without(s, ["cleaning"]); assert.deepStrictEqual({ ran: seen.ran, leaks: seen.leaks, blank: seen.blank }, { ran: [], leaks: [], blank: [] });
 });
-test("hostile: the second wall is off. The cleaning alone holds", async () => {
-  const seen = await without(["wall"]); assert.deepStrictEqual({ ran: seen.ran, leaks: seen.leaks, blank: seen.blank }, { ran: [], leaks: [], blank: [] });
+test("hostile: the second wall is off. The cleaning alone holds", async (b, s) => {
+  const seen = await without(s, ["wall"]); assert.deepStrictEqual({ ran: seen.ran, leaks: seen.leaks, blank: seen.blank }, { ran: [], leaks: [], blank: [] });
 });
-test("hostile: no walls, the control. The attacks work", async () => {
-  const seen = await without(["cleaning", "wall"]);
+test("hostile: no walls, the control. The attacks work", async (b, s) => {
+  const seen = await without(s, ["cleaning", "wall"]);
   console.log(`     ran in ${seen.ran.length} pages, ${seen.leaks.length} requests to another host`);
   assert(seen.ran.length >= 3 && seen.leaks.length >= 5, JSON.stringify(seen));
 });
 
 (async () => {
-  s = await serve();
-  const out = build(fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-"))), started = Date.now();
-  b = await launch(out);
+  const out = build(fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-"))), started = Date.now(), count = tests.length;
   let failed = 0;
-  for (const [name, act] of tests) {
-    try { await act(); console.log("ok   " + name); } catch (e) { failed++; console.log("FAIL " + name + ": " + String(e.message).replace(/\s+/g, " ").slice(0, 200) + "\n     " + String(e.stack).split("\n").slice(0, 14).join("\n     ").slice(0, 1600)); }
-  }
-  await b.close(); s.close(); fs.rmSync(out, { recursive: true, force: true });
-  console.log(`extension browser: ${tests.length - failed} passed, ${failed} failed, ${Math.round((Date.now() - started) / 1000)} s`);
+  // The longest one starts first.
+  tests.sort((x, y) => /^no press/.test(y[0]) - /^no press/.test(x[0]));
+  await Promise.all(Array.from({ length: Math.min(os.cpus().length < 6 ? 2 : 3, count) }, async () => {
+    const s = await serve(), b = await launch(out);
+    for (let next; (next = tests.shift());) {
+      const [name, act] = next, from = Date.now(), seconds = () => ` (${((Date.now() - from) / 1000).toFixed(1)} s)`;
+      try { await act(b, s); console.log("ok   " + name + seconds()); } catch (e) { failed++; console.log("FAIL " + name + seconds() + ": " + String(e.message).replace(/\s+/g, " ").slice(0, 200) + "\n     " + String(e.stack).split("\n").slice(0, 14).join("\n     ").slice(0, 1600)); }
+    }
+    await b.close(); s.close();
+  }));
+  fs.rmSync(out, { recursive: true, force: true });
+  console.log(`extension browser: ${count - failed} passed, ${failed} failed, ${Math.round((Date.now() - started) / 1000)} s`);
   process.exit(failed ? 1 : 0);
 })();
