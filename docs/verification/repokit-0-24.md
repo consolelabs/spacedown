@@ -58,3 +58,5 @@ Verdict: RED, as expected
 ## On GitHub
 
 The short CI files judge the first pull request after this one, because `pr-checks` always runs the file of `main`.
+
+Tried on GitHub with a wrong title first, then with a right one.
