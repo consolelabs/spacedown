@@ -80,6 +80,8 @@ const gone = (md) => /sd-more"/.test(show(md, { state: "missing" }).body);
 check("text that goes on after a box gets the space of a paragraph", gone("![a](a.png)\nmore") && gone("![a](a.png) *more*") && gone("![a](a.png)<br>more"));
 check("nothing or another picture after it: no extra space", !gone("![a](a.png)") && !gone("![a](a.png)\n\nmore") && !gone("![a](a.png)\n![b](b.png)"));
 
+const sheet = (f) => require("fs").readFileSync(require("path").join(__dirname, "Resources", f), "utf8");
+
 // ---- Larger picture ----
 r = show("![Map](map.svg)\n\nCaption", { state: "ok" });
 check("a picture gets a switch that needs no script",
@@ -89,8 +91,8 @@ check("open: the same picture fills the window, no second copy", count(r.body, /
 r = show("[![Map](map.svg)](https://example.com)", { state: "ok" });
 check("the caption style leaves a picture and a box alone", (() => {
   // The rule for the paragraph after a picture, read as a browser does: which paragraphs does it take?
-  const css = show("![x](a.png)", { state: "ok" }).css, rule = /p:has\(>\.sd-pic:only-child\)\+p([^{]*)\{[^}]*opacity/.exec(css);
-  return !!rule && rule[1] === ":not(.sd-diagram,:has(>.sd-gone,>.sd-pic:only-child))";
+  const rule = /p:has\(> :is\(img, \.sd-pic\):only-child\) \+ p([^{]*)\{[^}]*font-size: \.82em/.exec(sheet("ql-reading.css"));
+  return !!rule && rule[1].trim() === ":not(.sd-diagram, :has(> .sd-gone, > .sd-pic:only-child))" && !/only-child\)\+p/.test(show("![x](a.png)", { state: "ok" }).css);
 })());
 check("a picture inside a link keeps its link", /<a href="https:\/\/example\.com"><img [^>]*><\/a>/.test(r.body) && !r.body.includes("sd-pic"));
 r = show("[link](x) ![Map](map.svg)", { state: "ok" });
@@ -109,7 +111,7 @@ const trip = table(4, (i) => ["Day", "Leaves", "Stay", "Plan"][i], (i) => ["Thur
 r = SD.render(trip);
 check("the header stays in view, also with wide tables off",
   /thead th\{position:sticky;top:0/.test(r.css) && /thead th\{position:sticky;top:0/.test(SD.render(trip, { wideTables: false }).css));
-check("in the preview the header stops under the toolbar", /\.sd-wide\) thead th\{top:37px\}/.test(r.css));
+check("in the preview the header stops at the top: the tools are quiet", /\.sd-wide\) thead th\{top:0px\}/.test(r.css));
 check("a wide table may use the window less 29 points on each side",
   r.body.includes('<thead class="sd-full sd-w') && r.css.includes("--sd-room:calc(100vw - 58px)") && /max-width:var\(--sd-room\)/.test(r.css));
 check("a time never breaks", /<td class="sd-nb[^"]*"[^>]*>9:40 am<\/td>/.test(r.body) || /<td class="sd-tight">9:40 am/.test(r.body));
@@ -177,11 +179,17 @@ check("print: nothing of the tables, no switch", /^@media screen\{/m.test(r.css.
 // ---- Line on top ----
 const NOW = Date.UTC(2026, 11, 26, 12), MIN = 60000, DAY = 1440 * MIN;
 const text = (n) => "# T\n\n" + "word ".repeat(n - 1) + "\n";
-const line = (md, facts, settings) => words(SD.render(md, settings, Object.assign({ now: NOW, modified: NOW - 10 * MIN }, facts)).top).replace(/\|/g, "").trim();
+// In the preview the line rests in the toolbar, in the browser it stands over the text.
+const lineOf = (p) => (/<p class="sd-line"[\s\S]*?<\/p>/.exec(p.top + p.chrome) || [""])[0];
+const line = (md, facts, settings) => words(lineOf(SD.render(md, settings, Object.assign({ now: NOW, modified: NOW - 10 * MIN }, facts)))).replace(/\|/g, "").trim();
 check("the line: reading time, last change, open tasks",
   line(text(230) + "\n- [x] a\n- [ ] b\n- [ ] c\n") === "1 min read \u00B7 changed 10 min ago \u00B7 2 open tasks");
+check("in the preview the line is in the toolbar, not over the text", (() => {
+  const p = SD.render(text(300), {}, { now: NOW });
+  return p.top === "" && p.chrome.indexOf('class="sd-line"') > p.chrome.indexOf('class="sd-ql-toolbar"');
+})());
 check("the line stands above the frontmatter", (() => {
-  const p = SD.render("---\ntitle: x\n---\n" + text(300), {}, { now: NOW });
+  const p = SD.render("---\ntitle: x\n---\n" + text(300), { surface: "cli" }, { now: NOW });
   return p.top.includes("sd-line") && !p.top.includes("sd-frontmatter") && p.body.includes("sd-frontmatter");
 })());
 check("reading time: under 30 seconds", /^Under a minute/.test(line(text(100))));
@@ -199,17 +207,17 @@ check("last change not known: left out", line(text(60), { modified: null }) === 
 check("no tasks: no task part", !/task/.test(line(text(60))));
 check("one open task", line(text(60) + "\n- [ ] a\n").endsWith("1 open task"));
 check("all tasks done", line(text(60) + "\n- [x] a\n- [x] b\n").endsWith("all tasks done"));
-check("a picture is no task", !/task/.test(words(show(text(60) + "\n![a](a.png)\n", { state: "ok" }, {}, { now: NOW }).top)));
+check("a picture is no task", !/task/.test(words(show(text(60) + "\n![a](a.png)\n", { state: "ok" }, {}, { now: NOW }).chrome)));
 check("a task marked as new still counts", (() => {
   const two = loadCore().SD;
   two.register({ id: "changes", order: 20, transform: (h) => h.replace(/(<li class="task-list-item">)(.*)/g, '$1<div data-sd-new="1">$2</div>') });
-  return two.render(text(60) + "\n- [ ] a\n", {}, { now: NOW }).top.includes("1 open task");
+  return lineOf(two.render(text(60) + "\n- [ ] a\n", {}, { now: NOW })).includes("1 open task");
 })());
 check("under 50 words: no line", line(text(30)) === "" && line(text(49)) === "" && line(text(50)) !== "");
 const changed = (md, changes, settings) => {
   const two = loadCore().SD;
   two.register({ id: "changes", order: 20, transform: (h, cfg, page) => { page.changes = changes; return h; } });
-  return two.render(md, settings, { now: NOW }).top;
+  return lineOf(two.render(md, settings, { now: NOW }));
 };
 check("new passages: the number goes to the first one",
   changed(text(60), { count: 4, mostly: false, firstId: "sd-n-1" }).includes('<a href="#sd-n-1">4 new passages</a>'));

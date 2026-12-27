@@ -1112,9 +1112,30 @@
     return parts.join("\n");
   }
 
-  // The shared toolbar: fixed top right, hidden in print. Plugins only add items to it.
-  var TOOLBAR_CSS = ".sd-ql-toolbar{position:fixed;top:10px;right:12px;z-index:10;display:flex;" +
-    "gap:4px;font:12px -apple-system,sans-serif}@media print{.sd-ql-toolbar{display:none}}";
+  // The shared toolbar: fixed top right, hidden in print. Plugins only add items to it: a label
+  // for a switch, which is a checkbox of the class sd-switch from their `controls`. The checkbox
+  // is hidden for the eye only, so the keyboard and VoiceOver reach it.
+  // In the preview the row rests as three dots, blue when there are new passages. It is there
+  // while the pointer is on it, a switch is on, or the keyboard is on a switch.
+  // On the page in the browser it stands beside the toolbar of that page, always in sight.
+  function toolbarCss(cfg, items) {
+    var bar = ".sd-ql-toolbar", rest = "body:not(:has(>.sd-switch:is(:checked,:focus-visible)))>" + bar + ":not(:hover,:focus-within)";
+    function item(state) {
+      return (items.match(/for="sd-\w+"/g) || []).map(function (f) { return "#" + f.slice(5, -1) + state + "~" + bar + " [" + f + "]"; }).join() || "x-none";
+    }
+    return bar + "{position:fixed;top:12px;right:12px;z-index:10;display:flex;align-items:center;gap:2px;box-sizing:border-box;" +
+      "height:32px;max-width:calc(100vw - 24px);padding:0 3px;border-radius:10px;font:13px/1 -apple-system,system-ui,sans-serif;" +
+      "letter-spacing:0;word-spacing:0;white-space:nowrap;color:var(--ql-ink);background:color-mix(in srgb,var(--ql-ink) 5%,var(--ql-paper))}" +
+      bar + " label{padding:7px 10px;border-radius:6px;cursor:pointer;user-select:none;-webkit-user-select:none}" +
+      bar + " label:hover{background:color-mix(in srgb,var(--ql-ink) 8%,transparent)}" +
+      item(":checked") + "{background:color-mix(in srgb,var(--ql-ink) 12%,transparent)}" +
+      item(":focus-visible") + "{outline:2px solid var(--ql-ink-soft);outline-offset:-2px}" +
+      ".sd-switch{position:fixed;top:12px;right:12px;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}" +
+      (cfg.surface === "cli" ? "body:has(>.sd-toolbar)>" + bar + "{right:246px;background:none}@media (max-width:600px){body:has(>.sd-toolbar)>" + bar + "{top:52px;right:12px}}"
+        : rest + "{background:none}" + rest + ">*{display:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
+          "font-size:10px;letter-spacing:2px;color:var(--sd-new,color-mix(in srgb,var(--ql-ink) 50%,var(--ql-paper)))}") +
+      "@media print{" + bar + ",.sd-switch{display:none}}";
+  }
 
   // The page's top-of-body chrome: every plugin's controls (body-level, before the
   // content, so a CSS sibling selector can reach the document), then the toolbar.
@@ -1311,7 +1332,7 @@
     if (body.indexOf('<a data-l="') >= 0) css += (css && "\n") + MARK_CSS;
     return {
       body: body,
-      css: items ? TOOLBAR_CSS + (css ? "\n" + css : "") : css,
+      css: items ? toolbarCss(cfg, items) + (css ? "\n" + css : "") : css,
       chrome: chrome(cfg, items, page),
       top: topPlace(cfg, page),
       attrs: htmlAttrs(cfg),

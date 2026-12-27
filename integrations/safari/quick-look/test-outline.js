@@ -22,7 +22,7 @@ check("the Outline button stands left of X-ray",
   page.chrome.indexOf('for="sd-outline" title') > page.chrome.indexOf('class="sd-ql-toolbar"') &&
   page.chrome.indexOf(">Outline</label>") < page.chrome.indexOf('class="sd-xr-toggle"'));
 check("the switch, the list and the cover are at body level, before the toolbar",
-  /^<input type="checkbox" id="sd-outline" hidden><label class="sd-ol-away" for="sd-outline"[^>]*><\/label><nav /.test(page.chrome));
+  /^<input type="checkbox" id="sd-outline" class="sd-switch" aria-label="Outline"><label class="sd-ol-away" for="sd-outline"[^>]*><\/label><nav /.test(page.chrome));
 check("the list starts closed", !/id="sd-outline"[^>]*checked/.test(page.chrome) && /body>\.sd-ol-away,body>\.sd-ol\{display:none\}/.test(page.css));
 check("the list holds headings of level 1 to 3 in order",
   JSON.stringify(items.map((i) => i.text)) === '["Trip","Before we go","Bags","The route"]');
@@ -63,9 +63,9 @@ check("a list a document writes does not open as ours", page.css.split("\n").fil
 
 check("neither button nor list is printed",
   /@media print\{body>#sd-outline:checked ~ \.sd-ol-away,body>#sd-outline:checked ~ \.sd-ol\{display:none\}\}/.test(page.css) &&
-  /@media print\{\.sd-ql-toolbar\{display:none\}\}/.test(page.css));
+  /@media print\{\.sd-ql-toolbar,\.sd-switch\{display:none\}\}/.test(page.css));
 check("no script and no address outside the page", !/<script|\son\w+=|https?:|url\(/i.test(page.chrome) &&
-  !/https?:|url\(/i.test(/--sd-ol-btn[\s\S]*?@media print\{body>#sd-outline[^\n]*/.exec(page.css)[0]));
+  !/https?:|url\(/i.test(/--sd-ol-ground[\s\S]*?@media print\{body>#sd-outline[^\n]*/.exec(page.css)[0]));
 // Links to a heading, written with the name GitHub or our browser page gives it.
 const JUMPS = "# Trip & more\n\n[a](#trip--more) [b](#Trip-more) [c](#the-r%C3%BAta) [d](#same-1) [e](#nowhere) [f](#mine) " +
   "[g](https://x.test/#same) [h](#100-sure) [i](#v1.2) [j](#deep)\n\n" +

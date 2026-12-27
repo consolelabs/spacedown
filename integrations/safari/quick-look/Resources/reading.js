@@ -297,7 +297,7 @@
       TABLE + " thead th:first-child{box-shadow:-18px 0 var(--ql-paper)}";
     css += TABLE + " thead th{background-color:var(--ql-paper)}";
     if (cli) css += TABLE + ":not(:has(>.sd-full)){max-width:100%!important}" + inBox(TABLE + ".sd-scroll") + inWindow(TABLE + ".sd-fit", 0) + inWindow(TABLE + ".sd-fit.sd-low", 52);
-    else css += inBox(TABLE + ".sd-wide") + inWindow(TABLE + ":not(.sd-wide)", 37);
+    else css += inBox(TABLE + ".sd-wide") + inWindow(TABLE + ":not(.sd-wide)", 0);
     if (reading && reading.windows && reading.windows.length) {
       css += ":root{--sd-room:calc(100vw - 58px)}" +
         (cli ? "html.sd-has-toc:not(.sd-toc-collapsed){--sd-room:calc(100vw - 312px)}" : "") +
@@ -316,7 +316,7 @@
       for (var n = 1; n <= MIN_CHARS; n++) css += "table:not(.sd-loose) .sd-full .sd-m" + n + "{min-width:" + n + "ch!important}";
       if (!cli) {
         reading.windows.forEach(function (w) {
-          css += "@media (min-width:" + w + "px){" + inWindow(marked("sd-w" + w) + ".sd-wide", 37) +
+          css += "@media (min-width:" + w + "px){" + inWindow(marked("sd-w" + w) + ".sd-wide", 0) +
             marked("sd-w" + w) + ".sd-wide" + CENTRED +
             marked("sd-w" + w) + ".sd-wide .sd-full :is(th,td){min-width:0!important}}";
         });
@@ -415,11 +415,12 @@
     return '<p class="sd-line"' + (hide ? " hidden" : "") + ">" + parts.join(DOT) + "</p>";
   }
 
-  function lineCss() {
-    return ".sd-line{margin:0 0 1.9em;font-size:.76em;line-height:1.6;" +
+  function lineCss(cfg) {
+    return (cfg.surface === "cli" ? ".sd-line{margin:0 0 1.9em;font-size:.76em;line-height:1.6;"
+      : ".sd-line{order:-1;margin:0;padding:8px 10px;overflow:hidden;text-overflow:ellipsis;text-wrap:nowrap;") +
       "color:var(--ql-ink-soft);font-variant-numeric:tabular-nums}.sd-line[hidden]{display:none}" +
       ".sd-line a{color:inherit;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
-      "#sd-present:checked~.sd-top .sd-line{display:none}@media print{.sd-line{display:none}}";
+      "#sd-present:checked~* .sd-line{display:none}@media print{.sd-line{display:none}}";
   }
 
   // The browser page: count the last change from now, and add what changes.js found in the
@@ -579,9 +580,11 @@
       if (cfg.wideTables) html = wideTables(html, cfg, page);
       return cfg.wrapCode ? wrapCode(html) : html;
     },
-    top: topLine,
+    // In the browser the line stands over the text. In the preview it rests in the toolbar.
+    top: function (cfg, page) { return cfg.surface === "cli" ? topLine(cfg, page) : ""; },
+    toolbar: function (cfg, page) { return cfg.surface === "cli" ? "" : topLine(cfg, page); },
     css: function (cfg, page) {
-      return pictureCss() + "\n" + tableCss(cfg, page) + (cfg.topLine ? "\n" + lineCss() : "") +
+      return pictureCss() + "\n" + tableCss(cfg, page) + (cfg.topLine ? "\n" + lineCss(cfg) : "") +
         (cfg.wrapCode ? "\n" + codeCss() : "") + (cfg.surface === "cli" ? "\n" + COPY_CSS : "");
     },
     init: init

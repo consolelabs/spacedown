@@ -183,8 +183,8 @@ xray.transform = transform;
 {
   const on = SD.render("x", { xrayEnabled: true });
   const off = SD.render("x", { xrayEnabled: false });
-  check("controls: hidden checkbox #sd-xray, checked when xrayEnabled",
-    /<input type="checkbox" id="sd-xray" hidden checked>/.test(on.chrome) && /<input type="checkbox" id="sd-xray" hidden>/.test(off.chrome));
+  check("controls: a checkbox #sd-xray with a name, checked when xrayEnabled",
+    /<input type="checkbox" id="sd-xray" class="sd-switch" aria-label="X-ray" checked>/.test(on.chrome) && /<input type="checkbox" id="sd-xray" class="sd-switch" aria-label="X-ray">/.test(off.chrome));
   check("controls: the checkbox comes before the toolbar (a sibling selector reaches the page)",
     on.chrome.indexOf('id="sd-xray"') < on.chrome.indexOf("sd-ql-toolbar"));
   check("toolbar: a label for the checkbox, with a legend of the active rules",

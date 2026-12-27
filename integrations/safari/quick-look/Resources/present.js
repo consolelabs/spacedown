@@ -103,12 +103,7 @@
     // rule changes nothing on the reading page. It sits on html so the toggle needs only
     // the sibling selector, no :has().
     "html{scroll-snap-type:y mandatory}" +
-    ".sd-present-btn{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;" +
-    "border-radius:6px;cursor:pointer;user-select:none;-webkit-user-select:none;" +
-    "background:rgba(128,128,128,.16);color:inherit}" +
-    ".sd-present-btn:hover{background:rgba(128,128,128,.28)}" +
     ".sd-present-btn .sd-present-off{display:none}" +
-    "#sd-present:checked ~ .sd-ql-toolbar .sd-present-btn{background:rgba(128,128,128,.4)}" +
     "#sd-present:checked ~ .sd-ql-toolbar .sd-present-on{display:none}" +
     "#sd-present:checked ~ .sd-ql-toolbar .sd-present-off{display:inline}" +
     ".sd-present-count{display:none;padding:3px 6px;font-variant-numeric:tabular-nums;opacity:.7}" +
@@ -155,7 +150,7 @@
     box = doc.createElement("input");
     box.setAttribute("type", "checkbox");
     box.setAttribute("id", BOX_ID);
-    box.setAttribute("hidden", "");
+    box.setAttribute("class", "sd-switch");
     box.id = BOX_ID;
     doc.body.insertBefore(box, doc.body.firstChild || null);
     return box;
@@ -230,7 +225,7 @@
     transform: function (html, cfg) { return wrap(html); },
 
     controls: function (cfg) {
-      return '<input type="checkbox" id="' + BOX_ID + '" hidden>';
+      return '<input type="checkbox" id="' + BOX_ID + '" class="sd-switch" aria-label="Present">';
     },
 
     toolbar: function (cfg) {
