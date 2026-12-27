@@ -24,7 +24,11 @@ check("no unsafe-inline, no unsafe-eval", !/unsafe/.test(PAGE_POLICY + WORKER_PO
 check("the other pages of the site still run no script", policy("/") === "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'", policy("/"));
 check("control: without the '!' lines two policies would count", /form-action 'none', default-src/.test(headersFor(rules.replace(/^\s+! .*\n/gm, ""), "/read/")["content-security-policy"]));
 
+const caching = (at) => headersFor(rules, at)["cache-control"];
+check("Cloudflare writes no script into the page, and still packs the engine", caching("/read/") === "public, max-age=0, must-revalidate, no-transform" && !caching("/read/engine.js") && !caching("/"), caching("/read/"));
+
 // ---- index.html and the addresses ----
+check("the page has an icon, one for a phone, and a line for search and sharing", ["icon.png", "touch-icon.png"].every((f) => has(f) && html.includes(`href="${f}"`) && fs.readFileSync(path.join(dir, f)).subarray(1, 4).toString() === "PNG") && /<meta name="description" content="[^"]{40,160}">/.test(html) && /<meta property="og:description" content="[^"]{40,160}">/.test(html));
 check("no script, style or handler inside index.html", !/<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc=)/i.test(html));
 const refs = [...html.matchAll(/\s(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
 for (const file of css) refs.push(...[...read(file).matchAll(/url\(\s*["']?([^"')]+)/g)].map((m) => m[1]).filter((u) => !/^(data:|#)/.test(u)));
@@ -36,7 +40,8 @@ check("the look comes before the styles are painted: app.js is a plain script in
 const core = path.join(root, "integrations/safari/quick-look/Resources");
 const parts = fs.readFileSync(path.join(core, "load-order.txt"), "utf8").trim().split("\n");
 check("engine.js is every file of load-order.txt, unchanged", parts.length > 10 && read("engine.js") === parts.map((f) => fs.readFileSync(path.join(core, f), "utf8")).join("\n;\n"));
-const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^dist\//.test(f));
+// Defuddle is no engine of ours: it is vendored, and web/extension/build.js checks its hash.
+const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^(extension\/)?dist\//.test(f) && f !== "extension/vendor/defuddle.js");
 check("web/ holds no second copy of the engine", ours.every((f) => fs.statSync(path.join(root, "web", f)).size < 40000), ours.join(" "));
 
 check("page.css holds both looks and their paper", /\[data-sd-theme="ia"\]/.test(read("page.css")) && /\[data-sd-theme="magazine"\]/.test(read("page.css")) && /@media print/.test(read("page.css")));

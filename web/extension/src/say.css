@@ -1,0 +1,7 @@
+@font-face { font-family: "Spacedown Quattro"; font-weight: 100 900; src: url(fonts/quattro-latin.woff2) format("woff2"); }
+@font-face { font-family: "Spacedown Quattro"; font-weight: 100 900; src: url(fonts/quattro-vi.woff2) format("woff2"); unicode-range: U+1EA0-1EF9, U+0102-0103, U+0110-0111, U+01A0-01A1, U+01AF-01B0; }
+body { box-sizing: border-box; width: 20rem; max-width: 100%; margin: 0; padding: 1.35rem 1.5rem 1.45rem; background: light-dark(#fcfcfc, #1c1c1e); color: light-dark(#1c1c1e, #dcdce0); font: 15px/1.6 "Spacedown Quattro", ui-monospace, monospace; }
+p { margin: 0; overflow-wrap: anywhere; }
+button { all: unset; margin-top: .7rem; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+button[hidden] { display: none; }
+button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 2px; }

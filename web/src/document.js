@@ -10,24 +10,35 @@
 //            a link beside the document gets its full address; the policy of the host decides whether
 //            the picture may load. Without it, a picture is a box and a link is plain words.
 // waiting    after 0.4 s of work.   failed   why is "slow" (stopped after 20 s), "large" or "engine".
+// known      addresses on other hosts that a document with a base may take pictures from
+//
+// web        a pattern: a document with a base may take pictures from every address that fits it
+//
+// The page is the window, unless the host says more (web/extension/src/page.js):
+//   root, scroller, html   the tree the page stands in, what scrolls it, the element with the look
+//   engine()               something like a Worker with worker.js in it
+//   css(text)              the styles of the engine, made to fit that tree
+//   wall(body, doc)        a last look at the page before it is shown; gives the body to show
 window.SpacedownDocument = function (end, host) {
   "use strict";
   var PATIENCE = 20000;   // ms for the engine
   // The tools of the Mac preview are off here.
   var SETTINGS = { topLine: false, outlineInPreview: false, markChanges: false, tableBars: false, explainWords: false, fitWindow: false, resumeReading: false };
 
+  var root = host.root || document, scroller = host.scroller || document.scrollingElement, html = host.html || document.documentElement;
   // Attributes that would reach a control of ours.
   var OURS = ["for", "form", "popovertarget", "commandfor", "data-do", "data-to"];
 
   var worker = null, busy = false, job = 0, waiting, giveUp;
   var now = null;            // the open document
+  var standing = null;       // the one whose elements stand in the page: another one may still be on its way
   var blocks = [];           // its elements, children of the body
   var addresses = new Map(); // File -> blob address, for the pictures of the open document
   var addressesOf = null;    // the document they belong to
   var sheet = new CSSStyleSheet();
-  document.adoptedStyleSheets = [sheet];
+  root.adoptedStyleSheets.push(sheet);
 
-  var policy = window.trustedTypes ? trustedTypes.createPolicy("sd", {
+  var policy = window.trustedTypes && !host.engine ? trustedTypes.createPolicy("sd", {
     createHTML: function (s) { return s; },
     createScriptURL: function () { return "worker.js"; }
   }) : null;
@@ -42,7 +53,7 @@ window.SpacedownDocument = function (end, host) {
 
   // ---- The engine ----
   function engine() {
-    if (!worker) worker = new Worker(policy ? policy.createScriptURL("") : "worker.js");
+    if (!worker) worker = host.engine ? host.engine() : new Worker(policy ? policy.createScriptURL("") : "worker.js");
     return worker;
   }
   function stop() {
@@ -51,10 +62,10 @@ window.SpacedownDocument = function (end, host) {
     if (busy) { worker.terminate(); worker = null; busy = false; }
   }
   // stay: the same document again, with a new picture or look. The page stands still meanwhile.
-  function render(doc, stay) {
+  function render(doc, stay, again) {
     stop();
     engine(); busy = true; now = doc;
-    if (!stay) waiting = setTimeout(function () { host.waiting(doc); }, 400);
+    if (!stay || doc !== standing) waiting = setTimeout(function () { host.waiting(doc); }, 400);
     // A file that keeps the engine busy is stopped. The page itself never waits for it.
     giveUp = setTimeout(function () {
       stop(); now = null;
@@ -66,21 +77,25 @@ window.SpacedownDocument = function (end, host) {
       if (message.data.large) { now = null; return host.failed(doc, "large"); }
       show(message.data, doc, stay);
     };
-    worker.onerror = function () { // the engine did not arrive
-      stop(); now = null;
+    worker.onerror = function (e) {
+      // The browser may still report the end of an engine that was stopped. That is not this one.
+      if (this !== worker) { if (e) e.preventDefault(); return; }
+      stop(); // the engine did not arrive: once more, quietly
+      if (!again) return render(doc, stay, true);
+      now = null;
       host.failed(doc, "engine");
     };
-    worker.postMessage({ id: job, text: doc.text, base: doc.base || "", pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: document.documentElement.dataset.sdTheme }, SETTINGS) });
+    worker.postMessage({ id: job, text: doc.text, base: doc.base || "", known: doc.known || [], web: doc.web || "", pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: html.dataset.sdTheme }, SETTINGS) });
   }
 
   // ---- The document ----
   function show(page, doc, stay) {
     var fresh = build(page, doc), heading;
-    if (stay && sameShape(fresh.blocks)) {
+    if (stay && doc === standing && sameShape(fresh.blocks)) {
       return keepPlace(function () { sheet.replaceSync(fresh.css); exchange(fresh.blocks); });
     }
     clear();
-    blocks = fresh.blocks;
+    blocks = fresh.blocks; standing = doc;
     sheet.replaceSync(fresh.css);
     blocks.forEach(function (b) { heading = heading || b.querySelector("h1, h2, h3, h4, h5, h6"); });
     end.before(fresh.all);
@@ -90,7 +105,7 @@ window.SpacedownDocument = function (end, host) {
   // Nothing of a closed document stays, also not its styles.
   function clear() {
     blocks.forEach(function (b) { b.remove(); });
-    blocks = [];
+    blocks = []; standing = null;
     sheet.replaceSync("");
   }
 
@@ -113,6 +128,7 @@ window.SpacedownDocument = function (end, host) {
     // The engine starts the page with a style of its own. No other one passes the cleaning.
     var first = body.firstElementChild, css = page.css, all = document.createDocumentFragment();
     if (first && first.localName === "style") { css = first.textContent + "\n" + css; first.remove(); }
+    if (host.css) css = host.css(css);
     // A second wall: the policy cannot stop a page that sends the reader away.
     body.querySelectorAll("script, style, meta, base, link, form, iframe, frame, frameset, object, embed, template, portal, fencedframe").forEach(function (e) { e.remove(); });
     // A third one: no part of a document has the name of a part of ours, however it got through.
@@ -124,6 +140,7 @@ window.SpacedownDocument = function (end, host) {
     });
     setPictures(body, doc);
     setLinks(body, doc.base);
+    if (host.wall) body = host.wall(body, doc);
     // The policy allows no style in HTML. Formulas need theirs, so a script of ours sets it.
     var styled = [].map.call(body.querySelectorAll("[style]"), function (e) {
       var style = e.getAttribute("style");
@@ -157,7 +174,9 @@ window.SpacedownDocument = function (end, host) {
       var src = img.getAttribute("src") || "", name = fileName(src);
       if (/^data:/i.test(src)) return;
       if (!Object.prototype.hasOwnProperty.call(doc.pictures, name)) {
-        if (doc.base) img.src = beside(src, doc.base); else img.removeAttribute("src");
+        // A picture without an address of its own would ask for the document once more.
+        var full = doc.base && beside(src, doc.base);
+        if (full && full.split("#")[0] !== doc.base.split("#")[0]) img.src = full; else img.removeAttribute("src");
         return;
       }
       var file = doc.pictures[name];
@@ -186,7 +205,7 @@ window.SpacedownDocument = function (end, host) {
       var href = a.getAttribute("href");
       if (base && !/^(#|[a-z][a-z0-9+.-]*:)/i.test(href)) a.href = href = beside(href, base);
       if (/^https?:/i.test(href)) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
-      else if (!/^(#|mailto:|tel:)/i.test(href)) a.removeAttribute("href"); // a file beside this one: words only
+      else if (!/^(#|mailto:|tel:)/i.test(href) && !(/^file:/i.test(base) && /^file:/i.test(href))) a.removeAttribute("href"); // a file beside this one: words only
     });
   }
   function beside(address, base) {
@@ -197,7 +216,7 @@ window.SpacedownDocument = function (end, host) {
   function jump(href) {
     var id = href.slice(1);
     try { id = decodeURIComponent(id); } catch (e) { /* as it is written */ }
-    var to = id && (document.getElementById(id) || heading(id));
+    var to = id && (root.getElementById(id) || heading(id));
     if (!to || !blocks.some(function (b) { return b.contains(to); })) return;
     to.scrollIntoView();
     if (!to.hasAttribute("tabindex")) to.tabIndex = -1;
@@ -220,8 +239,8 @@ window.SpacedownDocument = function (end, host) {
   // The passage at the top of the window stays there while the page around it changes.
   function keepPlace(change) {
     var held = null, y, block, child;
-    for (y = 4; !held && scrollY > 40 && y < innerHeight; y += 12) {
-      held = document.elementFromPoint(innerWidth / 2, y);
+    for (y = 4; !held && scroller.scrollTop > 40 && y < innerHeight; y += 12) {
+      held = root.elementFromPoint(innerWidth / 2, y);
       held = held && held.closest("h1, h2, h3, h4, p, li, pre, tr");
       block = blocks.findIndex(function (b) { return b.contains(held); });
       if (block < 0) held = null;
@@ -231,7 +250,7 @@ window.SpacedownDocument = function (end, host) {
     child = [].findIndex.call(blocks[block].children, function (c) { return c.contains(held); });
     change();
     if (!held.isConnected) { held = blocks[block].children[child]; }
-    if (held) scrollBy(0, held.getBoundingClientRect().top - y);
+    if (held) scroller.scrollTop += held.getBoundingClientRect().top - y;
   }
 
   return {
@@ -240,6 +259,7 @@ window.SpacedownDocument = function (end, host) {
     again: function () { if (now) render(now, true); },
     add: function (files) { files.forEach(function (f) { now.pictures[plain(f.name)] = f; }); render(now, true); },
     current: function () { return now; },
+    busy: function () { return busy; },
     // Off the page. current() stays, so it can be opened again.
     close: function () { stop(); clear(); },
     start: engine, keepPlace: keepPlace, jump: jump

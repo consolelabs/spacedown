@@ -1,0 +1,36 @@
+/* shell.css: what the extension adds to web/src/shell.css. */
+dialog {
+  all: unset;
+  position: fixed;
+  inset: 0;
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ql-paper);
+  color-scheme: light dark;
+}
+dialog::backdrop { display: none; }
+.sd-root { display: block; min-height: 100%; --sd-rem: 1em; }
+.sd-root > body { display: block; }
+.sd-w-end { display: none; }
+@media (min-width: 861px) { .sd-w-nav { margin-right: var(--sd-bar, 0px); } }
+
+/* The three dots stay where they are when their row opens. */
+.sd-w-nav[data-open] .sd-w-dots { display: block; }
+.sd-w-nav button:focus-visible { outline-offset: -2px; border-radius: 8px; }
+
+/* When the engine hangs the icon cannot answer: this button needs nobody else. */
+.sd-w-say p:not(:empty) { margin-bottom: .9em; }
+
+/* Who wrote the article, when and where: one quiet line above its title. */
+.sd-w-by { overflow-wrap: anywhere; margin: 0 0 1.4em; color: var(--sd-w-soft); font-size: .86em; }
+.sd-w-by:empty { display: none; }
+@media screen and (min-width: 760px) {
+  [data-sd-theme="magazine"] body:has(> .sd-slide > h2) > .sd-w-by { padding-left: var(--ql-side); }
+}
+/* A passage after a picture that is no caption, and pictures in a row. */
+.sd-slide.sd-slide.sd-slide p:has(> :is(img, .sd-pic):only-child) + p.sd-w-text { font-size: inherit; line-height: inherit; color: inherit; margin-bottom: revert-layer; }
+.sd-slide.sd-slide p > :is(img, .sd-pic, .sd-pic img):not(:only-child), .sd-slide.sd-slide p > .sd-pic:not(:only-child) img { display: inline; margin: 0; vertical-align: middle; }
+.sd-slide img[width][height] { height: auto; }
+
+@media print { dialog { position: static; overflow: visible; height: auto; background: none; } .sd-root { min-height: 0; } }

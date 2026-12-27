@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Spacedown",
+  "version": "1.0.0",
+  "description": "One press turns a Markdown file or an article into a calm page. Press again to go back.",
+  "homepage_url": "https://github.com/consolelabs/spacedown",
+  "minimum_chrome_version": "127",
+  "icons": { "16": "icons/icon_16.png", "32": "icons/icon_32.png", "128": "icons/icon_128.png" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Read with Spacedown", "default_icon": { "16": "icons/icon_16.png", "32": "icons/icon_32.png" } },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+M" } } },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+  }
+}
