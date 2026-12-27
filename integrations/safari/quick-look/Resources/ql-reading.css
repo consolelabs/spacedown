@@ -1,64 +1,85 @@
-/* Quick Look reading skin: the iA Writer look.
-   Injected AFTER md-style.html (the shared VS Code look), so everything here wins.
-   Quick Look only: the browser preview carries its own copy of this look
-   (assets/ia-theme.css); both are ports of the Quattro template bundled
-   in iA Writer 8 for macOS. The sandboxed QL webview cannot load the iA fonts
-   from /Library/Fonts (it fell back to SF), so build the skin with
-   scripts/build-ql-skin: it prepends @font-face rules with the four vendored
-   Quattro V and Mono V files (assets/fonts/ia/, SIL OFL) as data URIs. This file
-   stays readable; build-safari.sh runs that step and ships the embedded result.
-   SKIN_CSS=FILE swaps in a different skin and skips the embed.
+/* ql-reading.css: the look of the page. One sheet for the preview and for the page in the
+   browser (assets/sd-cli-render.js), for every theme. It comes after the base sheet
+   (vscode-preview-head.html, shipped as md-style.html) and before ql-settings.css, which holds
+   the colors, fonts and measures of each theme and the shape of Magazine. What a plug-in adds
+   comes last. The numbers here are those of Quattro (theme "ia").
 
-   Tunables live in :root. To go back to the VS Code sans look, set
-   --ql-body-font to var(--markdown-font-family).
+   The preview cannot load the iA fonts of the Mac, so scripts/build-ql-skin puts the four
+   vendored files (assets/fonts/ia/, SIL OFL) in front of this sheet as data URIs. SKIN_CSS=FILE
+   ships another sheet in its place. */
 
-   Dark ground is iA's editor night #1a1a1a, same as the browser ia theme;
-   smoke 38d pairs this file with assets/ia-theme.css. */
-/* iA Writer Mono has no box-drawing glyphs (U+2500-257F) and few arrows, so they fall back
-   per glyph to a font with another advance and diagram edges drift. Same fix as the browser
-   theme (assets/ia-theme.css): Menlo (ships with macOS) scaled to iA Mono's 0.6 em advance,
-   listed after iA Mono in --ql-mono-font so iA's own glyphs still win. */
+/* iA Writer Mono has no box-drawing glyphs and few arrows. Menlo, scaled to the same advance of
+   0.6 em, stands in for them, so the edges of a drawing stay straight. */
 @font-face {
   font-family: "SD Diagram Fallback";
   src: local("Menlo"), local("Menlo-Regular");
   size-adjust: 99.6594%;
   unicode-range: U+2190-21FF, U+2500-25FF;
 }
+
 :root {
   --ql-body-font: "iA Writer Quattro V", "iA Writer Quattro S", -apple-system, "Helvetica Neue", Arial, sans-serif;
   --ql-head-font: var(--ql-body-font);
   --ql-mono-font: "iA Writer Mono V", "iA Writer Mono S", "SD Diagram Fallback", ui-monospace, "SF Mono", Menlo, monospace;
   --ql-size: 18px;
-  --ql-leading: 1.64;
-  --ql-measure: 38rem;          /* the template's own body measure (38em) */
+  --ql-scale: 1;             /* size of the text beside --ql-size */
+  --ql-leading: 1.62;
+  --ql-weight: 420;
+  --ql-words: 0;             /* space added between words */
+  --ql-measure: 36.5rem;
+  --ql-gap: 1.15em;          /* below a paragraph, a list, a quote, code */
+  --ql-above: 4.2rem;        /* over the first line, where the tools float */
+  --ql-below: 6rem;
+  --ql-dash: "\2013";
   --ql-paper: #fcfcfc;
   --ql-ink: #1a1a1a;
-  --ql-ink-soft: #1a1a1a;       /* iA: one ink, hierarchy comes from weight */
-  --ql-rule: #1a1a1a;           /* iA hairlines are full-strength ink */
-  --ql-accent: #1a1a1a;         /* iA: links and rules share the ink color */
+  --ql-accent: #1a1a1a;
   --ql-code-bg: rgba(36, 36, 36, 0.055);
+  /* Mixed from paper and ink, so they are right in every theme, light and dark. */
+  --ql-ink-soft: color-mix(in srgb, var(--ql-ink) 66%, var(--ql-paper));
+  --ql-rule: color-mix(in srgb, var(--ql-ink) 16%, var(--ql-paper));
+  --ql-head-rule: color-mix(in srgb, var(--ql-ink) 55%, var(--ql-paper));
+  /* What the base sheet and the tools of the browser page read. */
+  --markdown-font-size: calc(var(--ql-size) * var(--ql-scale));
+  --markdown-line-height: calc(var(--markdown-font-size) * var(--ql-leading));
+  --sd-measure: var(--ql-measure);
 }
 
+/* ---- Page ---- */
+
+html { padding: 0; }
 html, body {
   background-color: var(--ql-paper);
-  font-family: var(--ql-body-font);
-  font-size: var(--ql-size);
-  line-height: var(--ql-leading);
-  font-weight: 420; /* template mac formula on the variable font */
   color: var(--ql-ink);
+  font-family: var(--ql-body-font);
+  font-size: var(--markdown-font-size);
+  font-weight: var(--ql-weight);
+  line-height: var(--ql-leading);
 }
 body {
   max-width: var(--ql-measure);
   margin: 0 auto;
-  padding: 2.2rem 1.6rem 4rem;
+  padding: var(--ql-above) 2rem var(--ql-below);
+  word-spacing: var(--ql-words);
   text-rendering: optimizeLegibility;
   font-kerning: normal;
 }
+p, ul, ol, pre, blockquote { margin: 0 0 var(--ql-gap); }
+p, li, blockquote, td { text-wrap: pretty; }
+a {
+  color: var(--ql-accent);
+  overflow-wrap: anywhere;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+}
+a:hover { text-decoration-color: currentColor; }
+a:focus-visible { outline: 2px solid var(--ql-ink-soft); outline-offset: 2px; border-radius: 2px; }
+hr { border: 0; border-top: 1px solid var(--ql-rule); height: 0; margin: 2.4em 0; }
+mark { background-color: rgba(250, 222, 76, .4); color: inherit; }
 
-/* iA rhythm: one uniform block gap, no first-line indents. */
-p { margin: 0 0 1.6em; }
+/* ---- Headings: far from what is above, close to their own text ---- */
 
-/* iA signature: headings keep body size, bold carries the hierarchy. */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--ql-head-font);
   font-size: 1em;
@@ -66,160 +87,156 @@ h1, h2, h3, h4, h5, h6 {
   line-height: inherit;
   letter-spacing: normal;
   color: var(--ql-ink);
-  margin: 1.8em 0 0;
+  margin: 1.6em 0 .3em;
   padding: 0;
-  border-bottom: none;
+  border: 0;
+  text-wrap: balance;
+  break-after: avoid;
 }
-h1 { margin-top: 0; }
-h1, h2 { margin-bottom: 1.6em; }
-h3, h4, h5, h6 { margin-bottom: 0.2em; }
-h5 { font-weight: 500; }
+h1 { font-size: 1.5em; line-height: 1.3; letter-spacing: -.012em; margin: 0 0 .75em; }
+h2 { font-size: 1.12em; line-height: 1.4; margin: 2.5em 0 .5em; }
+h3 { margin-top: 1.9em; }
+h4, h5, h6 { font-weight: 500; }
+.sd-slide:first-of-type > :first-child { margin-top: 0; }
 
-blockquote {
-  margin: 1.6em 0;
-  padding: 0.1em 1em;
-  border-left: 1px solid var(--ql-rule);
-  color: inherit;
-  font-style: normal;
+/* ---- Lists: the sign stands in the margin of the item, wrapped lines share one edge ---- */
+
+ul, ol { padding-left: 1.5em; }
+ol { padding-left: 1.65em; }
+li { margin: .32em 0; }
+li > :is(ul, ol):is(*, :first-child) { margin: .32em 0; }
+li > p { margin-bottom: .5em; }
+li::marker { color: var(--ql-ink-soft); font-variant-numeric: tabular-nums; }
+.sd-slide ul { list-style: none; }
+.sd-slide ul > li:not(.task-list-item) { position: relative; }
+.sd-slide ul > li:not(.task-list-item)::before {
+  content: var(--ql-dash);
+  position: absolute;
+  left: -1.25em;
+  color: var(--ql-ink-soft);
 }
-blockquote p:last-child { margin-bottom: 0; }
 
-a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+/* ---- Quotes and callouts ---- */
 
-/* Dash bullets. */
-ul, ol { padding-left: 2.2em; margin: 0 0 1.6em; }
-ul { list-style: none; }
-ul > li::before {
-  content: "\2013\00a0\00a0";
-  float: left;
-  margin-left: -1.35em;
-}
-li { margin: 0.28em 0; }
+blockquote { border-left: 2px solid var(--ql-rule); padding: 0 0 0 1.15em; color: inherit; }
+blockquote > :last-child { margin-bottom: 0; }
 
-hr { border: 0; border-top: 1px solid var(--ql-rule); margin: 1.8em 0; }
+/* ---- Tables: one line under the head, hairlines between the rows ----
+   The base sheet draws a table as a card that scrolls; the first rules undo that card. */
 
-img { border-radius: 0; }
-
-/* Tables: hairline rules only, tabular figures, no card frame / zebra / grid.
-   Ported from the browser iA theme (assets/ia-theme.css), which solved this
-   first. The base stylesheet renders a table as a rounded scrolling card
-   (display:block, width:max-content, border-radius, uppercase thead chip, zebra
-   fill); every one of those must be undone here, some at matched specificity. */
 table {
-  display: table;     /* undo card: block+max-content content-sizes the columns */
-  table-layout: auto; /* columns size by content: a keyword column stops eating a prose column's width */
+  display: table;
+  table-layout: auto;
   width: 100%;
+  margin: 0 0 1.6em;
+  border: 0;
   border-collapse: collapse;
-  border: none;
-  border-top: 1px solid var(--ql-rule);
-  border-bottom: 1px solid var(--ql-rule);
   border-radius: 0;
-  background-color: transparent;
-  font-size: 0.875em;
-  line-height: 1.71;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum";
+  font-size: .88em;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums lining-nums;
 }
-th, td {
-  border: none;
-  padding: 0.6em 1em 0.6em 0;
-  text-align: left;
-  vertical-align: top;
-  background-color: transparent;
-}
-/* thead th: match the base chip rule's specificity to undo it. */
+th, td { border: 0; padding: .55em 1em .55em 0; text-align: left; vertical-align: top; }
 thead th {
   font-size: 1em;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: none;
   letter-spacing: normal;
   white-space: normal;
   color: inherit;
-  border-bottom: none;
-  padding: 0.6em 1em 0.6em 0;
+  padding: .55em 1em .55em 0;
+  vertical-align: bottom;
 }
-tbody { border-top: 1px solid var(--ql-rule); }
-tbody td { border-bottom: none; }
-tbody tr + tr td { border-top: 1px solid var(--ql-rule); }
-/* Kill the base zebra fill and last-row corner rounding at their own specificity. */
-table:not(.sd-frontmatter) tbody tr:nth-child(even) td { background: transparent; }
-tbody tr:last-child td:first-child,
-tbody tr:last-child td:last-child { border-radius: 0; }
-/* Short columns keep their cells on one line, so auto layout cannot collapse a date
-   or id column to its longest word. ql-render.js marks them (see tightColumns). */
+/* The last column ends on the edge of the text. A bar needs the room on its right. */
+:is(th, td):last-child:not(.sd-bar) { padding-right: 0; }
+table:has(td.sd-bar:last-child) th:last-child { padding-right: 1em; }
+tbody { border: 0; }
+table:not(.sd-frontmatter) tbody tr td { border: 0; background: none; border-radius: 0; }
+table:not(.sd-frontmatter) tbody tr + tr td { border-top: 1px solid var(--ql-rule); }
+/* An empty header row only marks where the table starts. */
+thead:not(:has(th:not(:empty))) { display: none; }
+/* Marks of ql-render.js: a date or an id stays on one line, a label gets two, and a table with
+   many columns scrolls sideways before a column gets too narrow to read. */
 .sd-tight { white-space: nowrap; }
-/* A label column ("What gets the child into work") is too long for one line but should
-   not be starved down to its longest word either. Floor it at a two-line measure. */
 .sd-narrow { min-width: 22ch; }
-
-/* A table that cannot hold a readable measure in every column inside the reading
-   column: four or more columns, or two prose columns that would otherwise split the
-   width by how much text each holds. ql-render.js marks it. Every non-tight cell gets
-   a floor and the table scrolls sideways rather than squeezing a column to a few words. */
-table.sd-wide {
-  display: block;      /* the CSS-only way to get overflow-x on a bare table */
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-/* Per-column floors ride on the cells as inline min-width, sized to each column's own
-   content by ql-render.js. This rule is the fallback if that pass ever misses one. */
-table.sd-wide th:not(.sd-tight),
-table.sd-wide td:not(.sd-tight) { min-width: 22ch; }
-
-/* Neutralize the base auto-numeric right-align (.sd-num, added by script): in
-   fixed equal-width columns it floats numbers to mid-page. Explicit markdown
-   column alignment (style="text-align: right") still wins via the base rule. */
+table.sd-wide { display: block; overflow-x: auto; scrollbar-width: thin; }
+table.sd-wide :is(th, td):not(.sd-tight) { min-width: 22ch; }
+/* Numbers stand where the document puts them: ---: and :---: arrive as an attribute or a style. */
 td.sd-num, th.sd-num { text-align: left; }
-/* marked writes markdown column alignment (---: and :---:) as an align attribute,
-   which the text-align rules above would otherwise override. */
-th[align="right"], td[align="right"] { text-align: right; }
-th[align="center"], td[align="center"] { text-align: center; }
+:is(th, td):is([align="right"], [style*="right"]) { text-align: right; }
+:is(th, td)[align="center"] { text-align: center; }
 
-/* Figure captions: the house convention is an image alone in its paragraph followed
-   by the caption paragraph. Markdown emits no <figure>, so the structure is the only
-   signal. Caption reads as subordinate metadata, and sits closer to its image. */
-p:has(> img:only-child) { margin-bottom: 0.7em; }
-p:has(> img:only-child) + p:not(.sd-diagram) { font-size: 0.82em; line-height: 1.5; opacity: 0.72; }
+/* ---- Pictures: the paragraph after a lone picture is its caption ---- */
 
-/* Code: iA Mono, subtle wash. */
+p > :is(img, .sd-pic):only-child { vertical-align: bottom; }
+:is(.sd-pic, p) > img { border-radius: 4px; }
+.sd-pic > img { vertical-align: inherit; }
+p:has(> :is(img, .sd-pic):only-child) { margin: 1.7em 0 .7em; }
+p:has(> :is(img, .sd-pic):only-child) + p:not(.sd-diagram, :has(> .sd-gone, > .sd-pic:only-child)) {
+  font-size: .82em;
+  line-height: 1.5;
+  color: var(--ql-ink-soft);
+  margin-bottom: 1.9em;
+}
+/* A drawing that names no size of its own is as wide as the text. */
+:is(p, .sd-pic) > img:only-of-type:is([src^="data:image/svg+xml"], [src$=".svg"]):not([width]) { width: 100%; }
+
+/* ---- Code: as wide as the text, no frame ---- */
+
 code, pre, kbd, samp { font-family: var(--ql-mono-font); }
-:not(pre) > code { font-size: 0.94em; background-color: var(--ql-code-bg); border-radius: 2px; padding: 0.08em 0.17em; }
-pre { font-size: 0.94em; line-height: 1.5; border-radius: 2px; background-color: var(--ql-code-bg); }
-
-/* Math keeps KaTeX's own faces; only match the surrounding size. */
+:not(pre) > code { font-size: .88em; background-color: var(--ql-code-bg); border-radius: 4px; padding: .1em .32em; overflow-wrap: anywhere; }
+pre, pre.sourceCode {
+  width: auto;
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--ql-code-bg);
+  font-size: .84em;
+  line-height: 1.55;
+  tab-size: 4;
+}
+div.sourceCode { width: auto; }
+pre:not(.hljs) { padding: 1.05em 1.25em; }
+pre code { line-height: inherit; color: inherit; }
+/* Formulas keep the letters of KaTeX. */
 .katex { font-size: 1.04em; }
 
-/* Dark mode follows the Mac's system appearance (the Quick Look webview inherits
-   it). Only the tokens flip; every rule above is written against them.
+/* ---- Questions that open, and data between tabs ---- */
 
-   md-style.html carries its own dark block, and build-safari.sh copies that file
-   in from assets/, so the --vscode-* surface colors arrive already flipped.
-   --ql-paper matches the browser ia theme's dark ground (smoke 38d asserts the
-   pair); the rest is the iA night-mode ink and wash. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ql-paper: #1a1a1a;
-    --ql-ink: #cccccc;
-    --ql-ink-soft: #cccccc;
-    --ql-rule: #cccccc;
-    --ql-accent: #cccccc;
-    --ql-code-bg: rgba(245, 245, 245, 0.06);
-  }
-  /* Code tokens in iA's dark editor accents (amber #c1944e, purple #ba8db2,
-     green #82a56f, muted #878787), overriding the GitHub-dark hljs theme
-     loaded before this file. Same mapping as the browser ia theme's
-     --sd-syn-* block. Additions/deletions keep the hljs semantic colors. */
-  .hljs { color: #cccccc; background: transparent; }
-  .hljs-doctag, .hljs-keyword, .hljs-meta .hljs-keyword, .hljs-template-tag,
-  .hljs-template-variable, .hljs-type, .hljs-variable.language_,
-  .hljs-title, .hljs-title.class_, .hljs-title.class_.inherited__,
-  .hljs-title.function_ { color: #ba8db2; }
-  .hljs-meta .hljs-string, .hljs-regexp, .hljs-string,
-  .hljs-name, .hljs-quote, .hljs-selector-pseudo, .hljs-selector-tag { color: #82a56f; }
-  .hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta, .hljs-number,
-  .hljs-operator, .hljs-selector-attr, .hljs-selector-class,
-  .hljs-selector-id, .hljs-variable, .hljs-built_in, .hljs-symbol,
-  .hljs-bullet, .hljs-section { color: #c1944e; }
-  .hljs-code, .hljs-comment, .hljs-formula { color: #878787; }
-  .hljs-subst, .hljs-emphasis, .hljs-strong { color: #cccccc; }
+details { margin: .55em 0 0; }
+details[open] { margin-bottom: .9em; }
+summary { cursor: pointer; }
+details > :not(summary) { margin: .35em 0 0 1.15em; padding-left: .85em; border-left: 1px solid var(--ql-rule); }
+.sd-scroll { overflow-x: auto; }
+table.sd-data td:first-child { font-weight: 600; width: 32%; }
+
+/* ---- Screen only ---- */
+
+@media screen { html { hanging-punctuation: first; } }
+@media screen and (max-width: 600px) {
+  :root { --ql-scale: .95; --ql-above: 3.4rem; --ql-below: 4.5rem; }
+  body { padding-left: 22px; padding-right: 22px; }
+  ul, ol { padding-left: 1.3em; }
+  pre:not(.hljs) { padding: .95em 1em; font-size: .78em; }
+  table:not(.sd-frontmatter) { font-size: .8em; }
+  table :is(th, td):not(:last-child) { padding-right: .8em; }
+  table :is(th, td:first-child) { white-space: normal; }
+}
+
+/* ---- Paper: black on white, and what fits on one page stays on one page ---- */
+
+@media print {
+  @page { size: auto; margin: 20mm 18mm 22mm; }
+  html, body { font-size: 10.5pt; min-height: 0; height: auto; }
+  body { max-width: none; padding: 0; }
+  p, li { orphans: 3; widows: 3; }
+  pre, blockquote, tr, img, figure, table:not(:has(tbody tr:nth-child(9))) { break-inside: avoid; }
+  p:has(> :is(img, .sd-pic):only-child) { break-after: avoid; }
+  img { max-height: 120mm; }
+  pre { border: 1px solid #ddd; margin-right: 1px; }
+  thead { display: table-header-group; break-inside: avoid; }
+  thead th { border-bottom: 1px solid #888; }
+  table, table.sd-wide { display: table; width: 100%; overflow: visible; }
+  table :is(th, td) { min-width: 0 !important; }
+  :is(th, td):last-child:not(.sd-bar) { padding-right: 2px; }
+  body > :last-child, .sd-slide:last-of-type > :last-child { margin-bottom: 0; }
 }

@@ -118,8 +118,8 @@
     "margin-left:calc(50% - 50vw);min-height:100vh;padding:7vh 10vw;display:flex;" +
     "flex-direction:column;justify-content:center;font-size:calc(var(--ql-size,18px)*1.6);" +
     "scroll-snap-align:start;scroll-snap-stop:always;overflow-wrap:anywhere}" +
-    "#sd-present:checked ~ .sd-slide:first-of-type{margin-top:-2.2rem}" +
-    "#sd-present:checked ~ .sd-slide:last-of-type{margin-bottom:-4rem}" +
+    "#sd-present:checked ~ .sd-slide:first-of-type{margin-top:calc(var(--ql-above,48px)*-1)}" +
+    "#sd-present:checked ~ .sd-slide:last-of-type{margin-bottom:calc(var(--ql-below,6em)*-1)}" +
     "#sd-present:checked ~ .sd-slide hr{display:none}" +
     "#sd-present:checked ~ .sd-slide h1{font-size:1.7em}" +
     "#sd-present:checked ~ .sd-slide h2{font-size:1.4em}" +
@@ -138,11 +138,6 @@
     // "body > p" measure and rhythm rules (md-style.html, the CLI reading chrome) stop
     // matching. Restore them for slide children while not presenting. Screen only: print
     // drops the measure anyway.
-    "@media screen{" +
-    R + "p," + R + "ul," + R + "ol," + R + "blockquote," + R + "h1," + R + "h2," + R + "h3," +
-    R + "h4," + R + "h5," + R + "h6," + R + "table:not(.sd-wide)," + R + "hr{max-width:var(--sd-measure)}" +
-    R + "hr{margin-left:0}" + R + "h2{margin-top:32px}" + R + "ul," + R + "ol{margin-bottom:16px}" +
-    "}" +
     "@media screen and (max-width:600px){" +
     R + "table:not(.sd-frontmatter){display:block;overflow-x:auto;max-width:100%}" +
     "}";

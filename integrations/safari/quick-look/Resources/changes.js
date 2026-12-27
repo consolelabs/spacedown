@@ -320,7 +320,7 @@
   var WORD = AT + '{content:"New";position:absolute;overflow:hidden;font-size:1px;line-height:1;' +
     "text-indent:0;color:transparent;pointer-events:none}";
   var BAR = "width:3px;border-radius:2px;background:var(--sd-new)";
-  var LIGHT = "--sd-new:#1f7ae0", DARK = "--sd-new:#6cb2ff";
+  var LIGHT = "--sd-new:color-mix(in srgb,#1f7ae0 62%,var(--ql-ink))", DARK = LIGHT.replace("#1f7ae0", "#6cb2ff");
   var COLOURS = ":root{" + LIGHT + "}" +
     '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + DARK + "}}" +
     ':root[data-sd-appearance="dark"]{' + DARK + "}";
@@ -333,10 +333,10 @@
   function previewCss(fresh) {
     var depths = {};
     fresh.forEach(function (p) { depths[p.lists + "-" + p.quotes] = p; });
-    // The indents of ql-reading.css: a list 2.2em, a quote 1em and its line.
+    // The indents of ql-reading.css: a list 1.5em, a quote 1.15em and its line.
     var indents = Object.keys(depths).map(function (key) {
       var p = depths[key];
-      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * 2.2rem + " + p.quotes + " * (1rem + 1px))}";
+      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * 1.5em + " + p.quotes + " * (1.15em + 2px))}";
     }).join("");
     return [COLOURS, JUMP, indents, WORD,
       "[data-sd-new]:not(tr),tr[data-sd-new]>:first-child{position:relative}",

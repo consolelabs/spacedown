@@ -42,7 +42,7 @@ body {
    controls get a reserved lane, they do not occlude content). One variable, shared by the
    body and the sidebar so the first heading and the first outline link start level. */
 :root { --sd-chrome-lane: 48px; }
-body { padding-top: var(--sd-chrome-lane); }
+body { padding-top: var(--ql-above, var(--sd-chrome-lane)); }
 
 /* (2) Outline sidebar. pandoc emits nav#TOC only when the doc has headings; JS adds
    .sd-has-toc to <html> once it confirms real entries, which reveals it and shifts
@@ -184,14 +184,10 @@ html.sd-has-toc.sd-toc-collapsed nav#TOC {
   transform: translateX(-100%); opacity: 0;
   pointer-events: none; visibility: hidden;
 }
-html.sd-has-toc.sd-toc-collapsed body { padding-left: 26px; }
-/* Phones: html and body each pad 26px, so text sat 52px in from each edge. Drop the html pad and give
-   body one 20px gutter; an open outline overlays the text here instead of pushing it. */
+html.sd-has-toc.sd-toc-collapsed body { padding-left: 2rem; }
+/* Phones: an open outline overlays the text instead of pushing it. */
 @media (max-width: 600px) {
-  html { padding-left: 0; padding-right: 0; }
-  body, html.sd-has-toc body, html.sd-has-toc.sd-toc-collapsed body { padding-left: 20px; padding-right: 20px; }
-  /* A table wider than a phone column scrolls in its own box instead of pushing the page sideways. */
-  body > table:not(.sd-frontmatter) { display: block; overflow-x: auto; max-width: 100%; }
+  body, html.sd-has-toc body, html.sd-has-toc.sd-toc-collapsed body { padding-left: 22px; padding-right: 22px; }
 }
 
 /* Transitions live only after first paint. visibility flips after the slide on collapse
@@ -310,10 +306,10 @@ html.sd-anim-ready.sd-has-toc .sd-toc-toggle {
    and --sd-skim-ink, the text colour of the RSVP overlay; the -base tokens serve read, mono and
    custom CSS. */
 :root {
-  --sd-skim-ink-base: var(--vscode-editor-foreground);
+  --sd-skim-ink-base: var(--ql-ink, var(--vscode-editor-foreground));
   --sd-read-blue-base: #1d5fd1;
   --sd-read-red-base: #b3261e;
-  --sd-read-bg-base: var(--vscode-editor-background);
+  --sd-read-bg-base: var(--ql-paper, var(--vscode-editor-background));
 }
 @media (prefers-color-scheme: dark) {
   :root { --sd-read-blue-base: #7aa7ff; --sd-read-red-base: #ff8a80; }
@@ -390,21 +386,15 @@ b.sd-bi { font-weight: inherit; }
 /* (4) Print: drop the chrome (sidebar, toolbar, toggle, progress bar), print black on white
    at full width with page margins, and keep tables, figures, code and quotes whole. */
 @media print {
-  @page { margin: 18mm 16mm; }
+  @page { margin: 20mm 18mm 22mm; }
   nav#TOC, .sd-toolbar, .sd-toc-toggle, .sd-progress { display: none !important; }
   html, body { background: #fff !important; color: #000 !important; }
   html.sd-has-toc body, html.sd-has-toc.sd-toc-collapsed body {
     padding: 0 !important; margin: 0 !important; max-width: none !important;
   }
   body {
-    font-size: 11pt !important; line-height: 1.5 !important;
+    font-size: 10.5pt !important; line-height: 1.6 !important;
   }
-  body > *, body > p, body > ul, body > ol, body > blockquote,
-  body > h1, body > h2, body > h3, body > h4, body > h5, body > h6 { max-width: none !important; }
-  h1, h2, h3, h4, h5, h6 { color: #000 !important; break-after: avoid; page-break-after: avoid; }
-  p, li { orphans: 3; widows: 3; }
-  table, figure, pre, blockquote, img, .sd-callout { break-inside: avoid; page-break-inside: avoid; }
-  table, table.sd-wide { display: table !important; width: 100% !important; overflow: visible !important; }
   pre, pre.sourceCode { white-space: pre-wrap !important; overflow: visible !important; width: auto !important; }
   img { max-width: 100% !important; }
   a { color: #000 !important; text-decoration: underline !important; background: none !important; }

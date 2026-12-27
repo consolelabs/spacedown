@@ -26,7 +26,7 @@ mkdir -p "$DEST/bin" "$DEST/assets" "$DEST/scripts"
 rsync -a "${ROOT}/bin/spacedown" "$DEST/bin/"
 rsync -a --delete --delete-excluded --exclude REFRESH.md --exclude fonts/ia --exclude katex/fonts --exclude katex/katex.min.js --exclude katex/katex.min.css \
   --exclude embed-images.py --exclude inline-katex.py --exclude frontmatter-to-table.py --exclude callouts-to-html.py \
-  --exclude details-summary.py --exclude eq-labels.py --exclude tsv-tables.py "${ROOT}/assets/" "$DEST/assets/"
+  --exclude "*-theme.css" --exclude details-summary.py --exclude eq-labels.py --exclude tsv-tables.py "${ROOT}/assets/" "$DEST/assets/"
 rsync -a "${ROOT}/scripts/sd-settings" "$DEST/scripts/"
 chmod 755 "$DEST/bin/spacedown" "$DEST/scripts/sd-settings"
 echo "$DEST/bin/spacedown"
