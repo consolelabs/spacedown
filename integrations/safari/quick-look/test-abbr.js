@@ -97,7 +97,7 @@ const fill = (s) => s.repeat(Math.ceil(200000 / s.length));
 const long = (s) => s.repeat(Math.ceil(500000 / s.length));
 [["brackets with one end", long("(") + ")"], ["small brackets", long("(AB) ")], ["many words in a piece with an entity", "Network attached storage (NAS).\n\n" + "&amp; " + long("x/NAS ")]].forEach(([name, src]) => {
   const times = timesPlain(src, "");
-  check("steady time, 0.5 MB: " + name + " (" + times + " times ordinary text)", times < 3.5);
+  check("steady time, 0.5 MB: " + name + " (" + times + " times ordinary text)", times < 2.5);
 });
 check("no hook failed", SD.errors.length === 0, SD.errors.join("; "));
 if (fail) { console.error("\nabbr: " + fail + " FAILED"); process.exit(1); }
