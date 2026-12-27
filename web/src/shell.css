@@ -48,7 +48,7 @@
 .sd-w-end button { text-decoration: underline; text-decoration-color: var(--sd-w-hair); text-underline-offset: .28em; padding: .5em 0; }
 .sd-w-end button:hover { color: var(--ql-ink); }
 @media screen and (min-width: 760px) {
-  [data-sd-theme="magazine"] body:has(> .sd-slide > h2) > .sd-w-end { padding-left: var(--ql-side, var(--side)); }
+  [data-sd-theme="magazine"] body:has(> .sd-slide > h2) > .sd-w-end { padding-left: var(--ql-side); }
 }
 
 /* The empty page, and the sentences of ours: above the middle of the window. */

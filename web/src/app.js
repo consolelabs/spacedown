@@ -16,7 +16,6 @@
   // ---- The two looks. This part runs before the first paint. ----
   function setLook(look) {
     root.dataset.sdTheme = look;
-    each("link[data-look]", function (link) { link.sheet.disabled = link.dataset.look !== look; });
   }
   function storedLook() {
     var look = null;

@@ -1,8 +1,0 @@
-/* A: today's page, every detail right. Quattro stays. */
-:root[data-sd-theme] { --ql-measure: 36.5rem; --ql-leading: 1.62; }
-body { word-spacing: -.045em; }
-h1 { font-size: 1.5em; line-height: 1.3; margin: 0 0 .75em; letter-spacing: -.012em; }
-h2 { font-size: 1.12em; line-height: 1.4; margin: 0 0 .5em; }
-:root body .sd-slide:not(#x) > h2 { margin-top: 2.5em; }
-h3 { font-size: 1em; margin: 1.9em 0 .3em; }
-h4, h5, h6 { font-size: 1em; font-weight: 500; margin: 1.6em 0 .3em; }

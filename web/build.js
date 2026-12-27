@@ -7,8 +7,7 @@
 //   <out>/_headers    its header block for Cloudflare, for the address /read/
 //
 // The engine and the look come from integrations/safari/quick-look/Resources: there is no second
-// copy here. web/look-temporary/ stands in for the two looks of 1.6 until that stylesheet has a
-// theme "magazine"; from then on the build leaves the folder alone and it can go.
+// copy here.
 const fs = require("fs"), path = require("path");
 const { execFileSync } = require("child_process");
 
@@ -55,14 +54,11 @@ function fontFaces() {
   return faces.join("\n");
 }
 
-function pageCss(temporary) {
+function pageCss() {
   const katex = read(CORE + "katex.min.css")
     .replace(/,\s*url\(fonts\/[^)]*\.(woff|ttf)\)\s*format\("[a-z]+"\)/g, "").replace(/url\(fonts\//g, "url(katex/");
   const base = [...read("assets/vscode-preview-head.html").matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
-  let settings = read(CORE + "ql-settings.css");
-  if (temporary) settings = settings.replace(':root[data-sd-theme="ia"] {', ':root:is([data-sd-theme="ia"], [data-sd-theme="magazine"]) {');
-  const sheets = ["body { margin: 0; padding: 16px 22px; }", katex, base, read(CORE + "hljs-theme.css"), fontFaces(), read(CORE + "ql-reading.css"), settings];
-  if (temporary) sheets.push(read("web/look-temporary/base.css"));
+  const sheets = ["body { margin: 0; padding: 16px 22px; }", katex, base, read(CORE + "hljs-theme.css"), fontFaces(), read(CORE + "ql-reading.css"), read(CORE + "ql-settings.css")];
   return ownFonts(sheets.join("\n"));
 }
 
@@ -89,20 +85,12 @@ function build(out, at = "/read/") {
   fs.rmSync(dir, { recursive: true, force: true });
   for (const d of ["fonts", "katex"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
   const write = (file, text) => fs.writeFileSync(path.join(dir, file), text);
-  const temporary = !read(CORE + "ql-settings.css").includes('[data-sd-theme="magazine"]');
 
   write("engine.js", engine());
   write("pele.js", read(CORE + "pele.global.js"));
-  write("page.css", pageCss(temporary));
+  write("page.css", pageCss());
   for (const file of ["app.js", "document.js", "worker.js", "shell.css"]) write(file, read("web/src/" + file));
-  let links = '<link rel="stylesheet" href="page.css">\n';
-  if (temporary) {
-    for (const [look, file] of [["ia", "a.css"], ["magazine", "c.css"]]) {
-      write(`look-${look}.css`, read("web/look-temporary/" + file));
-      links += `<link rel="stylesheet" href="look-${look}.css" data-look="${look}">\n`;
-    }
-  }
-  write("index.html", read("web/src/index.html").replace("<!-- styles -->", links + '<link rel="stylesheet" href="shell.css">'));
+  write("index.html", read("web/src/index.html").replace("<!-- styles -->", '<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="shell.css">'));
   write("licenses.txt", licenses());
   for (const [from, to] of [["web/fonts", "fonts"], ["assets/katex/fonts", "katex"]]) {
     for (const file of fs.readdirSync(path.join(ROOT, from))) {
@@ -110,12 +98,12 @@ function build(out, at = "/read/") {
     }
   }
   fs.writeFileSync(path.join(out, "_headers"), headers(at));
-  return { dir, temporary };
+  return { dir };
 }
 
 module.exports = { build, headers, PAGE_POLICY, WORKER_POLICY };
 
 if (require.main === module) {
   const made = build(path.resolve(process.argv[2] || path.join(__dirname, "dist")));
-  console.log(`web: ${made.dir}${made.temporary ? " (looks from web/look-temporary)" : ""}`);
+  console.log(`web: ${made.dir}`);
 }

@@ -32,7 +32,6 @@ The build needs node and nothing else. Every address in the folder is relative, 
 | `src/shell.css` | The few things around the page. The page itself has the stylesheets of the Mac preview |
 | `fonts/` | The two fonts in parts, so a visitor loads 18 KB for Latin text and 6 KB more for Vietnamese. `make.py` cuts them |
 | `licenses/` | License texts that are nowhere else in the repo. The build writes them all into `licenses.txt` |
-| `look-temporary/` | Stands in for the theme `magazine` until `ql-settings.css` has it. Then the build leaves it alone; delete it |
 | `test/hostile/` | Files that try to break out. Do not open them in a page you care about |
 
 ## How a stranger's file stays harmless

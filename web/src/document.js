@@ -17,7 +17,7 @@ window.SpacedownDocument = function (end, host) {
   var SETTINGS = { topLine: false, outlineInPreview: false, markChanges: false, tableBars: false, explainWords: false, fitWindow: false, resumeReading: false };
 
   // Attributes that would reach a control of ours.
-  var OURS = ["for", "form", "popovertarget", "commandfor", "data-do", "data-to", "data-look"];
+  var OURS = ["for", "form", "popovertarget", "commandfor", "data-do", "data-to"];
 
   var worker = null, busy = false, job = 0, waiting, giveUp;
   var now = null;            // the open document

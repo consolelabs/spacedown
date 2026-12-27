@@ -39,6 +39,8 @@ check("engine.js is every file of load-order.txt, unchanged", parts.length > 10 
 const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^dist\//.test(f));
 check("web/ holds no second copy of the engine", ours.every((f) => fs.statSync(path.join(root, "web", f)).size < 40000), ours.join(" "));
 
+check("page.css holds both looks and their paper", /\[data-sd-theme="ia"\]/.test(read("page.css")) && /\[data-sd-theme="magazine"\]/.test(read("page.css")) && /@media print/.test(read("page.css")));
+
 // ---- Licenses ----
 const licenses = read("licenses.txt");
 check("index.html names the license, the source and licenses.txt", /AGPL-3\.0-only\. Source: https:\/\/github\.com\/consolelabs\/spacedown\n[\s\S]*licenses\.txt -->/.test(html));
