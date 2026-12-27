@@ -55,7 +55,7 @@ render tests: 17 of 17 pass, among them test-look.js (new, the rules of the look
 smoke: cli chrome quicklook render fonts docx polish skim reading parity bundle notary layout shot katex xray present mcp: 0 FAILED
 ```
 
-Verdict: PASS.
+Verdict: PASS for the 17 files and the sections that need no browser. The section `shot` and `test-changes.js` found no browser there and were skipped; with a browser both were red. Part 7 mends them, and part 8 has their runs on the last code.
 
 The guessed height of the window against the real one, every fourth document of the repo (42) in each of the six themes, measured in the same WebKit:
 ```text
@@ -138,7 +138,7 @@ Command: `NO_INSTALL=1 integrations/build-safari.sh`, then `scripts/size-budget 
 Exit: 0
 Output:
 ```text
-size-budget: app 3453975 bytes (budget 3528000)
+size-budget: app 3455921 bytes (budget 3528000)
 size-budget: ok
 1.5.0: 3515563 bytes
 ```
@@ -152,7 +152,7 @@ Output:
 1.6.0     4.6 and 4.9 ms    750 and 701 ms
 ```
 
-Verdict: PASS. The app is smaller and the time is the same.
+Verdict: PASS. The app is smaller and the time is the same. The size is that of the last code, with part 8 in it.
 
 ## Part 6: macOS 27.3.1
 
@@ -211,7 +211,133 @@ sanitize: FAIL (2)
 
 Verdict: RED, as expected.
 
+## Part 8: after the review
+
+- Code and drawings keep the full width of a space. Quattro sets words closer, and code took that over. Looked at in the test machine: a box drawing and three comments below each other stand straight, in the preview and in the browser.
+- After a click on Present or X-ray the keys work. Chrome puts the focus on the switch, and the keys were taken for typing.
+- The empty line break after the label of a callout is taken out of the page. A rule hid it before, and it hid a real one too.
+- An engine without `color-mix` (Safari before 16.2, so macOS 13.0) gets plain colours. Looked at with the function made unknown, light and dark: lines, quote, dots and the line under a table head are there. macOS 13.0 itself was not at hand.
+- A marked word in the dark has 5.3 to 1 or more. Ink, soft ink and marked words are checked in each theme, light and dark.
+- At rest the reading line and its link to the new passages stay in the page for VoiceOver. Not heard with VoiceOver yet.
+- `test-changes.js` measures Magazine too. That found a fault: on the browser page its bars stood 198 points left of the text.
+- On the browser page there is space again below a coloured block of code.
+- The smoke test puts the iA fonts into the staged app as the build does, and looks for all four in the page.
+
+Command: `node integrations/safari/quick-look/test-<name>.js` for the 18 files that open no browser; in the test machine, with a browser, `node integrations/safari/quick-look/test-changes.js` and `bash tests/smoke.sh --only <section>`
+Exit: 0 for each
+Output:
+```text
+18 of 18 files exit 0
+changes: PASS
+smoke shot: all 9 passed
+smoke bundle: all 7 passed
+smoke parity: all 2 passed
+smoke chrome: all 24 passed
+```
+
+Verdict: PASS.
+
+Command: in the test machine, headless Chrome, a mouse press through its input on the label Present, then keys
+Exit: 0
+Output:
+```text
+start       present false  focus BODY
+click       present true   focus sd-present
+right       present true   focus sd-present  2 / 4
+right       present true   focus sd-present  3 / 4
+left        present true   focus sd-present  2 / 4
+Esc         present false  focus sd-present
+p           present true   focus sd-present  1 / 4
+p           present false  focus sd-present
+click X-ray xray true      focus sd-xray
+p           present true   focus sd-xray     1 / 4
+```
+
+Verdict: PASS.
+
+Command: 115,344 classes and ids with every entity name of HTML and 11 number forms, 9 spellings of `&`, read back with an HTML parser; the same on the code before the repair
+Exit: 0
+Output:
+```text
+repaired: 0 get through
+before:   218 get through
+```
+
+Verdict: PASS, and the check sees the hole.
+
+Command: the time until a page is laid out and drawn, WebKit without scripts in the test machine, 820 points wide, the median
+Exit: 0
+Output:
+```text
+                       1.5.0     1.6.0     1.6.0 without text-wrap: pretty
+100,000 cells          788 ms    1117 ms   1075 ms (cells only)
+0.5 MB long document   910 ms    1215 ms   1030 ms
+0.5 MB of paragraphs   262 ms     533 ms    414 ms
+```
+
+Verdict: PASS. A very large document stands 0.3 s later than in 1.5.0. `text-wrap: pretty` is a third to two thirds of that in text and an eighth in a table, so it stays; most of the rest is the closer word spacing of Quattro.
+
+### Negative control: one repair at a time taken out, in a copy
+
+Command: `node integrations/safari/quick-look/test-look.js` or `test-present.js`
+Exit: 1 for each
+Output:
+```text
+break: code takes over the word spacing of the text
+exit 1
+look: 1 FAILED
+  FAIL: code and drawings keep the full width of a space
+break: a switch in focus counts as typing
+exit 1
+  FAIL: after a click on a tool P and the arrows work
+  FAIL: the space bar stays with the switch
+  FAIL: after a click on a tool Esc leaves Present
+present: 3 FAILED
+break: the same in the keys of the browser page
+exit 1
+  FAIL: the keys of the browser page let a tool through too
+present: 1 FAILED
+break: soft ink at 6 percent
+exit 1
+look: 6 FAILED
+  FAIL: ia: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: magazine: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: tm: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: paper: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: read: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: mono: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+break: dark ink of Quattro as in light
+exit 1
+look: 2 FAILED
+  FAIL: 23 every theme has a light and a dark value for each colour
+  FAIL: ia: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+break: the mark of the light page in the dark
+exit 1
+look: 6 FAILED
+  FAIL: ia: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: magazine: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: tm: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: paper: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: read: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+  FAIL: mono: ink at least 7 to 1, soft ink and a marked word 4.5, light and dark
+break: the empty break of a callout stays
+exit 1
+look: 1 FAILED
+  FAIL: 8 no empty line after the label of a callout
+break: no plain colours in the page sheet
+exit 1
+look: 1 FAILED
+  FAIL: a Mac without color-mix gets plain colours
+break: reading line hidden from VoiceOver
+exit 1
+look: 1 FAILED
+  FAIL: at rest VoiceOver still finds the reading line, and the pointer does not
+```
+
+Verdict: RED, as expected, each time in the check of that repair.
+
 ## Not shown
 
 - In a window under 600 points a new row of a table has no bar: the table scrolls in its own box there and hides it. It was so in 1.5.0.
+- The reading line at rest with VoiceOver.
 - macOS 13 to 26 and an Intel Mac.
