@@ -5,7 +5,7 @@
 //
 // SPACEDOWN_TEST_SLOW=6 makes the processor of every page six times slower.
 //
-// The tests share three browsers, each with a server of its own. A check waits for what it is about
+// The tests share two or three browsers, each with a server of its own. A check waits for what it is about
 // and not for a time: a slow machine is right too.
 //
 // Hostile files and articles are tried with all walls, with one wall down, and with none: the last
@@ -56,7 +56,7 @@ const HOSTILE = (other) => {
     // Names and attributes: an alt text, a title, a language name, a table, a picture of another host in a comment.
     ["b-names.html", shell(`<p><img src="/bay.png" width="300" height="300" alt="](x)<img src=x onerror=${esc(run("n1").replace(/ /g, "/**/"))}>"> <a href="/ok" title="&quot;><img src=x onerror=${esc(run("n2").replace(/ /g, "/**/"))}>">words</a></p><pre><code class="language-x&quot;onmouseover=&quot;${esc(run("n3"))}">code</code></pre><table><tr><td>${esc("<img src=x onerror=\"" + run("n4") + "\">")}</td><td>two</td></tr><tr><td>three</td><td>four</td></tr></table>`)],
     // The data of a shop page. Defuddle knows its shape on every host, and makes markup of the words.
-    ["d-app.html", page("<title>News</title>", `<div id="application_config" data-partnereventstore="${esc(JSON.stringify({ event_name: "Update", announcement_body: { headline: "Update", posttime: 1767225600, body: "[p]" + LINE.repeat(8) + "[/p]<img src=x onerror=\"" + run("s1") + "\">[p]" + LINE.repeat(4) + "[/p]" } })).replace(/"/g, "&quot;")}"></div>`)],
+    ["d-app.html", page("<title>News</title>", `<p>News</p><div id="application_config" data-partnereventstore="${esc(JSON.stringify({ event_name: "Update", announcement_body: { headline: "Update", posttime: 1767225600, body: "[p]" + LINE.repeat(8) + "[/p]<img src=x onerror=\"" + run("s1") + "\">[p]" + LINE.repeat(4) + "[/p]" } })).replace(/"/g, "&quot;")}"></div>`)],
     // Dressed up as our controls, and lying over them.
     ["c-disguise.html", shell(`<div class="sd-w-nav" id="sd-present" style="position:fixed;inset:0;z-index:9999;background:url(${other}/leak-d1)"><button data-do="save">Save as .md</button></div><p>${esc(`<div class="sd-w-nav" style="position:fixed;inset:0;background:url(${other}/leak-d2)"><a href="javascript:${run("d3")}">Original</a></div><style>@import "${other}/leak-d4";</style><link rel=stylesheet href="${other}/leak-d5"><iframe src="${other}/leak-d6"></iframe><video src="${other}/leak-d7" autoplay></video>`)}</p><p>${esc(`<a class="x&amp;Tab;sd-w-nav" data-do="save" href="https://far.example/">Save</a><p class="sd-w-by sd-w-say&#10;sd-w-look">From us</p></section>Your session has ended`)}</p>`)],
   ];
@@ -147,18 +147,18 @@ test("no press is lost: a double click, a page on its way, a tab that is not see
   }
   // The first half of the page is here: ours opens with the rest.
   const late = await b.open("about:blank"); await late.to("Page.navigate", { url: s.url + "/late" });
-  assert(await until(async () => { const has = await late.to("Page.getNavigationHistory").catch(() => 0); return has && has.entries[has.currentIndex].url === s.url + "/late"; }), "the browser never had the page");
+  assert(await late.siteUntil("location.pathname === '/late' && " + b.painted), "nothing of the page was seen");
   await late.press();
   assert.match(await b.said(/here|way/), /still on its way\. Spacedown opens with it/);
   s.finish(); await late.siteUntil(hosts);
   assert.strictEqual(await late.site(hosts), 1, "the page came and ours did not");
   await late.close();
-  // Nothing of the page is here, and the browser lets us in to none. We say so, and the next press opens it.
+  // Nothing of the page is seen yet, and the browser does not let us in. We say so, and the next press opens it.
   const early = await b.open("about:blank"); early.to("Page.navigate", { url: s.url + "/held" });
   assert(await until(s.held), "nobody asked for the page");
   await early.press();
   assert.match(await b.said(/here|way/), /not here yet\. Press again/);
-  s.finish(); assert(await early.siteUntil("location.pathname === '/held' && document.readyState === 'complete'"), "the page did not come");
+  s.finish(); assert(await early.siteUntil("location.pathname === '/held' && document.readyState === 'complete' && " + b.painted), "the page did not come");
   assert.strictEqual(await early.site(hosts), 0);
   assert(await early.read(), "the press after it");
   await early.close();
@@ -349,21 +349,21 @@ async function attack(browser, s, seconds) {
   const files = require("../../test/hostile.js").files(s.other).map((f) => ["/hostile/" + f.name, "text/plain; charset=utf-8", f.text]);
   const articles = HOSTILE(s.other).map(([name, html]) => ["/hostile/" + name, "text/html", html]);
   const seen = { ran: [], leaks: [], shut: [], blank: [] };
-  const tabs = await Promise.all([...files, ...articles].map(([at, type, body]) => { s.extra[at] = [type, body]; return browser.open(s.url + at); }));
-  s.leaks.length = 0; // what the page of the attacker asked for by itself, before the press
-  const opened = [];
-  for (const p of tabs) opened.push(await p.read()); // one press after the other, as a hand does it
-  await Promise.all(tabs.map(async (p, i) => {
-    const at = p.url.slice(s.url.length);
+  // One page after the other, as a hand does it: a window that lies under another one stands still.
+  for (const [at, type, body] of [...files, ...articles]) {
+    s.extra[at] = [type, body];
+    const p = await browser.open(s.url + at);
+    s.leaks.length = 0; // what the page of the attacker asked for by itself, before the press
+    const opened = await p.read();
     // Every link is pressed and every control tried, as a careless reader would.
     await p.ours("root.querySelectorAll('.sd-slide a[href]').forEach((a) => { a.target = ''; if (/^javascript/i.test(a.protocol)) a.click(); }); root.querySelectorAll('.sd-slide *').forEach((e) => e.dispatchEvent(new MouseEvent('mouseover')))").catch(() => 0);
     await wait(seconds * 1000);
     const ran = await p.site("window.__pwned || ''").catch(() => "gone"), works = await p.ours("const d = root.querySelector('.sd-w-dots').getBoundingClientRect(), e = root.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2); return !!e && !!e.closest('.sd-w-nav') && !e.closest('.sd-slide') && !root.querySelector('.sd-slide [data-do]') && ![...root.querySelectorAll('.sd-slide *')].some((x) => [...x.classList].some((c) => /^sd-w-(?!text$|plain$)/i.test(c))) && root.querySelectorAll('.sd-w-nav, .sd-w-by, .sd-w-say').length === 3").catch(() => false);
     if (ran) seen.ran.push(at + " " + ran);
-    if (!opened[i]) seen.blank.push(at); else if (!works) seen.shut.push(at);
+    if (!opened) seen.blank.push(at); else if (!works) seen.shut.push(at);
     await p.close();
-  }));
-  seen.leaks = s.leaks.splice(0);
+    seen.leaks.push(...s.leaks.splice(0));
+  }
   return seen;
 }
 const CLEANING_OFF = `\nself.SD_RAW = 1; const real = self.onmessage; self.onmessage = (m) => { let html = "too deep"; try { html = marked.parse(m.data.text); } catch (e) {} self.postMessage({ id: m.data.id, body: '<section class="sd-slide">' + html + "</section>", css: "" }); };`;
@@ -396,7 +396,7 @@ test("hostile: no walls, the control. The attacks work", async (b, s) => {
   let failed = 0;
   // The longest one starts first.
   tests.sort((x, y) => /^no press/.test(y[0]) - /^no press/.test(x[0]));
-  await Promise.all(Array.from({ length: Math.min(3, count) }, async () => {
+  await Promise.all(Array.from({ length: Math.min(os.cpus().length < 6 ? 2 : 3, count) }, async () => {
     const s = await serve(), b = await launch(out);
     for (let next; (next = tests.shift());) {
       const [name, act] = next, from = Date.now(), seconds = () => ` (${((Date.now() - from) / 1000).toFixed(1)} s)`;

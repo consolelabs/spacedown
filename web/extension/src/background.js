@@ -36,8 +36,8 @@ chrome.action.onClicked.addListener(async (tab) => {
     if (state === "article") await tell(tab, "unread");
   } catch (e) {
     const file = /^file:/.test(tab.url || "") && !(await chrome.extension.isAllowedFileSchemeAccess());
-    // The browser had no page here yet when the press came, so it lets us in to none: not now, and
-    // not when the page is there. Only a new press opens it.
+    // The tab did not show the page yet when the press came. Chrome does not let us in then, and it
+    // does not make up for it later: a new press is needed.
     await tell(tab, file ? "file" : tab.status === "loading" ? "early" : "closed");
   } finally {
     clearTimeout(late);

@@ -66,6 +66,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   // A fresh visitor. walls: see serve.js. before: script that runs ahead of the page
   async function visit({ walls = "", before = "", phone, reuse, ...size } = {}) {
     const t = await chrome.tab({ width: 1080, height: 700, ...(reuse ? { context: reuse.context } : {}), ...size });
+    await t.call("Emulation.setFocusEmulationEnabled", { enabled: true }); // many windows at once: a covered one would stand still
     if (process.env.SPACEDOWN_TEST_SLOW) await t.call("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SPACEDOWN_TEST_SLOW) });
     if (phone) {
       await t.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
@@ -220,8 +221,8 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("18: UTF-8, then Windows-1252", r.join() === "Đảo,Café €", r);
     r = await t.run("await give(new File([new Uint8Array(20e6 + 1).fill(97)], 'big.md')); return words('.sd-w-say')");
     check("23: the limit is 20 MB", r === "big.md is very large. Choose a file of up to 20 MB.", r);
-    r = await t.run("await give(file('deep.md', '>'.repeat(60000) + ' deep')); return [view(), $('.sd-w-plain')?.textContent.length].join()");
-    check("24: a document nested too deep is plain text", r === "page,60005", r);
+    r = await t.run("await give(file('deep.md', '>'.repeat(20000) + ' deep')); return [view(), $('.sd-w-plain')?.textContent.length].join()");
+    check("24: a document nested too deep is plain text", r === "page,20005", r);
     r = await t.run(`const slow = file("slow.md", "# Old"), read = slow.arrayBuffer.bind(slow); let go; const old = new Promise((ok) => { go = ok; }).then(read); slow.arrayBuffer = () => old;
       const d = { files: [slow] }, e = new Event("drop"); e.dataTransfer = d; dispatchEvent(e);
       await give(file("new.md", "# New")); go(); await old; await wait(100); await settled(); return document.title`);

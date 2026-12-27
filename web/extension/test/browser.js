@@ -3,6 +3,9 @@
 const fs = require("fs"), os = require("os"), path = require("path");
 const { spawn } = require("child_process");
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Chrome lets an extension in once the tab shows the page. A press before the first paint is refused, so
+// every page of the tests has something to see.
+const painted = "performance.getEntriesByType('paint').length > 0";
 
 async function launch(extension) {
   const bin = process.env.SPACEDOWN_TEST_BROWSER;
@@ -102,7 +105,7 @@ async function launch(extension) {
       close: () => send("Target.closeTarget", { targetId }),
     };
     // On a busy machine the page comes later than the wait above.
-    for (const end = Date.now() + 40000; Date.now() < end && url !== "about:blank"; await wait(60)) if (await page.site("location.href !== 'about:blank' && document.readyState === 'complete'").catch(() => false)) break;
+    for (const end = Date.now() + 40000; Date.now() < end && url !== "about:blank"; await wait(60)) if (await page.site("location.href !== 'about:blank' && document.readyState === 'complete' && " + painted).catch(() => false)) break;
     page.url = await page.site("location.href").catch(() => url);
     return page;
   }
@@ -126,7 +129,7 @@ async function launch(extension) {
     return last;
   }
   return {
-    id, path: path.resolve(extension), send, targets, open, reload, said, seen, wait,
+    id, path: path.resolve(extension), send, targets, open, reload, said, seen, wait, painted,
     // The words of a file, once it is saved.
     async saved(name, ms) {
       const file = path.join(downloads, name);
