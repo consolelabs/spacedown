@@ -21,7 +21,7 @@ node web/test/serve.js         # http://127.0.0.1:8000/read/, with the headers o
 bash scripts/tests.sh --part web
 ```
 
-The build needs node and nothing else. Every address in the folder is relative, so it works at any place. `_headers` is the block for Cloudflare at `/read/`: put it after the `/*` block of the site. Its `!` lines take off the policy of the site first, because two policies would both count.
+The build needs node and nothing else. Every address in the folder is relative, so it works at any place. `_headers` is the block for Cloudflare at `/read/`: put it after the `/*` block of the site. Its `!` lines take off the policy of the site first, because two policies would both count. The page itself is sent with `no-transform`, so that Cloudflare writes no script of its own into it; the engine is not, because the same word turns compression off.
 
 ## Parts
 

@@ -62,7 +62,7 @@ window.SpacedownDocument = function (end, host) {
     if (busy) { worker.terminate(); worker = null; busy = false; }
   }
   // stay: the same document again, with a new picture or look. The page stands still meanwhile.
-  function render(doc, stay) {
+  function render(doc, stay, again) {
     stop();
     engine(); busy = true; now = doc;
     if (!stay || doc !== standing) waiting = setTimeout(function () { host.waiting(doc); }, 400);
@@ -77,8 +77,10 @@ window.SpacedownDocument = function (end, host) {
       if (message.data.large) { now = null; return host.failed(doc, "large"); }
       show(message.data, doc, stay);
     };
-    worker.onerror = function () { // the engine did not arrive
-      stop(); now = null;
+    worker.onerror = function () { // the engine did not arrive: once more, quietly
+      stop();
+      if (!again) return render(doc, stay, true);
+      now = null;
       host.failed(doc, "engine");
     };
     worker.postMessage({ id: job, text: doc.text, base: doc.base || "", known: doc.known || [], web: !!doc.web, pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: html.dataset.sdTheme }, SETTINGS) });

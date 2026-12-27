@@ -23,6 +23,12 @@ async function launch(extension) {
   const send = (method, params, sessionId) => new Promise((ok, no) => { waiting[++n] = { ok, no, method }; child.stdio[3].write(JSON.stringify({ id: n, method, params: params || {}, sessionId }) + "\0"); });
   const targets = async () => (await send("Target.getTargets", { filter: [{}] })).targetInfos;
   const { id } = await send("Extensions.loadUnpacked", { path: path.resolve(extension) });
+  // Loaded again, as after an update: the new background script is there when this comes back.
+  async function reload() {
+    await send("Extensions.loadUnpacked", { path: path.resolve(extension) });
+    for (const end = Date.now() + 30000; Date.now() < end; await wait(60)) if ((await targets()).some((t) => t.type === "service_worker" && t.url.includes(id))) break;
+    await wait(300);
+  }
   // The icon answers once the browser has installed the background script.
   while (!(await targets()).some((t) => t.type === "service_worker" && t.url.includes(id))) await wait(50);
   await wait(300);
@@ -39,6 +45,7 @@ async function launch(extension) {
     for (const t of await targets()) if (t.type === "tab" && await windowOf(t.targetId) === own) tab = t.targetId;
     if (!tab) throw new Error("no tab for " + url);
     await to("Page.enable"); await to("DOM.enable"); await to("Runtime.enable");
+    if (process.env.SPACEDOWN_TEST_SLOW) await to("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SPACEDOWN_TEST_SLOW) });
     await to("Emulation.setDeviceMetricsOverride", { width: o.width, height: o.height, deviceScaleFactor: o.scale || 1, mobile: false });
     await to("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: o.dark ? "dark" : "light" }] });
     await to("Page.navigate", { url });
@@ -63,9 +70,21 @@ async function launch(extension) {
         return r.result.value;
       },
       async until(js, ms) {
-        for (const end = Date.now() + (ms || 6000); Date.now() < end; await wait(60)) { const v = await page.ours(js).catch(() => null); if (v) return v; }
+        for (const end = Date.now() + (ms || 30000); Date.now() < end; await wait(60)) { const v = await page.ours(js).catch(() => null); if (v) return v; }
         return null;
       },
+      // The same in the world of the site.
+      async siteUntil(js, ms) {
+        for (const end = Date.now() + (ms || 30000); Date.now() < end; await wait(60)) { const v = await page.site(js).catch(() => null); if (v) return v; }
+        return null;
+      },
+      // Our page goes, however slow the machine is.
+      async gone(ms) {
+        for (const end = Date.now() + (ms || 30000); Date.now() < end; await wait(60)) if (await page.siteUntil("!document.querySelector('spacedown-page') && 1", 60)) return true;
+        return false;
+      },
+      // The way back with the icon. Two presses within 0.35 s are one, so it takes its time first.
+      async leave() { await wait(400); await page.press(); const gone = await page.gone(); await wait(400); return gone; },
       // A press on the icon.
       async press() { await send("Extensions.triggerAction", { id, targetId: tab }); },
       async read() { await page.press(); return page.until("return root.querySelector('[data-view=page]') && 1", o.patience); },
@@ -80,7 +99,7 @@ async function launch(extension) {
       close: () => send("Target.closeTarget", { targetId }),
     };
     // On a busy machine the page comes later than the wait above.
-    for (const end = Date.now() + 9000; Date.now() < end && url !== "about:blank"; await wait(60)) if (await page.site("location.href !== 'about:blank' && document.readyState === 'complete'").catch(() => false)) break;
+    for (const end = Date.now() + 40000; Date.now() < end && url !== "about:blank"; await wait(60)) if (await page.site("location.href !== 'about:blank' && document.readyState === 'complete'").catch(() => false)) break;
     page.url = await page.site("location.href").catch(() => url);
     return page;
   }
@@ -92,7 +111,7 @@ async function launch(extension) {
   }
   // The sentence under the icon: a popup, or a tab where the browser shows no popup.
   async function said(ms) {
-    for (const end = Date.now() + (ms || 4000); Date.now() < end; await wait(80)) {
+    for (const end = Date.now() + (ms || 20000); Date.now() < end; await wait(80)) {
       const t = (await targets()).find((x) => x.url.startsWith(`chrome-extension://${id}/say.html`) && x.type !== "tab");
       const text = t && await inExtension(t, "document.querySelector('p').textContent + '|' + (document.querySelector('button').hidden ? '' : document.querySelector('button').textContent)").catch(() => "");
       if (text && text !== "|") { await wait(200); await send("Target.closeTarget", { targetId: t.targetId }).catch(() => 0); return { url: t.url, text }; }
@@ -100,11 +119,11 @@ async function launch(extension) {
     return null;
   }
   return {
-    id, path: path.resolve(extension), send, targets, open, said, seen, wait,
+    id, path: path.resolve(extension), send, targets, open, reload, said, seen, wait,
     // The words of a file, once it is saved.
     async saved(name, ms) {
       const file = path.join(downloads, name);
-      for (const end = Date.now() + (ms || 8000); Date.now() < end; await wait(60)) if (fs.existsSync(file)) return fs.readFileSync(file, "utf8");
+      for (const end = Date.now() + (ms || 20000); Date.now() < end; await wait(60)) if (fs.existsSync(file) && fs.statSync(file).size) return fs.readFileSync(file, "utf8");
       return null;
     },
     async background(js) { return inExtension((await targets()).find((t) => t.type === "service_worker" && t.url.includes(id)), js); },

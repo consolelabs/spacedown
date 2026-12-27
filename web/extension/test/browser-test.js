@@ -3,6 +3,8 @@
 //
 //   SPACEDOWN_TEST_BROWSER=<Chrome for Testing> node web/extension/test/browser-test.js [pattern of names]
 //
+// SPACEDOWN_TEST_SLOW=6 makes the processor of every page six times slower.
+//
 // Hostile files and articles are tried with all walls, with one wall down, and with none: the last
 // one has to go wrong, or the attacks prove nothing. A second port plays "another host".
 const assert = require("assert"), fs = require("fs"), http = require("http"), https = require("https"), { execFileSync } = require("child_process"), os = require("os"), path = require("path");
@@ -50,14 +52,14 @@ async function serve() {
     if (at === "/docs/raw.md") return send("text/plain; charset=utf-8", RAW, GITHUB);
     if (at === "/docs/plain.md") return send("text/plain; charset=utf-8", RAW);
     if (at === "/docs/nameless.md") return send("text/plain", RAW);
-    if (at === "/late") { a.writeHead(200, { "content-type": "text/html" }); a.write(ARTICLE.slice(0, 3000)); return setTimeout(() => a.end(ARTICLE.slice(3000)), 3000); }
+    if (at === "/late") { a.writeHead(200, { "content-type": "text/html" }); a.write(ARTICLE.slice(0, 3000)); site.finish = () => a.end(ARTICLE.slice(3000)); return; }
     if (at === "/story") return send("text/html", ARTICLE);
     if (at === "/strict") return send("text/html", ARTICLE, STRICT);
     if (at === "/front") return send("text/html", LIST);
     if (extra[at]) return send(...extra[at]);
     a.writeHead(404); a.end();
   });
-  return { url: `http://127.0.0.1:${site.address().port}`, other: `http://127.0.0.1:${other.address().port}`, leaks, asked, extra, close() { site.close(); other.close(); } };
+  return { url: `http://127.0.0.1:${site.address().port}`, other: `http://127.0.0.1:${other.address().port}`, leaks, asked, extra, finish: () => site.finish(), close() { site.close(); other.close(); } };
 }
 
 const only = new RegExp(process.argv[2] || ""), tests = [];
@@ -71,23 +73,23 @@ test("a raw file of GitHub: text, its picture, its fonts; back at the same place
   await p.to("Runtime.evaluate", { expression: "scrollTo(0, 700)" });
   const before = await p.site("[document.documentElement.outerHTML, scrollY, location.href, document.title].join()");
   assert(await p.read(), "it did not open");
-  await wait(500);
+  await p.until("return root.querySelector('.sd-slide img').naturalWidth");
   assert.deepStrictEqual(await p.ours("return [root.querySelector('.sd-slide h1').textContent, root.querySelector('.sd-slide img').naturalWidth, root.querySelector('.sd-w-by').textContent, root.querySelector('dialog').scrollTop]"), ["Three days", 1, "", 0]);
   assert.strictEqual(await p.ours("await document.fonts.ready; return document.fonts.check('17px \"Spacedown Quattro\"') && [...document.fonts].map((f) => f.family.replace(/\"/g, '') + ' ' + f.style).sort().filter((f, i, all) => all.indexOf(f) === i).join()"), "Spacedown Quattro italic,Spacedown Quattro normal");
   assert.strictEqual(await p.site("document.title"), "Three days");
-  await p.press(); await wait(400);
-  assert.strictEqual(await p.ours("return 1"), null);
+  assert(await p.leave(), "the press did not go back");
   assert.strictEqual(await p.site("[document.documentElement.outerHTML, scrollY, location.href, document.title].join()"), before);
   await p.close();
 });
 test("in the sandbox of GitHub: save and links go through the extension", async () => {
   const p = await b.open(s.url + "/docs/raw.md"); await p.read();
-  await p.click(".sd-w-dots"); await wait(300); await p.click("[data-do=save]");
+  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=save]");
   const said = await b.said();
   assert(said && /^raw\.md is saved\./.test(said.text), JSON.stringify(said));
   assert.strictEqual(await b.saved("raw.md"), RAW);
-  await p.ours("root.querySelector('a[href*=\"next.md\"]').click()"); await wait(700);
-  const next = (await b.targets()).filter((t) => t.type === "page" && t.url === s.url + "/docs/next.md");
+  await p.ours("root.querySelector('a[href*=\"next.md\"]').click()");
+  let next = [];
+  for (const end = Date.now() + 30000; !next.length && Date.now() < end; await wait(60)) next = (await b.targets()).filter((t) => t.type === "page" && t.url === s.url + "/docs/next.md");
   assert(next.length, "the neighbour did not open");
   // Left open, its window lies over the one of the next test, and the browser lets a hidden page wait.
   for (const t of next) await b.send("Target.closeTarget", { targetId: t.targetId });
@@ -102,28 +104,32 @@ test("no press is lost: a double click, a page on its way, a tab that is not see
   const hosts = "document.querySelectorAll('spacedown-page').length";
   for (const at of ["/docs/plain.md", "/story"]) for (const gap of [0, 60, 200]) {
     const p = await b.open(s.url + at);
-    p.press(); await wait(gap); await p.press(); await wait(900);
+    p.press(); await wait(gap); await p.press(); await p.siteUntil(hosts); await wait(500);
     assert.strictEqual(await p.site(hosts), 1, at + ": two presses with " + gap + " ms between them");
     await p.close();
   }
   const { targetId } = await b.send("Target.createTarget", { url: s.url + "/late", newWindow: true });
-  await wait(600);
-  await b.send("Extensions.triggerAction", { id: b.id, targetId: (await b.targets()).find((t) => t.type === "tab" && t.url === s.url + "/late").targetId });
-  assert.match(((await b.said(2300)) || {}).text || "", /still on its way/);
-  await wait(2000);
+  let late;
+  for (const end = Date.now() + 30000; !late && Date.now() < end; await wait(60)) late = (await b.targets()).find((t) => t.type === "tab" && t.url === s.url + "/late");
+  await b.send("Extensions.triggerAction", { id: b.id, targetId: late.targetId });
+  assert.match(((await b.said()) || {}).text || "", /still on its way/);
+  s.finish(); // now the server sends the rest
   const { sessionId } = await b.send("Target.attachToTarget", { targetId, flatten: true });
-  assert.strictEqual((await b.send("Runtime.evaluate", { expression: hosts, returnByValue: true }, sessionId)).result.value, 1, "the page came and ours did not");
+  let came = 0;
+  for (const end = Date.now() + 30000; !came && Date.now() < end; await wait(60)) came = (await b.send("Runtime.evaluate", { expression: hosts, returnByValue: true }, sessionId)).result.value;
+  assert.strictEqual(came, 1, "the page came and ours did not");
   await b.send("Target.closeTarget", { targetId });
   // The timers of a page that is not seen stand still here: ours may not wait for one.
   const p = await b.open(s.url + "/docs/plain.md");
   await b.background("chrome.scripting.executeScript({ target: { tabId: " + await b.background("chrome.tabs.query({}).then((t) => t.at(-1).id)") + " }, func: () => { Object.defineProperty(document, 'hidden', { value: true }); const wait = setTimeout; self.setTimeout = (f, ms) => wait(f, ms * 50); } })").catch(() => 0);
   assert(await p.read(), "a tab that is not seen");
-  await b.send("Extensions.loadUnpacked", { path: b.path }); await wait(700);
-  await p.press(); await wait(500);
+  await b.reload();
+  await p.press(); await p.gone();
   assert.strictEqual(await p.site(hosts), 0, "after an update the press did not go back");
+  await wait(400);
   assert(await p.read(), "after an update"); await wait(400);
-  await b.send("Extensions.loadUnpacked", { path: b.path }); await wait(700);
-  await p.click(".sd-w-dots"); await wait(400); await p.click("[data-do=back]"); await wait(300);
+  await b.reload();
+  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=back]"); await p.gone();
   assert.strictEqual(await p.site(hosts), 0, "after an update Original did nothing");
   await p.close();
 });
@@ -132,43 +138,43 @@ for (const at of ["/story", "/strict"]) test("an article " + at + ": the main pa
   await p.site("scrollTo(0, 900)");
   const before = await p.site(`[${HTML}, scrollY].join()`);
   assert(await p.read(), "it did not open");
-  await wait(400);
+  await p.until("return root.querySelector('.sd-slide img').naturalWidth");
   const got = await p.ours("const h = root.querySelector('.sd-slide h1'), t = root.querySelector('html').textContent; return { title: h.textContent, by: root.querySelector('.sd-w-by').textContent.replace(/\u00a0/g, ' '), red: getComputedStyle(h).color, size: parseFloat(getComputedStyle(root.querySelector('.sd-slide p')).fontSize), wide: root.querySelector('body').getBoundingClientRect().width, noise: /Share|GMT|BUY NOW|SUBSCRIBE|Beaches/.test(t), img: root.querySelector('.sd-slide img').naturalWidth, link: root.querySelector('.sd-slide a').href, top: root.elementFromPoint(550, 400) !== null }");
   assert.deepStrictEqual({ ...got, size: got.size > 14 && got.size < 22, wide: got.wide > 500 && got.wide < 900 }, { title: "Three days on the island", by: "Lan Pham \u00b7 May 4, 2026 \u00b7 Travel Magazine", red: got.red, size: true, wide: true, noise: false, img: 1, link: s.url + "/ferry", top: true });
   assert.notStrictEqual(got.red, "rgb(255, 0, 0)");
   assert.strictEqual(await p.site("document.elementFromPoint(550, 400).localName"), "spacedown-page");
   for (const [letter, command] of [["a", "selectAll"], ["c", "copy"]]) {
     await p.to("Input.dispatchKeyEvent", { type: "rawKeyDown", modifiers: 4, key: letter, windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0), commands: [command] });
-    await wait(80);
   }
+  await p.until("return getSelection().toString()");
   const all = await p.ours("return getSelection().toString()");
   assert(/^Three days on the island/.test(all) && /Passage 39/.test(all) && !/BUY NOW|SUBSCRIBE|Original|Lan Pham/.test(all), "select all: " + all.slice(0, 80));
   await p.type("j", 74);
   assert.strictEqual(await p.site("window.heard || 0"), 0, "the site heard a key");
   assert.deepStrictEqual(await p.site("[window.find('SUBSCRIBE', 0, 0, 1), window.find('ferry leaves', 0, 0, 1)]"), [false, true]);
-  await p.press(); await wait(400);
+  assert(await p.leave(), "the press did not go back");
   assert.strictEqual(await p.site(`[${HTML}, scrollY].join()`), before);
   await p.close();
 });
 test("the three dots: looks keep the place and are remembered, save, original", async () => {
   const p = await b.open(s.url + "/story", { wait: 1800 }); await p.read();
-  await p.ours("root.querySelector('dialog').scrollTop = 1500"); await wait(200);
+  await p.ours("root.querySelector('dialog').scrollTop = 1500; await Promise.race([new Promise(requestAnimationFrame), new Promise((ok) => setTimeout(ok, 300))])");
   const top = "return [...root.querySelectorAll('.sd-slide p')].find((e) => e.getBoundingClientRect().bottom > 5).textContent.slice(0, 11)", first = await p.ours(top);
-  await p.click(".sd-w-dots"); await wait(300);
+  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')");
   assert.strictEqual(await p.ours("return root.querySelector('.sd-w-tools').innerText.replace(/\\s+/g, ' ').trim()"), "Aa Aa Save as .md Original");
   await p.click(".sd-w-dots"); await wait(300);
   assert.strictEqual(await p.ours("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"), true, "a second click on the dots chose something");
-  await p.click("[data-to=magazine]"); await wait(700);
+  await p.click("[data-to=magazine]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'magazine'"); await wait(700); // the page is drawn once more for the look
   assert.strictEqual(await p.ours("return root.querySelector('html').dataset.sdTheme"), "magazine");
   assert.strictEqual(await p.ours(top), first);
   await p.click("[data-do=save]");
   const file = await b.saved("Three days on the island.md") || "";
   assert(file.startsWith(`---\ntitle: Three days on the island\naddress: ${s.url}/story\nauthor: Lan Pham\ndate: 2026-05-04\n---\n\n# Three days on the island\n`), file.slice(0, 200));
   assert(file.includes(`![The bay](${s.url}/bay.png)`) && file.includes(`[ferry](${s.url}/ferry)`), file.slice(150, 500));
-  await p.type("Escape", 27); await wait(100);
-  assert.strictEqual(await p.ours("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"), false);
-  await p.click(".sd-w-dots"); await wait(300); await p.click("[data-do=back]"); await wait(300);
-  assert.strictEqual(await p.ours("return 1"), null);
+  await p.type("Escape", 27);
+  assert(await p.until("return !root.querySelector('.sd-w-nav').hasAttribute('data-open')"), "Escape did not close the row");
+  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=back]");
+  assert(await p.gone(), "Original did not go back");
   await p.close();
   const again = await b.open(s.url + "/docs/plain.md"); await again.read();
   assert.strictEqual(await again.ours("return root.querySelector('html').dataset.sdTheme"), "magazine");
@@ -188,7 +194,7 @@ test("a page without an article, a page of the browser: one sentence", async () 
 test("a file on disk: its picture beside it, boxes for the web; without access one sentence", async () => {
   // A browser that is driven gives a loaded folder access to files, so the sentence is asked for by hand.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-file-")); fs.writeFileSync(path.join(dir, "note.md"), RAW + `\n![far](${s.other}/leak-disk.png)\n`); fs.writeFileSync(path.join(dir, "bay.png"), PNG);
-  const p = await b.open("file://" + path.join(dir, "note.md")); assert(await p.read(), "it did not open"); await wait(300);
+  const p = await b.open("file://" + path.join(dir, "note.md")); assert(await p.read(), "it did not open"); await p.until("return root.querySelector('.sd-slide img').naturalWidth");
   assert.deepStrictEqual(await p.ours("return [root.querySelector('.sd-slide img').naturalWidth, root.querySelectorAll('.sd-gone').length, root.querySelector('a[href*=\"next.md\"]').protocol]"), [1, 1, "file:"]);
   assert.deepStrictEqual(s.leaks, []);
   await p.press(); await p.to("Page.navigate", { url: `chrome-extension://${b.id}/say.html?file` });
@@ -207,7 +213,7 @@ test("a raw file on https: pictures of other hosts, without a word of the reader
   const one = await safe(), two = await safe(), far = `https://127.0.0.1:${two.address().port}`;
   const text = `# Badges\n\n![open](${far}/open.png) ![shy](${far}/shy.png) ![It is gone](${far}/gone.png)\n\n![plain](${s.other}/leak-http.png)\n`;
   const c = await b.open(far + "/in"); await c.close();
-  const p = await b.open(`https://127.0.0.1:${one.address().port}/a.md`); assert(await p.read(), "it did not open"); await wait(500);
+  const p = await b.open(`https://127.0.0.1:${one.address().port}/a.md`); assert(await p.read(), "it did not open"); await p.until("return [...root.querySelectorAll('.sd-slide img')].every((i) => i.naturalWidth && !/gone/.test(i.src))");
   assert.deepStrictEqual(await p.ours("return [[...root.querySelectorAll('.sd-slide img')].map((i) => i.alt + i.naturalWidth).join(), /It is gone/.test(root.querySelector('.sd-slide').textContent), root.querySelectorAll('.sd-gone').length]"), ["open1,shy1", true, 1]);
   assert.deepStrictEqual(asked.filter((a) => !/favicon/.test(a)).filter((a, i, all) => all.indexOf(a) === i).sort(), ["/gone.png  ", "/gone.png  who=reader", "/open.png  ", "/shy.png  ", "/shy.png  who=reader"]);
   assert.deepStrictEqual(s.leaks.splice(0), []);
@@ -222,21 +228,21 @@ test("a dialog or popover of the site opens later: ours stays on top; the site t
     assert.strictEqual(await p.site("document.elementFromPoint(550, 400).localName"), "spacedown-page", js);
     assert.strictEqual(await p.ours("return root.querySelector('dialog').scrollTop"), 900, js);
   }
-  await p.site("document.querySelector('spacedown-page').remove()"); await wait(200);
+  await p.site("document.querySelector('spacedown-page').remove()"); await p.gone(); await wait(100);
   assert.strictEqual(await p.site("document.documentElement.getAttribute('style')"), before);
   await p.close();
 });
 test("paper has all pages of ours, and none of the site", async () => {
-  const p = await b.open(s.url + "/story", { wait: 1800 }), site = pages(await p.paper()); await p.read(); await wait(500);
+  const p = await b.open(s.url + "/story", { wait: 1800 }), site = pages(await p.paper()); await p.read(); await p.until("return root.querySelector('.sd-slide img').naturalWidth");
   const ours = pages(await p.paper());
   assert(ours > 2 && ours < 12, `${ours} pages, the site alone ${site}`);
-  await p.press(); await wait(500);
+  await p.leave();
   assert.strictEqual(pages(await p.paper()), site);
   await p.close();
 });
 test("a step back inside the site closes our page", async () => {
-  const p = await b.open(s.url + "/story", { wait: 1800 }); await p.site("history.pushState({}, '', '/story?2')"); p.url = s.url + "/story?2"; await wait(100);
-  assert(await p.read()); await p.site("history.back()"); await wait(500);
+  const p = await b.open(s.url + "/story", { wait: 1800 }); await p.site("history.pushState({}, '', '/story?2')"); p.url = s.url + "/story?2";
+  assert(await p.read()); await p.site("history.back()"); await p.gone();
   assert.strictEqual(await p.ours("return 1"), null);
   await p.close();
 });

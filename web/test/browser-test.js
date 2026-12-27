@@ -4,6 +4,7 @@
 // the policy, and without both, where the attacks have to work.
 //
 // It opens a browser of its own (SPACEDOWN_TEST_BROWSER) with an empty profile and a free port.
+// SPACEDOWN_TEST_SLOW=6 makes the processor of every page six times slower.
 const fs = require("fs"), os = require("os"), path = require("path");
 const { execFileSync } = require("child_process");
 const root = path.join(__dirname, "..", "..");
@@ -25,13 +26,20 @@ const HELP = `
   window.$ = (s) => document.querySelector(s);
   window.seen = (e) => !!e && e.checkVisibility() && getComputedStyle(e).opacity !== "0";
   window.words = (s) => $(s).innerText.replace(/\\s+/g, " ").trim();
-  window.until = async (test, ms = 8000) => { const t = performance.now(); while (!test() && performance.now() - t < ms) await wait(15); return !!test(); };
+  window.until = async (test, ms = 30000) => { const t = performance.now(); while (!test() && performance.now() - t < ms) await wait(15); return !!test(); };
+  // The engine has answered every question, and what it gave is laid out.
+  window.jobs = 0;
+  { const post = Worker.prototype.postMessage, end = Worker.prototype.terminate;
+    Worker.prototype.postMessage = function (m) { if (!this.heard) { this.heard = true; this.addEventListener("message", () => { jobs--; }); } jobs++; post.call(this, m); };
+    Worker.prototype.terminate = function () { jobs = 0; end.call(this); }; }
+  window.settled = async () => { await until(() => !jobs); for (let i = 0; i < 2; i++) await Promise.race([new Promise(requestAnimationFrame), wait(500)]); await document.fonts.ready; };
   window.file = (name, text) => new File([text], name);
   window.give = async (...files) => {
     const d = new DataTransfer(); files.forEach((f) => d.items.add(f));
     performance.clearMarks();
     dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
-    await until(() => performance.getEntriesByType("mark").some((m) => /page|say/.test(m.name)));
+    // On a slow machine "Opening." comes first. That is not the end.
+    await until(() => performance.getEntriesByType("mark").some((m) => /page|say/.test(m.name)) && !(view() === "say" && $(".sd-w-moving")));
     await document.fonts.ready;
     return view();
   };
@@ -56,6 +64,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   // A fresh visitor. walls: see serve.js. before: script that runs ahead of the page
   async function visit({ walls = "", before = "", phone, reuse, ...size } = {}) {
     const t = await chrome.tab({ width: 1080, height: 700, ...(reuse ? { context: reuse.context } : {}), ...size });
+    if (process.env.SPACEDOWN_TEST_SLOW) await t.call("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SPACEDOWN_TEST_SLOW) });
     if (phone) {
       await t.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
       await t.call("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -171,7 +180,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("31: a link inside the document moves the page, the address stays", r.is === "The end!" && r.at >= 0 && r.at < 700 && r.href === where && r.state === '{"page":1}', r);
     r = await t.run("const o = [view()]; history.back(); await until(() => view() === 'empty'); o.push(view(), document.title); history.forward(); await until(() => view() === 'page'); o.push(view(), document.title, location.href); return o.join()");
     check("10: Back is the empty page, Forward the document", r === ["page", "empty", "Spacedown", "page", "Three days", where].join(), r);
-    r = await t.run(`dispatchEvent(new DragEvent("dragenter")); await wait(300); const o = [getComputedStyle($(".sd-w-drop")).opacity, words(".sd-w-drop")];
+    r = await t.run(`dispatchEvent(new DragEvent("dragenter")); await until(() => getComputedStyle($(".sd-w-drop")).opacity === "1"); const o = [getComputedStyle($(".sd-w-drop")).opacity, words(".sd-w-drop")];
       await give(file("next.txt", "No heading here.")); return [...o, document.documentElement.hasAttribute("data-over"), document.title].join("|")`);
     check("11: a held file fades the text, dropped it opens. 8: no heading, so the name is the title", r === "1|Drop it, and read.|false|next.txt", r);
     r = await t.run(`await give(file("trip.md", "![](a/b/Bay%20one.PNG)"), new File([await dot()], "bay one.png", { type: "image/png" })); await until(() => $("img")?.naturalWidth); return $("img")?.naturalWidth`);
@@ -179,12 +188,13 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     r = await t.run(`const read = File.prototype.arrayBuffer; File.prototype.arrayBuffer = async function () { await wait(300); return read.call(this); };
       const drop = (f) => { const d = new DataTransfer(); d.items.add(f); dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); };
       drop(file("later.md", "# Later\\n\\n![](bay.png)")); await wait(60); drop(new File([await dot()], "bay.png", { type: "image/png" }));
-      await until(() => document.title === "Later" && $("img")?.naturalWidth, 3000); File.prototype.arrayBuffer = read; return [document.title, $("img")?.naturalWidth].join()`);
+      await until(() => document.title === "Later" && $("img")?.naturalWidth); File.prototype.arrayBuffer = read; return [document.title, $("img")?.naturalWidth].join()`);
     check("19: a picture that comes while its file is read joins it", r === "Later,60", r);
     r = await t.run(`const long = "\\n\\n" + "word ".repeat(60000); await give(file("one.md", "# One" + long));
-      const d = new DataTransfer(); d.items.add(file("two.md", "# Two" + long)); dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
-      for (let i = 0; i < 24; i++) { $(".sd-w-look[data-to=" + (i % 2 ? "ia" : "magazine") + "]").click(); await wait(6); }
-      await until(() => $(".sd-slide h1")?.innerText === "Two" && document.title === "Two", 4000); return [$(".sd-slide h1")?.innerText, document.title].join()`);
+      const post = Worker.prototype.postMessage, d = new DataTransfer(); d.items.add(file("two.md", "# Two" + long));
+      const chosen = new Promise((ok) => { Worker.prototype.postMessage = function (m) { Worker.prototype.postMessage = post; post.call(this, m); queueMicrotask(() => { $(".sd-w-look[data-to=magazine]").click(); ok(); }); }; });
+      dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); await chosen; await settled(); $(".sd-w-look[data-to=ia]").click(); await settled();
+      await until(() => $(".sd-slide h1")?.innerText === "Two" && document.title === "Two", 9000); return [$(".sd-slide h1")?.innerText, document.title].join()`);
     check("12: the look changes while a file opens: its title comes along", r === "Two,Two", r);
     r = await t.run("const d = new DataTransfer(); d.setData('text/plain', '# Pasted words'); dispatchEvent(new ClipboardEvent('paste', { clipboardData: d })); await until(() => document.title === 'Pasted words'); return document.title");
     check("2: pasted text opens", r === "Pasted words", r);
@@ -218,7 +228,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     r = await t.run("return [Object.keys(localStorage), Object.keys(sessionStorage), document.cookie, (await indexedDB.databases()).length, location.href.endsWith('/read/')].join('|')");
     check("no file leaves a trace on the device", r === "|||0|true", r);
     check("34: no diagram engine and no formula font so far", !/pele|katex/.test(t.asked()), t.asked());
-    r = await t.run(`await give(file("d.md", "# D\\n\\n\`\`\`mermaid\\nflowchart LR\\n A[One] --> B[Two]\\n\`\`\`\\n\\n$$\\\\frac{1}{2}$$")); await until(() => $(".sd-slide img")?.naturalWidth); await wait(200); await document.fonts.ready;
+    r = await t.run(`await give(file("d.md", "# D\\n\\n\`\`\`mermaid\\nflowchart LR\\n A[One] --> B[Two]\\n\`\`\`\\n\\n$$\\\\frac{1}{2}$$")); await until(() => $(".sd-slide img")?.naturalWidth); await settled();
       return [$(".sd-slide img")?.naturalWidth > 50, !!$(".katex .vlist > span")?.style.top].join()`);
     check("34: a diagram and a formula bring theirs, and the formula has its shape", r === "true,true" && /pele\.js/.test(t.asked()) && /katex\//.test(t.asked()), [r, t.asked()]);
     await t.done("files");
@@ -233,6 +243,11 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     r = await t.run("await until(() => ended); const o = [words('.sd-w-say'), ended]; hang = false; await give(file('b.md', '# Next')); return [...o, document.title].join('|')");
     check("22: then the engine is stopped, and the next file opens", r === "war-and-peace.md takes very long to open. Choose another file.|1|Next", r);
     await t.done("patience");
+    const again = await visit({ before: `; { const post = Worker.prototype.postMessage; window.fails = 1;
+      Worker.prototype.postMessage = function (m) { if (fails-- > 0) setTimeout(() => this.dispatchEvent(new Event("error")), 20); else post.call(this, m); }; }` });
+    r = await again.run("const one = [await give(file('a.md', '# Here')), document.title]; fails = 2; return [...one, await give(file('b.md', '# There')), words('.sd-w-say')].join('|')");
+    check("22: an engine that does not arrive is asked for once more, then a sentence", r === "page|Here|say|b.md cannot be opened now. Load this page again, and try once more.", r);
+    await again.done("a second try");
   }
 
   async function looks() {
@@ -240,7 +255,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.run("await give(file('a.md', a[0]))", LONG);
     let r = await t.run(`scrollTo(0, document.documentElement.scrollHeight / 2); await wait(100);
       const p = [4, 40, 80, 120].map((y) => document.elementFromPoint(innerWidth / 2, y)?.closest("p, li")).find(Boolean), y = p.getBoundingClientRect().top;
-      $(".sd-w-look[data-to=magazine]").click(); await wait(700);
+      $(".sd-w-look[data-to=magazine]").click(); await settled();
       return { moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, kept: localStorage.look, keys: Object.keys(localStorage).join(), pressed: $(".sd-w-look[data-to=magazine]").ariaPressed }`);
     check("14: another look keeps the place", r.on && Math.abs(r.moved) <= 3 && r.pressed === "true", r);
     check("13: the choice is kept under the key look", r.kept === "magazine" && r.keys === "look", r);
@@ -253,7 +268,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     t = await visit();
     await t.run("await give(file('v.md', '# Plain\\n\\nWords.'))");
     const plain = t.asked();
-    await t.run("await give(file('v.md', '# Đảo\\n\\nBuổi sáng ở đảo bắt đầu bằng tiếng sóng.')); await wait(200); await document.fonts.ready");
+    await t.run("await give(file('v.md', '# Đảo\\n\\nBuổi sáng ở đảo bắt đầu bằng tiếng sóng.')); await settled()");
     check("35: the Vietnamese part comes only with its letters", !/quattro-vi/.test(plain) && /quattro-vi/.test(t.asked()), t.asked());
     await t.done("Vietnamese");
   }

@@ -1,6 +1,6 @@
 # Browser extension: one press, and the tab is a page
 
-A new folder `web/extension/` with an extension for Chromium browsers. One press turns a raw Markdown file or an article into the page of `web/`, a second press goes back. `node web/extension/build.js` writes the folder; nothing is published by this change. Three notes of the last review of the web page are mended with it, and the Intel job of CI gets 25 minutes.
+A new folder `web/extension/` with an extension for Chromium browsers. One press turns a raw Markdown file or an article into the page of `web/`, a second press goes back. `node web/extension/build.js` writes the folder; nothing is published by this change. Three notes of the last review of the web page are mended with it. The page also gets an icon and a line for search, its header block keeps the statistics script of Cloudflare out, its browser test no longer fails on a slow machine, and the Intel job of CI gets 25 minutes.
 
 The browser parts ran in a macOS 27.3.1 test machine, in Chrome for Testing with an empty profile. Looked at there: both looks, light and dark, 1100 and 390 points wide, the row of the three dots open, an article in English and in Vietnamese, a raw file, the sentence for a page without an article, and 23 public pages. By a decision of the owner the pictures are not in the repo.
 
@@ -24,10 +24,22 @@ Verdict: PASS
 ```
 Command: node web/test/build-test.js; node web/test/browser-test.js     (the second one in the test machine)
 Exit: 0
-Output: web build: all 47 passed
-        web page: all 71 passed
+Output: web build: all 49 passed
+        web page: all 73 passed
 Verdict: PASS
 ```
+
+The processor of every page six times slower:
+
+```
+Command: SPACEDOWN_TEST_SLOW=6 node web/test/browser-test.js; SPACEDOWN_TEST_SLOW=6 node web/extension/test/browser-test.js     (in the test machine)
+Exit: 0
+Output: web page: all 73 passed
+        17 passed, 0 failed (seven browsers at the same time)
+Verdict: PASS
+```
+
+On `main` the first of them stopped after 31 checks on a slow hosted Mac: "Cannot read properties of undefined (reading 'getBoundingClientRect')". The test took the sentence "Opening.", which comes after 0.4 s, for the end, and read a page that was not there yet. A person sees "Opening." and then the page. Both tests now wait for what they read.
 
 ## A press that was lost
 
@@ -86,7 +98,7 @@ Mutation: web/src/app.js without the line of "reading", web/src/document.js with
 Exit: 1 (under the mutation)
 Output: FAIL  19: a picture that comes while its file is read joins it: "Later,"
         FAIL  12: the look changes while a file opens: its title comes along: "Two,One"
-        web page: 2 of 71 FAILED
+        web page: 2 of 73 FAILED
 Restore: a fresh copy of the repo
 Exit: 0 (green after the restore)
 Verdict: RED, as expected
