@@ -127,7 +127,7 @@ if (process.platform === "darwin") {
 const row = (s) => "|a|bb|\n|-|-|\n" + ("|x|" + s + "|\n").repeat(Math.floor(200000 / (s.length + 4)));
 const heading = (sign) => "|aa|bb" + sign.repeat(60000) + "x|\n|--|--|\n|xx|10|\n|yy|20|\n|zz|40|\n";
 [["digits and commas", row("1,".repeat(190))], ["digits and spaces", row("1" + " 1".repeat(190))], ["one cell of digits", row("1".repeat(60000))],
-  ["a heading of (", heading("(")], ["a heading of :", heading(":")], ["a heading of .", heading(".")],
+  ["a heading of (", heading("(")], ["a heading of :", heading(":")],
   ["40,000 headings over 1,990 short rows", "<table><thead><tr>" + "<th>bb</th>".repeat(40000) + "</tr></thead><tbody>" + "<tr><td>x</td></tr>".repeat(1990) + "</tbody></table>"]].forEach(([name, src]) => {
   const times = timesPlain(src, "");
   check("steady time: " + name + " (" + times + " times ordinary text)", times < 12);

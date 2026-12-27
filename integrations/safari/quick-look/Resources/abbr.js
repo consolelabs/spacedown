@@ -282,8 +282,9 @@
       if (p.block !== last) { last = p.block; done.clear(); }
       if (p.quiet || marks >= MAX_MARKS) { out += p.raw; return; }
       // With an entity in the piece the places differ from the text of the block: look at the piece
-      // alone, with a sign for each letter of an entity, so that no entity is cut.
-      var raw = p.raw, from = 0, m, own = raw.indexOf("&") < 0 ? null : raw.replace(/&#?\w+;/g, function (e) { return new Array(e.length + 1).join("&"); });
+      // alone, with a sign for each letter of an entity, so that no entity is cut. No
+      // entity has a name of one letter: W&B; is a word.
+      var raw = p.raw, from = 0, m, own = raw.indexOf("&") < 0 ? null : raw.replace(/&(?:#\w+|[A-Za-z]\w+);/g, function (e) { return new Array(e.length + 1).join("&"); });
       USE.lastIndex = 0;
       while ((m = USE.exec(own || raw))) {
         var word = m[0], s = m.index, key = base(word), k = known.get(key);

@@ -52,6 +52,7 @@ const hostile = show('<abbr title="a&quot; onclick=&quot;x&lt;b&gt;">QQ</abbr>.\
 check("a hostile meaning stays text", /data-sd-m="A&quot; onclick=&quot;x&lt;b&gt;"/.test(hostile) && !/ onclick="/.test(hostile), hostile);
 const cut = show("*[Eacute]: some thing\n*[NAS]: network attached storage\n\n&Eacute;cole &amp; NAS.").body;
 check("an entity is never cut", cut.includes("&Eacute;cole &amp; ") && cut.includes(">NAS</abbr>."), cut);
+same("a word with & before a semicolon", "Weights & Biases (W&B) draws.\n\nUse W&B; it draws.", "W&B=Weights &amp; Biases");
 check("the page with line marks", marks(NAS + "The NAS hums.", {}, { name: "a.md" }) === "NAS=Network attached storage");
 
 // ---- The look ----
@@ -94,7 +95,7 @@ const fill = (s) => s.repeat(Math.ceil(200000 / s.length));
 });
 // These grow slowly, so the text is long and the limit low.
 const long = (s) => s.repeat(Math.ceil(500000 / s.length));
-[["brackets with one end", long("(") + ")"], ["small brackets", long("(AB) ")], ["words beside entities", "Network attached storage (NAS).\n\n" + long("x/NAS &amp; ")]].forEach(([name, src]) => {
+[["brackets with one end", long("(") + ")"], ["small brackets", long("(AB) ")], ["many words in a piece with an entity", "Network attached storage (NAS).\n\n" + "&amp; " + long("x/NAS ")]].forEach(([name, src]) => {
   const times = timesPlain(src, "");
   check("steady time, 0.5 MB: " + name + " (" + times + " times ordinary text)", times < 3.5);
 });
