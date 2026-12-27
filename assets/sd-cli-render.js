@@ -337,11 +337,6 @@ function run(argv) {
     });
   }
 
-  // "> [!note] Title" then a line break: breaks:true leaves a <br> at the top of the body.
-  function calloutBreak(html) {
-    return html.replace(/(<p class="sd-callout-head">[\s\S]*?<\/p>\s*<p>)\s*<br\s*\/?>\s*/g, function (w, head) { return head; });
-  }
-
   // A header with no rows gets one blank row, so it reads as a fill-in table.
   function blankRows(html) {
     return html.replace(/<table([^>]*)>\s*<thead>([\s\S]*?)<\/thead>\s*<\/table>/g, function (whole, attrs, head) {
@@ -539,7 +534,6 @@ function run(argv) {
   body = unguard(body);
   body = wrapCode(body);
   body = frontmatterExtras(body);
-  body = calloutBreak(body);
   body = tableAttrs(body);
   body = blankRows(body);
   body = body.replace(/<ul>(\s*<li class="task-list-item">)/g, '<ul class="task-list">$1');

@@ -13,15 +13,16 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 ### Added
 
 - A second look: Magazine. It has the font of your Mac, a large title, and each section heading in the left margin, so a long document is quick to scan. On a narrow window the headings stand above their text.
-- Settings, General, shows both looks as small pages, Quattro and Magazine. Click one, or go there with the Tab key and press space, and the next preview has it. If you use an older theme, it stays yours and stands beside them.
+- Settings, General, shows both looks as small pages, Quattro and Magazine. Click one, or go there with the Tab key and press space, and the next preview has it. If you use an older theme, it stays yours and stands beside them. When you pick another one and close Settings, the older one is not offered again.
 - `spacedown --font-mode magazine`, and the same in the MCP server.
 
 ### Changed
 
 - Quattro, the look you know, is easier to read. The title is a title, a heading stands close to its own text, wrapped lines in a list share one edge, callouts have no empty line, and a table has one thin line under its header.
-- When a document opens you see its text, and three small dots in the corner. Point at them, and Outline, X-ray, Present and the reading time appear. VoiceOver reads each tool by its name and switches it. The dots are blue when there are new passages.
+- When a document opens you see its text, and three small dots in the corner. Point at them, and Outline, X-ray, Present and the reading time appear. VoiceOver reads the reading time and each tool by its name, and switches it. The dots are blue when there are new passages.
 - The page in your browser has the same look as the preview, in every theme, and follows the text size you set. A link in Quattro is dark with a thin line there too; it was blue.
 - A page made by the app carries the iA Writer fonts, so it looks the same on every computer.
+- The app no longer carries the style files for VS Code: `ia-theme.css`, `tm-theme.css` and `paper-theme.css`. If your VS Code points at the copy inside the app, point it at the files in `assets/` of this repository.
 - In a narrow window the text uses the full width, and a table of four short columns fits.
 - Paper is black on white with even margins, also from a dark screen. A callout, a picture, a block of code and a short table stay on one page when they fit.
 
@@ -29,6 +30,8 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 - The blue bar beside a new list item stands in the margin. It was on top of the dash.
 - A document cannot give its own parts the names Spacedown uses for its page, also when a space in the name is written as `&Tab;` or `&NewLine;`.
+- Two lines at the start of a callout stay two lines, also in a very long document.
+- A marked word in a dark page is easier to read.
 - X-ray and Present stand beside the toolbar of the page in your browser. They were behind it.
 
 ## [1.5.0] - 2026-12-27

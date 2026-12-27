@@ -1687,6 +1687,16 @@ fi
 echo "[bundle-4] the bundled CLI renders math offline from the app's own KaTeX, and leaves the iA fonts out when asked"
 printf 'Math $x^2$ here.\n' > "${TMP}/b-math.md"
 "${TMP}/brewbin/spacedown" "${TMP}/b-math.md" --out "${TMP}/b-math.html" --no-open >/dev/null 2>&1 || true
+# In the real app build-safari.sh puts the iA fonts into the style sheet of the extension.
+"${SCRIPT_DIR}/scripts/build-ql-skin" "${TMP}/relocated/Spacedown.app/Contents/PlugIns/SpacedownQL.appex/Contents/Resources/ql-reading.css" >/dev/null
+"${TMP}/brewbin/spacedown" "${TMP}/b.md" --out "${TMP}/b-fonts.html" --no-open >/dev/null 2>&1 || true
+SPACEDOWN_EMBED_FONTS=0 "${TMP}/brewbin/spacedown" "${TMP}/b.md" --out "${TMP}/b-nofonts.html" --no-open >/dev/null 2>&1 || true
+b_faces=$(grep -cE 'font-family: "iA Writer (Quattro|Mono) V"; .*url[(]data:font/woff2;base64,[A-Za-z0-9+/]' "${TMP}/b-fonts.html" 2>/dev/null || true)
+if [[ "$b_faces" -eq 4 ]] && [[ -s "${TMP}/b-nofonts.html" ]] && ! grep -q 'data:font' "${TMP}/b-nofonts.html"; then
+  ok "a page of the app carries the four iA fonts, and none when asked"
+else
+  no "bundled page: ${b_faces} of 4 iA fonts, or fonts against SPACEDOWN_EMBED_FONTS=0"
+fi
 if grep -q '<span class="katex">' "${TMP}/b-math.html" && grep -q 'data:font/woff2;base64,' "${TMP}/b-math.html" \
    && grep -q 'iA Writer Quattro V' "${TMP}/b-bundled.html" && ! grep -q 'data:font/ttf' "${TMP}/b-bundled.html"; then
   ok "math typeset with inlined woff2 fonts; SPACEDOWN_EMBED_FONTS=0 names the iA fonts but embeds none"

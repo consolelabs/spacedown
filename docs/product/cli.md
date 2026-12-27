@@ -15,7 +15,7 @@ This page describes the version in this repo. The app carries the command since 
 
 The CLI is a single bash script plus the `assets/` folder next to it. It renders HTML with the Quick Look JavaScript core under `osascript -l JavaScript`, so it needs macOS and nothing else: no `pandoc`, no `python3`. The page and the Quick Look panel have the same look: both load the same style sheets.
 
-**With the app.** Since 1.3.0, `Spacedown.app` carries the CLI at `Contents/Resources/cli/bin/spacedown`, with the assets it needs beside it, and the Homebrew cask links it as `spacedown`. With the app from the release page, link it yourself: `ln -sfn /Applications/Spacedown.app/Contents/Resources/cli/bin/spacedown ~/.local/bin/spacedown`. Inside the app the CLI reads the render core from the app's own Quick Look extension, so it carries no second copy; the iA fonts are not embedded in that copy, so install them (`assets/fonts/ia` in the repo) or the page falls back to system fonts. The Mac App Store build does not carry the CLI. `pandoc` is optional (see `spacedown docx`).
+**With the app.** Since 1.3.0, `Spacedown.app` carries the CLI at `Contents/Resources/cli/bin/spacedown`, with the assets it needs beside it, and the Homebrew cask links it as `spacedown`. With the app from the release page, link it yourself: `ln -sfn /Applications/Spacedown.app/Contents/Resources/cli/bin/spacedown ~/.local/bin/spacedown`. Inside the app the CLI reads the render core from the app's own Quick Look extension, so it carries no second copy. The iA fonts come from there too: a page made by the app has them inside. The Mac App Store build does not carry the CLI. `pandoc` is optional (see `spacedown docx`).
 
 **From source.**
 
@@ -114,7 +114,7 @@ Renders as usual, then screenshots the page headless. The browser is found the w
 
 The iA Writer fonts are free under the SIL Open Font License 1.1. The repo vendors the four variable files (Quattro V and Mono V, upright and italic) in `assets/fonts/ia/` with their license, so the look is reproducible on any Mac. A standalone page in a mode that uses them carries them inside, so it looks the same on every computer; `SPACEDOWN_EMBED_FONTS=0` leaves them out, and the page then uses an installed copy or a system font. The Quick Look panel embeds them too (see below).
 
-`assets/ia-theme.css`, `assets/tm-theme.css` and `assets/paper-theme.css` are plain CSS for VS Code and VSCodium: each works as a [`markdown.styles`](https://code.visualstudio.com/docs/languages/markdown#_using-your-own-css) entry. Point the setting at the file with a `file://` URL and an absolute path.
+`assets/ia-theme.css`, `assets/tm-theme.css` and `assets/paper-theme.css` are plain CSS for VS Code and VSCodium: each works as a [`markdown.styles`](https://code.visualstudio.com/docs/languages/markdown#_using-your-own-css) entry. Point the setting at the file with a `file://` URL and an absolute path. Take them from this repo: since 1.6.0 the app does not carry them.
 
 ### Environment variables
 
