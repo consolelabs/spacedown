@@ -9,10 +9,6 @@ Command: node web/test/build-test.js; node web/extension/test/build-test.js
 Exit: 0
 Output: web build: all 50 passed
         extension build: 10 passed
-Verdict: PASS
-```
-
-```
 Command: node web/test/browser-test.js; node web/extension/test/browser-test.js     (in a macOS test machine, Chrome for Testing 159; scripts are kept for 4 hours, as on the live site)
 Exit: 0
 Output: web page: all 76 passed
@@ -27,12 +23,11 @@ Command: node web/test/browser-test.js; node web/extension/test/browser-test.js 
 Exit: 0 (green before the mutations)
 Mutation: web/build.js without marked(dir); a mark that never changes; background.js without its line for "article"
 Exit: 1 (under each of the three)
-Output: FAIL  after a new build the page and all its parts are the new ones: ["Here,1","Here,1",["app.js","document.js","worker.js", ...
-        the same FAIL for the mark that never changes
+Output: FAIL  after a new build the page and all its parts are the new ones: ["Here,1","Here,1",["app.js","document.js","worker.js", ... (twice)
         FAIL a page that keeps Defuddle to itself: one sentence
 Restore: a fresh copy of the repo
 Exit: 0 (green after the restore)
 Verdict: RED, as expected
 ```
 
-Not tested: the marks on Cloudflare itself. That needs a deploy.
+The first full check of this change failed in three tests of the extension. When the test "an engine that hangs" failed, it left its slow engine to all tests after it; now it always puts a new one in place. Why two tests failed before that is not known: neither came back in 14 runs, also not at a load of 42. A FAIL line now carries its reason. Not tested: the marks on Cloudflare itself. That needs a deploy.

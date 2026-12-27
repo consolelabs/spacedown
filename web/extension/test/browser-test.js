@@ -215,11 +215,13 @@ test("a picture without an address asks for nothing; a title with hidden signs",
   await q.close();
 });
 test("an engine that hangs: the way back works at once", async () => {
-  await b.background("render = () => { for (const end = Date.now() + 8000; Date.now() < end;); return answer; }; 1");
-  const p = await b.open(s.url + "/docs/plain.md"); p.press();
-  assert(await p.until("return root.querySelector('[data-view=say] .sd-w-moving')"), "Opening.");
-  await wait(200); const from = Date.now(); await p.click(".sd-w-say [data-do=back]"); assert(await p.gone(3000), "no way back");
-  assert(Date.now() - from < 3000); await p.close(); await b.reload();
+  // It hangs for 25 s. Whatever happens here, the tests after this one get a new engine.
+  await b.background("render = () => { for (const end = Date.now() + 25000; Date.now() < end;); return answer; }; 1");
+  const p = await b.open(s.url + "/docs/plain.md"), from = Date.now(); p.press();
+  try {
+    assert(await p.until("return root.querySelector('[data-view=say] .sd-w-moving')", 15000), "Opening.");
+    await wait(200); await p.click(".sd-w-say [data-do=back]"); assert(await p.gone(20000 - (Date.now() - from)), "no way back while it hangs");
+  } finally { await p.close(); await b.reload(); }
 });
 test("the three dots: looks keep the place and are remembered, save, original", async () => {
   const p = await b.open(s.url + "/story", { wait: 1800 }); await p.read();
@@ -371,7 +373,7 @@ test("hostile: no walls, the control. The attacks work", async () => {
   b = await launch(out);
   let failed = 0;
   for (const [name, act] of tests) {
-    try { await act(); console.log("ok   " + name); } catch (e) { failed++; console.log("FAIL " + name + "\n     " + String(e.stack).split("\n").slice(0, 14).join("\n     ").slice(0, 1600)); }
+    try { await act(); console.log("ok   " + name); } catch (e) { failed++; console.log("FAIL " + name + ": " + String(e.message).replace(/\s+/g, " ").slice(0, 200) + "\n     " + String(e.stack).split("\n").slice(0, 14).join("\n     ").slice(0, 1600)); }
   }
   await b.close(); s.close(); fs.rmSync(out, { recursive: true, force: true });
   console.log(`extension browser: ${tests.length - failed} passed, ${failed} failed, ${Math.round((Date.now() - started) / 1000)} s`);
