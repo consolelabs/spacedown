@@ -205,7 +205,16 @@ self.spacedown = (function () {
     nav.onpointerleave = function (e) { if (e.pointerType === "mouse") tools(false); };
     nav.addEventListener("focusout", function (e) { if (e.relatedTarget && !nav.contains(e.relatedTarget)) tools(false); });
     root.addEventListener("pointerdown", function (e) { if (!nav.contains(e.target)) tools(false); });
-    root.addEventListener("keydown", function (e) { if (e.key === "Escape") tools(false); });
+    root.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") tools(false);
+      // "Select all" of the browser finds nothing in a dialog of a shadow tree.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a") {
+        var parts = body.querySelectorAll(".sd-slide"), end = parts[parts.length - 1];
+        if (!end) return;
+        e.preventDefault();
+        getSelection().setBaseAndExtent(parts[0], 0, end, end.childNodes.length);
+      }
+    });
     root.addEventListener("click", function (e) {
       var act = e.target.closest("[data-do]"), to = e.target.closest(".sd-w-look"), link = e.target.closest("a[href]"), href = link && link.getAttribute("href");
       if (act && act.dataset.do === "save") save(doc.file);
