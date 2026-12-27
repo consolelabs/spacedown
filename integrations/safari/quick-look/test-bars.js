@@ -82,13 +82,9 @@ check("G3 it starts a little before the number", rule(light, "td.sd-bar::before"
 check("G4 a column that stands right, or in the middle", light.includes('td.sd-bar[align="right"]::before{background-position:right}') && light.includes('td.sd-bar[align="center"]::before{background-position:center}'));
 check("G8 under the header and the words", rule(light, "td.sd-bar::before").includes("z-index:-1") && /thead th\{position:sticky;top:0;z-index:2\}/.test(light));
 const box = (settings) => /left:calc\((\S+) - \.35em\);right:calc\((\S+) - \.35em\);top:calc\((\S+) - \.2em\)/.exec(css(settings)).slice(1).join(" ");
-check("G7 and G9 each theme has the space of its own cells", box({ theme: "tm" }) === "0px 1em .6em" && box({ surface: "cli" }) === "0px 1em .6em" &&
-  box({ surface: "cli", theme: "paper" }) === "0px 1em .5em" && box({ surface: "cli", theme: "tm" }) === ".75rem .75rem .75rem" &&
-  box({ surface: "cli", theme: "read" }) === "14px 14px 6px" && box({ surface: "cli", theme: "mono" }) === "14px 14px 6px");
+check("G7 and G9 every theme has the same cells, on both surfaces", SD.ENUMS.theme.every((theme) => ["quicklook", "cli"].every((surface) => box({ theme, surface }) === "0px 1em .55em")));
 const root = path.join(__dirname, "..", "..", ".."), read = (f) => fs.readFileSync(path.join(root, f), "utf8");
-check("G9 and that is the space the style sheets give them", /\nth, td \{[^}]*padding: 0\.6em 1em 0\.6em 0;/.test(read("integrations/safari/quick-look/Resources/ql-reading.css")) &&
-  /\nth, td \{[^}]*padding: 0\.6em 1em 0\.6em 0;/.test(read("assets/ia-theme.css")) && /\nth, td \{[^}]*padding: 0\.5em 1em 0\.5em 0;/.test(read("assets/paper-theme.css")) &&
-  /table td, table th \{[^}]*padding: 0\.75rem;/.test(read("assets/tm-theme.css")) && /\nth, td \{ padding: 6px 14px;/.test(read("assets/vscode-preview-head.html")));
+check("G9 and that is the space the style sheet gives them", /\nth, td \{[^}]*padding: \.55em 1em \.55em 0;/.test(read("integrations/safari/quick-look/Resources/ql-reading.css")));
 check("G10 not printed, not in Word", light.includes("@media print{td.sd-bar::before{content:none}}") && !show(GOOD, {}, { bodyOnly: true }).body.includes("sd-bar"));
 const words = (html) => html.replace(/<[^>]*>/g, "");
 check("G10 no words are added", words(show(GOOD).body) === words(show(GOOD, { tableBars: false }).body));

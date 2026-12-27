@@ -241,18 +241,12 @@
   // The space inside a cell, [left, right, top], in each look: ql-reading.css for the preview, the
   // theme of the browser page there. The bar starts a little before the number and ends as far
   // from the next column, so it stays between the grid lines of a theme that has them.
-  function space(cfg) {
-    if (cfg.surface !== "cli" || cfg.theme === "ia") return ["0px", "1em", ".6em"];
-    return { paper: ["0px", "1em", ".5em"], tm: [".75rem", ".75rem", ".75rem"] }[cfg.theme] || ["14px", "14px", "6px"];
-  }
-
   function css(cfg, page) {
     if (!page || !page.bars) return "";
-    var cli = cfg.surface === "cli", at = space(cfg), dark = "--sd-bar-fill:rgba(255,255,255,.12)";
+    var cli = cfg.surface === "cli", at = ["0px", "1em", ".55em"], dark = "--sd-bar-fill:rgba(255,255,255,.12)";
     // The browser page has the alignment in a style, and sets columns of numbers itself: to the
     // right (sd-num) in the themes that have no rule against it.
     var side = function (name) { return cli ? '[style*="text-align: ' + name + '"]' : '[align="' + name + '"]'; };
-    var right = cli && cfg.theme !== "ia" && cfg.theme !== "paper" ? ":is(.sd-num," + side("right") + ")" : side("right");
     return ":root{--sd-bar-fill:rgba(26,26,26,.09)}" +
       '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + dark + "}}" +
       ':root[data-sd-appearance="dark"]{' + dark + "}" +
@@ -262,7 +256,7 @@
       'td.sd-bar::before{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:3px;' +
       "left:calc(" + at[0] + " - .35em);right:calc(" + at[1] + " - .35em);top:calc(" + at[2] + " - .2em);height:2em;height:calc(1lh + .4em);" +
       "background:linear-gradient(var(--sd-bar-fill) 0 0) left/var(--sd-bar) 100% no-repeat}" +
-      "td.sd-bar" + right + "::before{background-position:right}td.sd-bar" + side("center") + "::before{background-position:center}" +
+      "td.sd-bar" + side("right") + "::before{background-position:right}td.sd-bar" + side("center") + "::before{background-position:center}" +
       Object.keys(page.bars).map(function (n) { return ".sd-b" + n + "{--sd-bar:" + n + "%}"; }).join("") +
       "@media print{td.sd-bar::before{content:none}}";
   }

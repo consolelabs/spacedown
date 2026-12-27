@@ -32,8 +32,8 @@ Files that end in `.mdx`, `.mdown` and `.mkd` open too. In an `.mdx` file nothin
 
 ## In a long document
 
-- A line on top says how long the document takes to read, when it last changed and how many tasks are open.
-- Passages that are new since you last opened it have a blue bar beside them. A click on their number goes to the first one.
+- The page shows your text and three quiet dots in the corner. Point at the dots, and the tools appear, with a line that says how long the document takes to read, when it last changed and how many tasks are open.
+- Passages that are new since you last opened it have a blue bar beside them, and the dots turn blue. A click on their number goes to the first one.
 - **Outline** lists the headings, and a click goes to one.
 - A wide table takes the window, and its header stays in view while you scroll.
 - Point at an abbreviation with a dotted line, and a small box shows what the document says it means.
@@ -41,7 +41,7 @@ Files that end in `.mdx`, `.mdown` and `.mkd` open too. In an `.mdx` file nothin
 - A click on a picture makes it as large as the window.
 - **X-ray** marks dashes, filler words and long sentences. **Present** makes a slide of each `##` part.
 
-Themes, text size and a switch for most of these are in the Settings of the app.
+Two looks to choose from: **Quattro**, set in the fonts of iA Writer, and **Magazine**, with a large title and the headings in the margin. The look, the text size and a switch for most of these are in the Settings of the app.
 
 ## Say which line you mean
 

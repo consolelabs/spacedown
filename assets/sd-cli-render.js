@@ -337,11 +337,6 @@ function run(argv) {
     });
   }
 
-  // "> [!note] Title" then a line break: breaks:true leaves a <br> at the top of the body.
-  function calloutBreak(html) {
-    return html.replace(/(<p class="sd-callout-head">[\s\S]*?<\/p>\s*<p>)\s*<br\s*\/?>\s*/g, function (w, head) { return head; });
-  }
-
   // A header with no rows gets one blank row, so it reads as a fill-in table.
   function blankRows(html) {
     return html.replace(/<table([^>]*)>\s*<thead>([\s\S]*?)<\/thead>\s*<\/table>/g, function (whole, attrs, head) {
@@ -539,7 +534,6 @@ function run(argv) {
   body = unguard(body);
   body = wrapCode(body);
   body = frontmatterExtras(body);
-  body = calloutBreak(body);
   body = tableAttrs(body);
   body = blankRows(body);
   body = body.replace(/<ul>(\s*<li class="task-list-item">)/g, '<ul class="task-list">$1');
@@ -603,22 +597,8 @@ function run(argv) {
     return out.join("\n");
   }
 
-  var READ_CSS = "/* spacedown read mode: proportional serif prose, monospace kept where it carries\n" +
-    "   meaning (code, tables). Local fonts only (no web fonts). --font-mode=mono reverts. */\n" +
-    "html, body {\n" +
-    "  /* Georgia first: full Vietnamese coverage (proper horn diacritics on u and o). Charter\n" +
-    "     lacks Vietnamese glyphs; ui-serif is skipped because Chromium does not support it. */\n" +
-    '  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;\n' +
-    "  font-size: 15px;\n  line-height: 1.6;\n}\n" +
-    "code, kbd, samp, pre, pre code,\ntable, th, td {\n" +
-    '  font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;\n' +
-    "  /* 13px (~87% of the 15px body) matches the serif's optical size; GitHub uses 85%. */\n" +
-    "  font-size: 13px;\n}\n" +
-    "pre code { font-size: inherit; } /* don't double-shrink code inside pre */\n" +
-    ".katex-display > .katex { font-size: 1.04em; } /* display math reads a touch small against serif */\n" +
-    "/* Inline math: the base sheet sizes it for the MONO body; Georgia's x-height sits closer\n" +
-    "   to KaTeX's, so parity is about 1.10em here. */\n" +
-    "body :not(.katex-display) > .katex { font-size: 1.10em; }";
+  // Mono shows a document in the fonts of the editor: those of its settings file, else the stock ones.
+  var EDITOR_CSS = ':root:root[data-sd-theme="mono"] { --ql-body-font: var(--markdown-font-family); --ql-mono-font: var(--vscode-editor-font-family); }';
 
   // What pandoc's default stylesheet gave every page, which the head assets are written on
   // top of. Math has no .math wrapper any more, so inline math is sized by position.
@@ -643,19 +623,18 @@ function run(argv) {
   var fonts = fontOverride();
   if (fonts) head.push(fonts);
   var mode = page.config.theme;
-  var themeCss = opt.themeOverride || (/^(ia|tm|paper)$/.test(mode) ? ASSETS + "/" + mode + "-theme.css" : "");
-  if (mode === "read") head.push(style(READ_CSS));
-  else if (themeCss) {
-    var theme = readText(themeCss);
-    if (theme === null) log("theme asset not found at " + themeCss + "; --font-mode=" + mode + " has no effect");
-    else {
-      var faces = "";
-      if (opt.embedFonts && theme.indexOf("iA Writer") >= 0) {
-        faces = iaFaces();
-      }
-      head.push(style((faces ? faces + "\n" : "") + theme));
-    }
+  // The look of the page is that of the preview. A theme file of the reader stands in its place.
+  var custom = opt.themeOverride && /^(ia|magazine|tm|paper)$/.test(mode);
+  var look = readText(custom ? opt.themeOverride : RES + "/ql-reading.css");
+  if (look === null) log("style sheet not found: " + (custom ? opt.themeOverride : RES + "/ql-reading.css"));
+  else {
+    // In the app the sheet has the iA fonts in it (scripts/build-ql-skin); a checkout adds them here.
+    var fontFace = /@font-face\s*\{[^}]*data:font[^}]*\}\s*/g, wantsFonts = opt.embedFonts && (custom ? /iA Writer/.test(look) : /^(ia|paper)$/.test(mode));
+    var inside = !wantsFonts || /data:font/.test(look);
+    if (!wantsFonts) look = look.replace(fontFace, "");
+    head.push(style((inside ? "" : iaFaces() + "\n") + look));
   }
+  if (mode === "mono") head.push(style(EDITOR_CSS));
   var chromeHead = readText(ASSETS + "/reading-chrome-head.html"), chromeFoot = readText(ASSETS + "/reading-chrome-foot.html");
   var haveChrome = chromeHead !== null && chromeFoot !== null;
   if (haveChrome) head.push(chromeHead);

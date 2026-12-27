@@ -19,7 +19,7 @@ The Quick Look extension is data-based (`QLIsDataBasedPreview`). It hands Quick 
 
 Consequences:
 
-- Q3 X-ray works in the panel with no JS. Mark the text at render time (`transform`). Toggle with a CSS checkbox: `controls` emits `<input type="checkbox" id="sd-xray" hidden>` as a body-level sibling before the content, `toolbar` emits `<label for="sd-xray">`, and the CSS uses `#sd-xray:checked ~ * .your-mark`. The deployment target is macOS 13.0, so `:has()` is available; regex lookbehind is not (JavaScriptCore has it from macOS 13.3).
+- Q3 X-ray works in the panel with no JS. Mark the text at render time (`transform`). Toggle with a CSS checkbox: `controls` emits `<input type="checkbox" id="sd-xray" class="sd-switch" aria-label="X-ray">` as a body-level sibling before the content (the class hides it for the eye only, so the keyboard and VoiceOver reach it), `toolbar` emits `<label for="sd-xray">`, and the CSS uses `#sd-xray:checked ~ * .your-mark`. The deployment target is macOS 13.0, so `:has()` is available; regex lookbehind is not (JavaScriptCore has it from macOS 13.3).
 - Q4 Present needs page time: P, the arrows and Esc are key events. In the Finder panel it is blocked until the appex becomes a view-based preview with its own `WKWebView` (an architecture change, a human call). In that panel Esc also closes Quick Look. Build Q4 against `SD.boot` and test it in node and in the CLI page.
 
 ## Load order
@@ -59,7 +59,7 @@ Every host builds the page in this order:
 <body>{chrome}{body}</body>
 ```
 
-The appex does this in `buildPreviewHTML`, and `preview-skin.sh` does the same in node. `attrs` = `data-sd-theme`, `data-sd-appearance` and `data-sd-outline`, plus `style="--ql-size:<textSize>px"`. `chrome` = every plugin's `controls`, then `<div class="sd-ql-toolbar" role="toolbar">` with every `toolbar` item; it is empty when there are no items. When a toolbar exists, `css` starts with the core toolbar CSS (fixed top right, hidden in print).
+The appex does this in `buildPreviewHTML`, and `preview-skin.sh` does the same in node. `attrs` = `data-sd-theme`, `data-sd-appearance` and `data-sd-outline`, plus `style="--ql-size:<textSize>px"`. `chrome` = every plugin's `controls`, then `<div class="sd-ql-toolbar" role="toolbar">` with every `toolbar` item; it is empty when there are no items. When a toolbar exists, `css` starts with the core toolbar CSS (fixed top right, hidden in print). In the preview the toolbar rests as three dots: the row shows while the pointer is on it, a `sd-switch` is on or has the keyboard focus. The core finds the switches by the `for="sd-..."` of the items. The reading line is an item there; on the page in the browser it is `top`, and the row stays in sight.
 
 ## Plug-in hooks
 
@@ -162,15 +162,22 @@ With `facts.name` the core puts each line of text in a link without an address, 
 `diagrams.js` (order 6) turns a `mermaid` block into a picture drawn by Pele: `<p class="sd-diagram">` with an `<img>` whose address is the SVG. In such a picture a browser runs no script, follows no link and loads nothing.
 
 - The host gives the engine: a global `SD_ENGINE(name)` that returns the text of the script, or `null`. It is asked for `"pele"` once, at the first diagram. The app holds the script packed (`pele.lzma`, made by `build-safari.sh`), the repo as published (`pele.global.js`). It is not in `load-order.txt`.
-- Paper and ink of the theme are written into the picture (`PREVIEW` and `BROWSER` in the file; `test-diagrams.js` compares them with the style sheets). A theme with new colours changes both. With appearance `system`, and always on the page, there is a second picture for dark in `<source>`.
+- Paper and ink of the theme are written into the picture (`COLOURS` in the file; `test-diagrams.js` compares them with `ql-settings.css`). The browser page has the same colours. A theme with new colours changes both files. With appearance `system`, and always on the page, there is a second picture for dark in `<source>`.
 - `data-sd-code` on the picture holds the code: the copy button and "Mark what changed" read it, not the picture.
 - Limits: 16,384 characters and 500 arrows for one diagram, 1 MB for its picture, 1.5 seconds and 4 MB for all of a document. What is over, or cannot be drawn, stays code with one line below it (`sd-undrawn`).
 - With `bodyOnly` (Word) a diagram stays code.
 
+### One look for the preview and the browser (release 1.6)
+
+- `ql-reading.css` holds the rules of the page, `ql-settings.css` the tokens of the six themes and the shape of Magazine. The CLI page loads the same two files in every theme; `mono` keeps the fonts of the editor. `assets/*-theme.css` stay for VS Code and for `SPACEDOWN_THEME_CSS`.
+- `ia` keeps its id and is Quattro, the default. `magazine` is new: the system font, with every h2 in the left margin from 760 px. `tm`, `paper`, `read` and `mono` stay valid in stored settings and in the CLI. Settings shows Quattro and Magazine, and an older theme only to somebody who uses it.
+- `test-look.js` holds the rules, one check each.
+- `opening.js` repeats the numbers of these sheets to guess the height of the window. Change both.
+
 ### Explained words and bars in tables (release 1.5)
 
 - `abbr.js` (order 50) puts `<abbr class="sd-ab" data-sd-m="meaning">` round the first use of an abbreviation in a paragraph. The meaning comes from the document only: "Words (W)", "W (words)", `<abbr title>` or a line `*[W]: words`. Letters that do not fit the words, or two meanings: no mark. The box is drawn by CSS from the attribute. In the page the first use in a section is a stop for the Tab key.
-- `bars.js` (order 60) gives a cell with a number `class="sd-bar sd-b<n>"`, n from 0 to 100, and its CSS draws the bar. No style on the cell: the page moves the styles of cells about. The space inside the cells of each theme stands in `space()`; `test-bars.js` compares it with the style sheets.
+- `bars.js` (order 60) gives a cell with a number `class="sd-bar sd-b<n>"`, n from 0 to 100, and its CSS draws the bar. No style on the cell: the page moves the styles of cells about. The space inside the cells is the same in every theme; `test-bars.js` compares it with `ql-reading.css`.
 - Neither adds words, so a copy, "Mark what changed" and the reading modes see the same text. With `bodyOnly` (Word) both do nothing. Neither has a page-time hook, so `RENDER_ONLY` in `assets/sd-cli-render.js` keeps them out of the page.
 - No CSS anchors (`anchor-name`, `position-area`, `position-try`) in anything the preview shows: on macOS 27.3.1 they can hang it for good.
 
@@ -178,7 +185,7 @@ With `facts.name` the core puts each line of text in a link without an address, 
 
 | Key | Type | Default | Allowed |
 |---|---|---|---|
-| `theme` | string | `"ia"` | `ia` `tm` `paper` `read` `mono` (the CLI `--font-mode` names) |
+| `theme` | string | `"ia"` | `ia` `magazine` `tm` `paper` `read` `mono` (the CLI `--font-mode` names) |
 | `appearance` | string | `"system"` | `system` `light` `dark` |
 | `textSize` | int (px) | `18` | 12 to 32 |
 | `outlineDefault` | string | `"auto"` | `auto` (window width decides, as today) `open` `closed` |

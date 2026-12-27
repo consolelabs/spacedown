@@ -104,8 +104,8 @@ check("only slide wrappers were added",
 
 // ---- render-time layer: checkbox, label, css ----
 const page = loadCore().SD.render("# T\n\n## A\n\nx");
-check("controls: a hidden checkbox #sd-present, ahead of the content",
-  /<input type="checkbox" id="sd-present" hidden>/.test(page.chrome) &&
+check("controls: a checkbox #sd-present with a name, ahead of the content",
+  /<input type="checkbox" id="sd-present" class="sd-switch" aria-label="Present">/.test(page.chrome) &&
   page.chrome.indexOf("sd-present") < page.chrome.indexOf("sd-ql-toolbar"));
 check("toolbar: a Present label for the checkbox",
   /<label[^>]*for="sd-present"[^>]*>[\s\S]*Present[\s\S]*<\/label>/.test(page.chrome));
@@ -116,11 +116,9 @@ check("css: the checked state switches slides on, by sibling selector",
   /#sd-present:checked ~ \.sd-slide\{/.test(page.css));
 check("css: the sibling selector alone toggles the slides, :has() only finds a wide table",
   !/:has\(/.test(SD.plugin("present").css(SD.config()).split("table:is(.sd-wide,:has(>.sd-full))").join("")));
-check("css: off, slide children keep the reading page's body-child measure, rhythm and phone table scroll",
-  /#sd-present:not\(:checked\) ~ \.sd-slide > p,/.test(page.css) &&
-  /#sd-present:not\(:checked\) ~ \.sd-slide > hr\{max-width:var\(--sd-measure\)\}/.test(page.css) &&
-  /#sd-present:not\(:checked\) ~ \.sd-slide > h2\{margin-top:32px\}/.test(page.css) &&
-  /max-width:600px\)\{#sd-present:not\(:checked\) ~ \.sd-slide > table:not\(\.sd-frontmatter\)\{display:block;overflow-x:auto/.test(page.css));
+check("css: off, the reading page belongs to the style sheet, but a table scrolls in a narrow window",
+  (page.css.match(/#sd-present:not\(:checked\) ~ [^{]*\{[^}]*\}/g) || []).filter((r) => !/(sd-full|--sd-room)/.test(r)).join("") ===
+  "#sd-present:not(:checked) ~ .sd-slide > table:not(.sd-frontmatter){display:block;overflow-x:auto;max-width:100%}");
 check("css: no em or en dash", !/[\u2013\u2014]/.test(page.css + page.chrome));
 check("css: slide layout is screen only, so print stays the reading page",
   /@media screen\{#sd-present:checked ~ \.sd-slide\{/.test(page.css) &&
@@ -225,6 +223,17 @@ doc.press("p", { target: { tagName: "INPUT" } });
 doc.press("p", { target: { tagName: "DIV", isContentEditable: true } });
 check("P with Cmd or Ctrl held, or typed into an input, does nothing", doc.box.checked === false);
 
+// A click on a tool leaves the focus on its switch, which is an input.
+({ c, doc } = booted(4));
+const on = { target: { tagName: "INPUT", className: "sd-switch" } };
+doc.press("p", on);
+ev = doc.press("ArrowRight", on);
+check("after a click on a tool P and the arrows work", doc.box.checked && ev.prevented && doc.count.textContent === "2 / 4");
+check("the space bar stays with the switch", !doc.press(" ", on).prevented && doc.count.textContent === "2 / 4");
+check("after a click on a tool Esc leaves Present", doc.press("Escape", on).prevented && !doc.box.checked);
+const foot = require("fs").readFileSync(require("path").join(__dirname, "../../../assets/reading-chrome-foot.html"), "utf8");
+check("the keys of the browser page let a tool through too", (foot.match(/tagName\) && !\w+\.classList\.contains\("sd-switch"\)/g) || []).length === 2);
+
 // print and reset restore the reading page
 ({ c, doc } = booted(4));
 doc.press("p"); doc.press("ArrowDown");
@@ -247,7 +256,7 @@ check("with no slides, P is not handled", !ev.prevented && doc.box.checked === f
 ev = doc.press("p");
 check("with no #sd-present in the page, P creates one and turns it on",
   ev.prevented && doc.created && doc.created.attrs.type === "checkbox" && doc.created.attrs.id === "sd-present" &&
-  doc.created.attrs.hidden === "" && doc.created.checked === true);
+  doc.created.attrs.class === "sd-switch" && doc.created.checked === true);
 
 // A slide may break a word anywhere, a table may not: "18,20" and "0" below each other.
 const slide = SD.render("# T\n").css, inTables = /#sd-present:checked ~ \.sd-slide table\{([^}]*)\}/g, wide = /#sd-present:checked ~ \.sd-slide table:is\(\.sd-wide,:has\(>\.sd-full\)\)\{([^}]*)\}/.exec(slide);

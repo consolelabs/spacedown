@@ -355,7 +355,7 @@
   }
 
   function calloutHTML(html, outs) {
-    return html.replace(/<blockquote>(\s*)<p>SDCALLOUT(\d+)ENDSD\s*/g, function (whole, ws, i) {
+    return html.replace(/<blockquote>(\s*)<p>SDCALLOUT(\d+)ENDSD\s*(?:<br>\s*)?/g, function (whole, ws, i) {
       var c = outs[+i];
       if (!c) return whole;
       var type = FM_CALLOUT_TYPES[c.type] ? c.type : "note";
@@ -661,8 +661,10 @@
   }
 
   // keepNamed: leave a named entity sanDecode did not know (&eacute;) for the browser to
-  // decode, so text attributes read right. URL attributes escape every & instead, so the
-  // browser reads exactly the value sanUrl checked.
+  // decode, so text attributes read right. The attributes of SAN_JUDGED escape every & instead,
+  // so the browser reads exactly the value that was checked: &Tab; in a class stays five letters
+  // and does not become the space before a second name.
+  var SAN_JUDGED = sanTable({ href: 1, src: 1, "class": 1, id: 1 });
   function sanAttrEsc(s, keepNamed) {
     return s.replace(keepNamed ? /&(?![A-Za-z][A-Za-z0-9]*;)/g : /&/g, "&amp;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -736,7 +738,7 @@
       if (name === "href" && !sanUrl(v, false)) continue;
       if (name === "src" && !sanUrl(v, true)) continue;
       if (signs) v = v.replace(/^[\x00-\x20]+/, "").replace(/[\x01-\x05]/g, function (c) { return "%0" + c.charCodeAt(0); });
-      out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, name !== "href" && name !== "src") + '"';
+      out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, !SAN_JUDGED[name]) + '"';
     }
     return out + ">";
   }
@@ -1012,7 +1014,7 @@
   var READING_KEYS = ["topLine", "outlineInPreview", "markChanges", "explainWords", "wideTables",
     "tableBars", "wrapCode", "fitWindow", "resumeReading"];
   var ENUMS = {
-    theme: ["ia", "tm", "paper", "read", "mono"],
+    theme: ["ia", "magazine", "tm", "paper", "read", "mono"],
     appearance: ["system", "light", "dark"],
     outlineDefault: ["auto", "open", "closed"]
   };
@@ -1112,9 +1114,33 @@
     return parts.join("\n");
   }
 
-  // The shared toolbar: fixed top right, hidden in print. Plugins only add items to it.
-  var TOOLBAR_CSS = ".sd-ql-toolbar{position:fixed;top:10px;right:12px;z-index:10;display:flex;" +
-    "gap:4px;font:12px -apple-system,sans-serif}@media print{.sd-ql-toolbar{display:none}}";
+  // The shared toolbar: fixed top right, hidden in print. Plugins only add items to it: a label
+  // for a switch, which is a checkbox of the class sd-switch from their `controls`. The checkbox
+  // is hidden for the eye only, so the keyboard and VoiceOver reach it. VoiceOver presses with a
+  // click on the box, so the one in focus lies on top.
+  // In the preview the row rests as three dots, blue when there are new passages. It is there
+  // while the pointer is on it, a switch is on, or the keyboard is on a switch. The reading line
+  // stays readable for VoiceOver, and its link opens the row when it gets the focus.
+  // On the page in the browser it stands beside the toolbar of that page, always in sight.
+  function toolbarCss(cfg, items) {
+    var bar = ".sd-ql-toolbar", rest = "body:not(:has(>.sd-switch:is(:checked,:focus-visible)))>" + bar + ":not(:hover,:focus-within)";
+    function item(state) {
+      return (items.match(/for="sd-\w+"/g) || []).map(function (f) { return "#" + f.slice(5, -1) + state + "~" + bar + " [" + f + "]"; }).join() || "x-none";
+    }
+    return bar + "{position:fixed;top:12px;right:12px;z-index:10;display:flex;align-items:center;gap:2px;box-sizing:border-box;" +
+      "height:32px;max-width:calc(100vw - 24px);padding:0 3px;border-radius:10px;font:13px/1 -apple-system,system-ui,sans-serif;" +
+      "letter-spacing:0;word-spacing:0;white-space:nowrap;color:var(--ql-ink);background:color-mix(in srgb,var(--ql-ink) 5%,var(--ql-paper))}" +
+      bar + " label{padding:7px 10px;border-radius:6px;cursor:pointer;user-select:none;-webkit-user-select:none}" +
+      bar + " label:hover{background:color-mix(in srgb,var(--ql-ink) 8%,transparent)}" +
+      item(":checked") + "{background:color-mix(in srgb,var(--ql-ink) 12%,transparent)}" +
+      item(":focus-visible") + "{outline:2px solid var(--ql-ink-soft);outline-offset:-2px}" +
+      ".sd-switch{position:fixed;top:12px;right:12px;width:4px;height:4px;margin:0;opacity:0;pointer-events:none}.sd-switch:focus{z-index:11;pointer-events:auto}" +
+      "@supports not (color:color-mix(in srgb,red,red)){" + bar + "{background:var(--ql-paper)}" + item(":checked") + "{background:rgba(128,128,128,.25)}}" +
+      (cfg.surface === "cli" ? "body:has(>.sd-toolbar)>" + bar + "{right:246px;background:none}@media (max-width:600px){body:has(>.sd-toolbar)>" + bar + "{top:52px;right:12px}}"
+        : rest + "{background:none}" + rest + ">:not(.sd-line){display:none}" + rest + ">.sd-line{position:absolute;right:0;opacity:0;pointer-events:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
+          "font-size:10px;letter-spacing:2px;color:var(--sd-dots,var(--ql-dots))}") +
+      "@media print{" + bar + ",.sd-switch{display:none}}";
+  }
 
   // The page's top-of-body chrome: every plugin's controls (body-level, before the
   // content, so a CSS sibling selector can reach the document), then the toolbar.
@@ -1311,7 +1337,7 @@
     if (body.indexOf('<a data-l="') >= 0) css += (css && "\n") + MARK_CSS;
     return {
       body: body,
-      css: items ? TOOLBAR_CSS + (css ? "\n" + css : "") : css,
+      css: items ? toolbarCss(cfg, items) + (css ? "\n" + css : "") : css,
       chrome: chrome(cfg, items, page),
       top: topPlace(cfg, page),
       attrs: htmlAttrs(cfg),
@@ -1328,7 +1354,9 @@
     doc.addEventListener("keydown", function (ev) {
       if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;
       var t = ev.target;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
+      // After a click on a tool its switch has the focus. Every key but the space bar is still ours.
+      var tool = t && /\bsd-switch\b/.test(t.className || "") && ev.key !== " ";
+      if (t && !tool && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
       var handled = false;
       each("key", function (p) { if (!handled && p.key(ev, cfg) === true) handled = true; });
       if (handled && ev.preventDefault) ev.preventDefault();

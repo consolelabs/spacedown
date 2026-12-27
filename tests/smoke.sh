@@ -184,14 +184,14 @@ else
   no "page column / prose measure missing or ordered before pandoc default"
 fi
 
-# 13a. the measure is 50rem, declared once, and nothing hardcodes the old 60rem.
-echo "[13a] reading measure is one 50rem property"
-if [[ "$(grep -c -- '--sd-measure: 50rem;' "${TMP}/fixture.html")" -eq 1 ]] \
-   && [[ "$(grep -c 'max-width: var(--sd-measure)' "${TMP}/fixture.html")" -ge 4 ]] \
+# 13a. the measure of the page is the one of the theme, and nothing hardcodes the old 60rem.
+echo "[13a] the reading measure is the one of the theme"
+if grep -q -- '--sd-measure: var(--ql-measure);' "${TMP}/fixture.html" \
+   && grep -q -- '--ql-measure: 36.5rem;' "${TMP}/fixture.html" && grep -q 'max-width: var(--ql-measure);' "${TMP}/fixture.html" \
    && ! grep -q 'max-width: 60rem' "${TMP}/fixture.html"; then
-  ok "--sd-measure: 50rem, used by body, prose, tables, rules and the RSVP stage"
+  ok "--ql-measure, used by the body, and --sd-measure for the RSVP stage follows it"
 else
-  no "reading measure is not a single 50rem --sd-measure property (or a 60rem literal remains)"
+  no "the page does not take its measure from the theme (or a 60rem literal remains)"
 fi
 
 # 13b. tables can scroll horizontally (wide content) instead of squashing the column
@@ -236,12 +236,15 @@ else
   no "wikilinks not rendered"
 fi
 
-# 17. font-mode: the default render carries no serif block; --font-mode=read injects it
+# The theme of a page is the one <html> names; every page carries the tokens of all of them.
+theme_is() { grep -q "<html[^>]*data-sd-theme=\"$2\"" "$1"; }
+
+# 17. font-mode: the default is ia; --font-mode=read is read
 echo "[17] font-mode toggle"
 "$SPACEDOWN" "${TMP}/fixture.md" --out "${TMP}/default.html" --no-open >/dev/null 2>&1
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=read --out "${TMP}/read.html" --no-open >/dev/null 2>&1
-if ! grep -q 'read mode: proportional serif' "${TMP}/default.html" && grep -q 'read mode: proportional serif' "${TMP}/read.html"; then
-  ok "default has no serif block; read injects serif"
+if theme_is "${TMP}/default.html" ia && theme_is "${TMP}/read.html" read; then
+  ok "default is ia; read is read"
 else
   no "font-mode toggle not behaving"
 fi
@@ -251,11 +254,10 @@ fi
 echo "[17e] font-mode ia default"
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=paper --out "${TMP}/paper.html" --no-open >/dev/null 2>&1
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=mono --out "${TMP}/mono.html" --no-open >/dev/null 2>&1
-if grep -q -- '--ia-bg' "${TMP}/default.html" && ! grep -q -- '--paper-bg' "${TMP}/default.html" \
-   && grep -q -- '--paper-bg' "${TMP}/paper.html" && ! grep -q -- '--ia-bg' "${TMP}/paper.html" \
-   && ! grep -q -- '--ia-bg' "${TMP}/mono.html" && ! grep -q -- '--paper-bg' "${TMP}/mono.html" \
-   && ! grep -q -- '--ia-bg' "${TMP}/read.html" && ! grep -q -- '--paper-bg' "${TMP}/read.html"; then
-  ok "default renders ia; paper passes through; mono and read carry no theme (negative control)"
+"$SPACEDOWN" "${TMP}/fixture.md" --font-mode=magazine --out "${TMP}/magazine.html" --no-open >/dev/null 2>&1
+if theme_is "${TMP}/default.html" ia && theme_is "${TMP}/paper.html" paper && theme_is "${TMP}/mono.html" mono \
+   && theme_is "${TMP}/magazine.html" magazine && ! theme_is "${TMP}/magazine.html" ia; then
+  ok "default renders ia; paper, mono and magazine pass through"
 else
   no "ia default not behaving"
 fi
@@ -264,9 +266,8 @@ fi
 echo "[17e2] font-mode tm"
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=tm --out "${TMP}/tm.html" --no-open >/dev/null 2>&1
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode tm --out "${TMP}/tm2.html" --no-open >/dev/null 2>&1
-if grep -q -- '--tm-bg' "${TMP}/tm.html" && ! grep -q -- '--ia-bg' "${TMP}/tm.html" && ! grep -q -- '--paper-bg' "${TMP}/tm.html" \
-   && grep -q -- '--tm-bg' "${TMP}/tm2.html"; then
-  ok "tm renders in both flag forms, without the ia or paper tokens"
+if theme_is "${TMP}/tm.html" tm && theme_is "${TMP}/tm2.html" tm; then
+  ok "tm renders in both flag forms"
 else
   no "tm mode not applied"
 fi
@@ -276,16 +277,15 @@ echo "[17e3] SPACEDOWN_FONT_MODE"
 SPACEDOWN_FONT_MODE=paper "$SPACEDOWN" "${TMP}/fixture.md" --out "${TMP}/envpaper.html" --no-open >/dev/null 2>&1
 SPACEDOWN_FONT_MODE=tm "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=ia --out "${TMP}/envflag.html" --no-open >/dev/null 2>&1
 set +e; SPACEDOWN_FONT_MODE=nope "$SPACEDOWN" "${TMP}/fixture.md" --no-open >/dev/null 2>&1; rc=$?; set -e
-if grep -q -- '--paper-bg' "${TMP}/envpaper.html" && ! grep -q -- '--ia-bg' "${TMP}/envpaper.html" \
-   && grep -q -- '--ia-bg' "${TMP}/envflag.html" && ! grep -q -- '--tm-bg' "${TMP}/envflag.html" && [[ $rc -eq 64 ]]; then
+if theme_is "${TMP}/envpaper.html" paper && theme_is "${TMP}/envflag.html" ia && [[ $rc -eq 64 ]]; then
   ok "env sets the mode, the flag overrides it, a bad value exits 64"
 else
   no "SPACEDOWN_FONT_MODE not behaving (rc=$rc)"
 fi
 
-# 17e4. The ia stack puts iA Writer Quattro first, in the browser theme and the Quick Look skin.
+# 17e4. The default stack puts iA Writer Quattro first, on the page as in the preview.
 echo "[17e4] ia stack has Quattro first"
-if grep -q -- '--ia-font-sans: "iA Writer Quattro V"' "${TMP}/default.html" \
+if grep -q -- '--ql-body-font: "iA Writer Quattro V"' "${TMP}/default.html" \
    && grep -q -- '--ql-body-font: "iA Writer Quattro V"' "${SCRIPT_DIR}/integrations/safari/quick-look/Resources/ql-reading.css"; then
   ok "Quattro first in the ia theme and the Quick Look skin"
 else
@@ -345,8 +345,8 @@ printf '{"textSize":22,"theme":"tm"}' > "${TMP}/core-prefs.json"
 plutil -convert binary1 -o "${TMP}/core-prefs.plist" "${TMP}/core-prefs.json"
 SPACEDOWN_PREFS="${TMP}/core-prefs.plist" "$SPACEDOWN" "${TMP}/fixture.md" --out "${TMP}/stored.html" --no-open >/dev/null 2>&1
 SPACEDOWN_PREFS="${TMP}/core-prefs.plist" "$SPACEDOWN" "${TMP}/fixture.md" --font-mode paper --out "${TMP}/stored-flag.html" --no-open >/dev/null 2>&1
-if grep -q -- '--ql-size:22px' "${TMP}/stored.html" && grep -q -- '--ia-bg' "${TMP}/stored.html" && ! grep -q -- '--tm-bg' "${TMP}/stored.html" \
-   && grep -q -- '--paper-bg' "${TMP}/stored-flag.html" && grep -q 'data-sd-theme="paper"' "${TMP}/stored-flag.html" && grep -q -- '--ql-size:22px' "${TMP}/stored-flag.html"; then
+if grep -q -- '--ql-size:22px' "${TMP}/stored.html" && theme_is "${TMP}/stored.html" ia \
+   && theme_is "${TMP}/stored-flag.html" paper && grep -q -- '--ql-size:22px' "${TMP}/stored-flag.html"; then
   ok "textSize 22 applied; the stored theme tm is ignored (ia default); --font-mode paper sets the theme"
 else
   no "stored settings not applied to the page"
@@ -580,7 +580,7 @@ printf '# H1\n\ntext\n\n## H2\n\nmore\n' > "${TMP}/lane.md"
 "$SPACEDOWN" "${TMP}/lane.md" --out "${TMP}/lane.html" --no-open >/dev/null 2>&1
 # (header strip is built by JS at runtime, so grep the CSS+JS wiring in the asset, not a
 #  runtime element.)
-if grep -q 'padding-top: var(--sd-chrome-lane)' "${TMP}/lane.html" \
+if grep -q 'padding-top: var(--ql-above, var(--sd-chrome-lane))' "${TMP}/lane.html" && grep -q -- '--ql-above: 4.2rem;' "${TMP}/lane.html" \
    && grep -q 'sd-toc-header' "${TMP}/lane.html"; then
   ok "top chrome lane reserved (body padding-top) + header strip wired"
 else
@@ -713,8 +713,8 @@ echo "[38d] every surface shares one dark page ground"
 if python3 - "${SCRIPT_DIR}" <<'PY'
 import pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
-# Parity groups. The ia pair (browser ia theme + the Quick Look skin, which is the same
-# look) share ia's ground. Grounds must agree WITHIN a group, not across
+# Parity groups. The ia pair (the VS Code theme + the token of the page and the preview)
+# share ia's ground. Grounds must agree WITHIN a group, not across
 # groups. The vscode group states each token it must set in its dark block.
 groups = {
     "vscode": {
@@ -722,16 +722,16 @@ groups = {
     },
     "ia": {
         "assets/ia-theme.css": ("--ia-bg",),
-        # The panel inherits --vscode-textCodeBlock-background from the copied md-style.html,
-        # so only its own page ground is stated here.
-        "integrations/safari/quick-look/Resources/ql-reading.css": ("--ql-paper",),
+        # The preview and the page name the dark ground of a theme once, as a token.
+        "integrations/safari/quick-look/Resources/ql-settings.css": ("--sd-d-paper",),
     },
 }
 for gname, surfaces in groups.items():
     found = {}
     for name, tokens in surfaces.items():
         text = (root / name).read_text()
-        dark = text[text.index("@media (prefers-color-scheme: dark)"):]
+        first = text.index(':root[data-sd-theme="ia"]') if name.endswith("ql-settings.css") else re.search(r"@media (screen and )?\(prefers-color-scheme: dark\)", text).start()
+        dark = text[first:]
         for token in tokens:
             m = re.search(re.escape(token) + r"\s*:\s*(#[0-9a-fA-F]{6})", dark)
             if not m:
@@ -999,32 +999,32 @@ if grep -q 'padding-bottom: 6em;' "${SCRIPT_DIR}/assets/vscode-preview-head.html
 
 echo "[one-edge] tables that fit and section rules end on the prose measure"
 HEAD_HTML="${SCRIPT_DIR}/assets/vscode-preview-head.html"
-if grep -q 'body > table:not(.sd-wide), body > hr { max-width: var(--sd-measure); }' "$HEAD_HTML" \
-   && grep -q 'body > hr { margin-left: 0; }' "$HEAD_HTML"; then
+READING_CSS="${SCRIPT_DIR}/integrations/safari/quick-look/Resources/ql-reading.css"
+if grep -q '  max-width: var(--ql-measure);' "$READING_CSS" && grep -q '^hr { border: 0; border-top: 1px solid var(--ql-rule); height: 0; margin: 2.4em 0; }' "$READING_CSS" \
+   && ! grep -q 'body > hr\|body > table' "$HEAD_HTML"; then
   ok "one right edge"
 else
   no "tables or rules run past the prose measure: the page has two right edges"
 fi
 
-echo "[phone-gutter] phones get one 20px gutter, not html plus body padding"
+echo "[phone-gutter] phones get one 22px gutter, not html plus body padding"
 CHROME_HEAD="${SCRIPT_DIR}/assets/reading-chrome-head.html"
-if grep -q '@media (max-width: 600px) {' "$CHROME_HEAD" \
-   && grep -q 'body, html.sd-has-toc body, html.sd-has-toc.sd-toc-collapsed body { padding-left: 20px; padding-right: 20px; }' "$CHROME_HEAD"; then
+if grep -q '^html { padding: 0; }' "$READING_CSS" && grep -q '  body { padding-left: 22px; padding-right: 22px; }' "$READING_CSS" \
+   && grep -q 'html.sd-has-toc body.*padding-left: 22px' "$CHROME_HEAD"; then
   ok "phone gutter"
 else
   no "phone gutter missing: text sits 52px in from each edge on a phone"
 fi
 
 echo "[phone-table] on phones a wide table scrolls in its own box"
-if grep -q 'body > table:not(.sd-frontmatter) { display: block; overflow-x: auto; max-width: 100%; }' "$CHROME_HEAD"; then
+if grep -q 'table:not(.sd-frontmatter){display:block;overflow-x:auto;max-width:100%}' "${SCRIPT_DIR}/integrations/safari/quick-look/Resources/present.js"; then
   ok "phone table scroll"
 else
   no "phone table scroll missing: a wide table pushes the page sideways on a phone"
 fi
 
 echo "[fm-width] the frontmatter table fills the column and its keys start on the text edge"
-if grep -q 'width: 100%;                    /\* fills the column' "$HEAD_HTML" \
-   && grep -q 'table.sd-frontmatter td:first-child { padding-left: 0; }' "$HEAD_HTML" \
+if grep -q '^table.sd-frontmatter td { padding: .16em 1em .16em 0;' "$HEAD_HTML" \
    && ! grep -q 'max-width: 820px' "$HEAD_HTML"; then
   ok "frontmatter width"
 else
@@ -1172,7 +1172,7 @@ printf '# Polish\n\n## Section\n\nSee https://example.com and [Example](https://
 "$SPACEDOWN" "${TMP}/polish.md" --out "${TMP}/polish.html" --no-open >/dev/null 2>&1
 
 echo "[polish-1] dash bullets are scoped to the article, never nav#TOC"
-if grep -q 'ul:not(nav#TOC ul):not(.task-list) > li::before' "${TMP}/polish.html" \
+if grep -q '^.sd-slide ul > li:not(.task-list-item)::before' "${TMP}/polish.html" \
    && ! grep -qE '^ul > li::before' "${TMP}/polish.html"; then
   ok "the dash selector excludes the outline list (and no unscoped copy remains)"
 else
@@ -1208,12 +1208,11 @@ else
   no "SPACEDOWN_EMBED_IMAGES=0 did not keep the image path"
 fi
 
-echo "[polish-4] a bare URL becomes a link; the ia theme styles links as links"
+echo "[polish-4] a bare URL becomes a link; links have a line and a focus ring"
 if grep -Eq '<a [^>]*href="https://example.com"' "${TMP}/polish.html" \
-   && grep -q -- '--ia-link: #1d5fd1' "${TMP}/polish.html" \
-   && grep -q -- '--ia-link: #7aa7ff' "${TMP}/polish.html" \
+   && grep -q 'text-decoration-thickness: 1px;' "${TMP}/polish.html" \
    && grep -q 'a:focus-visible' "${TMP}/polish.html"; then
-  ok "bare URL autolinked; accent, dark accent and focus ring present"
+  ok "bare URL autolinked; line and focus ring present"
 else
   no "bare URL not linked or link styling missing"
 fi
@@ -1650,13 +1649,12 @@ rsync -a "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" "${FAKE_APP}/C
 echo "[bundle-1] bundle-cli lays out the CLI and every runtime file under Contents/Resources/cli"
 need_ok=1
 for f in bin/spacedown scripts/sd-settings assets/sd-cli-render.js assets/cli-base.css \
-         assets/ia-theme.css assets/tm-theme.css assets/paper-theme.css \
          assets/vscode-preview-head.html assets/reading-chrome-head.html assets/reading-chrome-foot.html assets/skim-surprise.html \
          assets/livereload-foot.html assets/livereload-server.py assets/docx/ia-reference.docx; do
   [[ -f "${CLI_DIR}/${f}" ]] || { need_ok=0; echo "    missing: ${f}" >&2; }
 done
-# Left out on purpose: the render engine and KaTeX fonts (the app's extension has them), the iA TTFs, maintainer notes.
-for f in assets/katex/katex.min.js assets/katex/katex.min.css assets/katex/fonts/KaTeX_Main-Regular.woff2 assets/fonts/ia/iAWriterQuattroV.ttf assets/REFRESH.md; do
+# Left out on purpose: the render engine and KaTeX fonts (the app's extension has them), the iA TTFs, the themes for VS Code, maintainer notes.
+for f in assets/ia-theme.css assets/tm-theme.css assets/paper-theme.css assets/katex/katex.min.js assets/katex/katex.min.css assets/katex/fonts/KaTeX_Main-Regular.woff2 assets/fonts/ia/iAWriterQuattroV.ttf assets/REFRESH.md; do
   [[ ! -e "${CLI_DIR}/${f}" ]] || { need_ok=0; echo "    should be absent: ${f}" >&2; }
 done
 if [[ $need_ok -eq 1 && -x "${CLI_DIR}/bin/spacedown" && -x "${CLI_DIR}/scripts/sd-settings" ]]; then
@@ -1679,21 +1677,31 @@ ln -s "$BUNDLED" "${TMP}/brewbin/spacedown"
 echo "[bundle-3] the bundled CLI, moved and run through a symlink, renders the same HTML as the repo CLI (fonts aside)"
 printf -- '---\ntitle: B\n---\n\n> [!note] Hi\n> body\n\n| a | b |\n|---|---|\n| 1 | 2 |\n' > "${TMP}/b.md"
 SPACEDOWN_EMBED_FONTS=0 "$SPACEDOWN" "${TMP}/b.md" --out "${TMP}/b-repo.html" --no-open >/dev/null 2>&1 || true
-"${TMP}/brewbin/spacedown" "${TMP}/b.md" --out "${TMP}/b-bundled.html" --no-open >/dev/null 2>&1 || true
+SPACEDOWN_EMBED_FONTS=0 "${TMP}/brewbin/spacedown" "${TMP}/b.md" --out "${TMP}/b-bundled.html" --no-open >/dev/null 2>&1 || true
 if [[ -s "${TMP}/b-bundled.html" ]] && cmp -s "${TMP}/b-repo.html" "${TMP}/b-bundled.html"; then
   ok "byte-identical page (theme, chrome, frontmatter table, callout)"
 else
   no "bundled render differs from the repo render or failed"
 fi
 
-echo "[bundle-4] the bundled CLI renders math offline from the app's own KaTeX and leaves the iA fonts to the system"
+echo "[bundle-4] the bundled CLI renders math offline from the app's own KaTeX, and leaves the iA fonts out when asked"
 printf 'Math $x^2$ here.\n' > "${TMP}/b-math.md"
 "${TMP}/brewbin/spacedown" "${TMP}/b-math.md" --out "${TMP}/b-math.html" --no-open >/dev/null 2>&1 || true
+# In the real app build-safari.sh puts the iA fonts into the style sheet of the extension.
+"${SCRIPT_DIR}/scripts/build-ql-skin" "${TMP}/relocated/Spacedown.app/Contents/PlugIns/SpacedownQL.appex/Contents/Resources/ql-reading.css" >/dev/null
+"${TMP}/brewbin/spacedown" "${TMP}/b.md" --out "${TMP}/b-fonts.html" --no-open >/dev/null 2>&1 || true
+SPACEDOWN_EMBED_FONTS=0 "${TMP}/brewbin/spacedown" "${TMP}/b.md" --out "${TMP}/b-nofonts.html" --no-open >/dev/null 2>&1 || true
+b_faces=$(grep -cE 'font-family: "iA Writer (Quattro|Mono) V"; .*url[(]data:font/woff2;base64,[A-Za-z0-9+/]' "${TMP}/b-fonts.html" 2>/dev/null || true)
+if [[ "$b_faces" -eq 4 ]] && [[ -s "${TMP}/b-nofonts.html" ]] && ! grep -q 'data:font' "${TMP}/b-nofonts.html"; then
+  ok "a page of the app carries the four iA fonts, and none when asked"
+else
+  no "bundled page: ${b_faces} of 4 iA fonts, or fonts against SPACEDOWN_EMBED_FONTS=0"
+fi
 if grep -q '<span class="katex">' "${TMP}/b-math.html" && grep -q 'data:font/woff2;base64,' "${TMP}/b-math.html" \
    && grep -q 'iA Writer Quattro V' "${TMP}/b-bundled.html" && ! grep -q 'data:font/ttf' "${TMP}/b-bundled.html"; then
-  ok "math typeset with inlined woff2 fonts; the ia theme names the iA fonts but embeds none"
+  ok "math typeset with inlined woff2 fonts; SPACEDOWN_EMBED_FONTS=0 names the iA fonts but embeds none"
 else
-  no "bundled math render failed, or the bundled page embeds the iA TTFs"
+  no "bundled math render failed, or the bundled page embeds the iA TTFs against SPACEDOWN_EMBED_FONTS=0"
 fi
 
 echo "[bundle-5] the bundled CLI exports .docx in the iA look"
@@ -1843,13 +1851,13 @@ else
 | Đo tiền tố ở 10.3k | 14,905 ms lạnh, 3,392 ms ấm, dùng lại 8,191 | đo |
 | Decode token/giây ở 1.07k, 8.8k, 36.6k | 79.83, 75.92, 56.58 | đo, mỗi điểm một lần |
 | Prefill token/giây ở cùng các cỡ | 797.5, 720.8, 534.4 | đo |
-| Cấu hình server | `OLLAMA_NUM_PARALLEL` 1, kiểu KV chưa đặt | đo |
+| Cấu hình server | `OLLAMA_NUM_PARALLEL_REQUESTS_FOR_EACH_MODEL` 1, kiểu KV chưa đặt | đo |
 MD
   # A narrow window: the table does not fit there even when it may take the whole window.
   set +e
   shot_out=$("$SPACEDOWN" "${TMP}/shot-cell.md" --out "${TMP}/shot-cell.html" --shot "${TMP}/shot-cell.png" --shot-width 420 2>&1); shot_rc=$?
   set -e
-  if [[ $shot_rc -eq 0 && "$shot_out" == *'WARN wide table #1: '*'widest unbreakable cell row 10 col 2: "OLLAMA_NUM_PARALLEL 1'*'(inline code)'* ]]; then
+  if [[ $shot_rc -eq 0 && "$shot_out" == *'WARN wide table #1: '*'widest unbreakable cell row 10 col 2: "OLLAMA_NUM_PARALLEL'*'(inline code)'* ]]; then
     ok "the wide-table WARN names the cell with the widest unbreakable run (row 10 col 2, inline code)"
   else
     no "--shot wide cell: rc=$shot_rc out=$shot_out"

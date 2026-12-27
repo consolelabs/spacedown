@@ -20,13 +20,9 @@ const alt = (html) => (/ alt="([^"]*)"/.exec(html) || [])[1];
 const value = (svg, name) => (new RegExp("--pele-" + name + ":([^;}]+)").exec(svg) || [])[1];
 
 // A diagram below a picture is no caption of it: every rule for a caption leaves it out.
-["integrations/safari/quick-look/Resources/ql-reading.css", "assets/ia-theme.css", "assets/paper-theme.css"].forEach((f) => {
-  const rules = fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8").match(/^p:has\(> img:only-child\) \+ p.*$/gm) || [];
-  check("a diagram after a picture keeps its ink: " + path.basename(f), rules.length === 1 && rules[0].startsWith("p:has(> img:only-child) + p:not(.sd-diagram) {"));
-});
-["quicklook", "cli"].forEach((surface) => {
-  const rules = show("![x](a.png)\n\n" + fence(FLOW), { surface }).css.match(/p:has\(>\.sd-pic:only-child\)\+p[^{]*\{/g) || [];
-  check("and in the style of the larger picture, " + surface, rules.length === 1 && rules[0].includes("+p:not(.sd-diagram,"));
+[["ql-reading.css", "Resources"], ["ia-theme.css", "../../../assets"], ["paper-theme.css", "../../../assets"]].forEach(([f, dir]) => {
+  const rules = fs.readFileSync(path.join(__dirname, dir, f), "utf8").match(/^p:has\(> .*only-child\) \+ p.*$/gm) || [];
+  check("a diagram after a picture keeps its ink: " + f, rules.length === 1 && /\+ p:not\(\.sd-diagram[,)]/.test(rules[0]));
 });
 
 // ---- M1, M2, M3 ----
@@ -48,7 +44,7 @@ check("M4 at least its own size there, and it scrolls", /@media screen\{[^@]*ove
 
 // ---- M5, M6, M7: colours ----
 const css = fs.readFileSync(path.join(__dirname, "Resources", "ql-settings.css"), "utf8");
-["ia", "tm", "paper", "read", "mono"].forEach((theme) => {
+["ia", "magazine", "tm", "paper", "read", "mono"].forEach((theme) => {
   const part = css.split(':root[data-sd-theme="' + theme + '"] {')[1].split("}")[0];
   const [light, dark] = svgs(body(fence(FLOW), { theme, appearance: "light" })).concat(svgs(body(fence(FLOW), { theme, appearance: "dark" })));
   check("M5 " + theme + ": ink and paper of the theme", ["l", "d"].every((k) => [light, dark][k === "l" ? 0 : 1] &&
@@ -65,15 +61,13 @@ check("M7 it follows the Mac without a new render", /<source media="screen and \
 check("M7 with Light or Dark set there is one picture", svgs(body(fence(FLOW), { appearance: "dark" })).length === 1 && value(svgs(body(fence(FLOW), { appearance: "dark" }))[0], "fg") === "#cccccc" &&
   value(svgs(body(fence(FLOW), { appearance: "light" }))[0], "fg") === "#1a1a1a");
 check("M7 the browser page always follows the Mac, as its themes do", svgs(body(fence(FLOW), { surface: "cli", appearance: "dark" })).length === 2);
-// The browser page has its own themes: assets/*-theme.css and vscode-preview-head.html.
-const asset = (f) => fs.readFileSync(path.join(__dirname, "../../../assets", f), "utf8");
-[["ia", "ia-theme.css", "ia-bg", "ia-fg"], ["tm", "tm-theme.css", "tm-bg", "tm-fg"], ["paper", "paper-theme.css", "paper-bg", "paper-fg"],
-  ["read", "vscode-preview-head.html", "vscode-editor-background", "vscode-editor-foreground"]].forEach(([theme, file, bg, fg]) => {
-  const colours = (name) => [...asset(file).matchAll(new RegExp("--" + name + ": (#\\w+)", "g"))].slice(0, 2).map((m) => m[1]);
+// The browser page has the same themes.
+["ia", "magazine", "tm", "paper", "read", "mono"].forEach((theme) => {
+  const part = css.split(':root[data-sd-theme="' + theme + '"] {')[1].split("}")[0];
   const [d, l] = svgs(body(fence(FLOW), { surface: "cli", theme }));
-  const got = [value(l, "bg"), value(d, "bg"), value(l, "fg"), value(d, "fg")], want = colours(bg).concat(colours(fg));
-  const long = (c) => c.length === 4 ? "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c;
-  check("M5 " + theme + " in the browser: " + got.join(" "), got.map(long).join() === want.map(long).join(), want.join());
+  const got = [value(l, "bg"), value(d, "bg"), value(l, "fg"), value(d, "fg")];
+  const want = ["l-paper", "d-paper", "l-ink", "d-ink"].map((n) => new RegExp("--sd-" + n + ": (#\\w+)").exec(part)[1]);
+  check("M5 " + theme + " in the browser: " + got.join(" "), got.join() === want.join(), want.join());
 });
 
 // ---- M8 ----

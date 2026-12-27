@@ -163,6 +163,13 @@ console.log("sanitize: the names of our controls");
       /class="a b"/.test(write(tag, "sd-any")) && !/ id=/.test(write(tag, "sd-any")), bad.join(" "));
   }
   check("nor the outline, nor the classes of a formula", ctx.SD.sanitize('<nav id="TOC"><b class="katex">a</b><b class="katex-display x">b</b></nav>') === '<nav><b>a</b><b class="x">b</b></nav>');
+  // What a browser reads in a class or an id: every entity decoded, the named spaces too.
+  const reads = (html, name) => (new RegExp(name + '="([^"]*)"').exec(html) || ["", ""])[1]
+    .replace(/&(?:#x([0-9a-f]+)|#(\d+)|(Tab|NewLine|nbsp|amp));/gi, (_, x, d, n) => n ? { tab: "\t", newline: "\n", nbsp: "\u00a0", amp: "&" }[n.toLowerCase()] : String.fromCodePoint(x ? parseInt(x, 16) : +d));
+  const spaces = ["Tab", "NewLine", "#9", "#10", "#12", "#13", "#32", "#x9", "#x0A", "#x20", "#x0020"];
+  check("no space of any spelling brings one of our names into a class", spaces.every((s) => ["&", "&amp;"].every((and) =>
+    !reads(ctx.SD.sanitize('<a class="x' + and + s + ';sd-w-file">t</a>'), "class").split(/[\t\n\f\r ]+/).some((c) => /^sd-/.test(c)))));
+  check("an id reads in the browser as it was judged", ["Tab", "NewLine"].every((s) => reads(ctx.SD.sanitize('<a id="x&amp;' + s + ';y">t</a>'), "id") === "x&" + s + ";y"));
   check("not in another spelling", ["&#115;d-gone", "sd&#45;gone", "sd-gone&Tab;x", "\u00a0x\fsd-gone", "x&#12;sd-gone"].every((v) =>
     !/sd-gone/.test(ctx.SD.sanitize('<p class="' + v + '">t</p>'))) && !/id=/.test(ctx.SD.sanitize('<p id="&#x73;d-xray">t</p><p id=&#84;OC>t</p>')));
   // A leftover id of the editor whose page style we carry: it had a fixed place over our toolbar.

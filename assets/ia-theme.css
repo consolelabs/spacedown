@@ -3,10 +3,9 @@
    /Applications/iA Writer.app/Contents/Resources/Templates/Quattro.iatemplate
    (style.css + style/style-core.css + style/typography-*.css, read 2026-08-27).
 
-   TWO uses, same file (same contract as tm-theme.css):
-   1. `spacedown --font-mode=ia` (the default): the CLI wraps this into a temp <style> head
-      partial via --include-in-header.
-   2. VS Code / VSCodium `markdown.styles` entry (plain CSS, no wrapper).
+   For VS Code and VSCodium: an entry of `markdown.styles` (plain CSS, no wrapper). It also
+   works as SPACEDOWN_THEME_CSS for `spacedown --font-mode=ia`. The CLI page itself has the
+   look of the Quick Look preview (ql-reading.css, ql-settings.css) and does not load it.
 
    ADAPTATION notes, not a byte-for-byte port:
    - Fonts reference the locally installed families (iA Writer ships them to

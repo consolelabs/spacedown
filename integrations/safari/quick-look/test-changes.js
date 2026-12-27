@@ -110,7 +110,7 @@ console.log("passages (G1, G2, G8)");
     const r = reader(), run = (w) => "x\n\ny\n\n<" + t + ">" + w + "</" + t + ">\n"; r.open(run("a"), 0); return r.open(run("b"), 1).changes.count === 1; }));
   check("depth: lists and quotes around a passage are counted", (() => {
     const r = reader(), run = (w) => "x\n\ny\n\nz\n\n- a\n  1. b\n     - " + w + "\n\n> > " + w + "\n>\n> - " + w + "\n"; r.open(run("a1"), 0);
-    return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["3-0", "0-2", "1-1"]); })());
+    return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["3.1-0", "0-2", "1-1"]); })());
   check("an empty document, and one with no passage", same(after("", ""), []) && same(after("<div>a</div>", "<div>b</div>"), []));
 }
 
@@ -121,7 +121,7 @@ console.log("marks (G3, G4, G6, G12)");
   check("the number is the number of marks", p.changes.count === 2 && p.changes.mostly === false && same(p.marks, EDITED));
   check("the first one has the id the line on top links to", p.changes.firstId && p.body.split('id="' + p.changes.firstId + '"').length === 2 &&
     p.body.indexOf('id="' + p.changes.firstId + '"') < p.body.indexOf("large island"));
-  check("the line on top says the number and leads to the first one", p.top.includes('<a href="#' + p.changes.firstId + '">2 new passages</a>') && p.body.includes('id="' + p.changes.firstId + '"'));
+  check("the line on top says the number and leads to the first one", p.chrome.includes('<a href="#' + p.changes.firstId + '">2 new passages</a>') && p.body.includes('id="' + p.changes.firstId + '"'));
   check("without the marks the body is the same", p.body.replace(/ id="sd-new"| data-sd-new="[^"]*"/g, "") === SD.render(EDIT, { markChanges: false }).body);
   check("VoiceOver: the word New stands before each passage, and is no text of the page", /::before[^}]*content:"New"/.test(p.css) && !/>New</.test(p.body));
   check("the bar is 3 points wide and 18 points out", /width:3px/.test(p.css) && /left:calc\(-18px - var\(--sd-new-in/.test(p.css));
@@ -335,10 +335,10 @@ function findBrowser() {
 }
 
 // Run one headless browser until the page has written PROBE<base64 JSON>END; null when it never does.
-async function browse(browser, dir, page) {
+async function browse(browser, dir, page, width = 820) {
   const dom = await new Promise((done) => {
     const child = spawn(browser, ["--headless=new", "--user-data-dir=" + path.join(dir, "profile"), "--disable-gpu", "--no-first-run",
-      "--window-size=820,900", "--virtual-time-budget=20000", "--dump-dom", "file://" + path.join(dir, page)], { stdio: ["ignore", "pipe", "ignore"] });
+      `--window-size=${width},900`, "--virtual-time-budget=20000", "--dump-dom", "file://" + path.join(dir, page)], { stdio: ["ignore", "pipe", "ignore"] });
     let text = "";
     const stop = () => { clearTimeout(timer); child.kill("SIGKILL"); done(text); };
     const timer = setTimeout(stop, 45000);
@@ -380,11 +380,11 @@ async function panelTest() {
   // The same document without marks, under the marked one, to compare the heights.
   fs.writeFileSync(path.join(dir, "panel.html"), panelPage(out) + `<script>addEventListener("load", function () {
     var root = document.documentElement, log = {}, body = document.body, marked = body.innerHTML;
-    ["ia", "tm", "paper", "read", "mono"].forEach(function (theme) {
+    ["ia", "magazine", "tm", "paper", "read", "mono"].forEach(function (theme) {
       root.setAttribute("data-sd-theme", theme);
       var edges = function () { return JSON.stringify([root.scrollHeight].concat([].map.call(document.querySelectorAll("table,pre,p,li"), function (el) { return Math.round(el.getBoundingClientRect().right); }))); };
       var one = { bars: [], tall: edges() };
-      var column = document.querySelector(".sd-slide").getBoundingClientRect().left;
+      var slide = document.querySelector(".sd-slide"), column = slide.getBoundingClientRect().left + parseFloat(getComputedStyle(slide).paddingLeft);
       one.wide = Math.round(innerWidth - document.querySelector("table:has(>.sd-full)").getBoundingClientRect().width);
       document.querySelectorAll("[data-sd-new]").forEach(function (el) {
         var host = el.tagName === "TR" ? el.children[0] : el, r = host.getBoundingClientRect(), s = getComputedStyle(host, "::before");
@@ -401,9 +401,10 @@ async function panelTest() {
     });
     ${PROBE("JSON.stringify(log)")}
   }); var PLAIN = ${JSON.stringify(plain.chrome + out.top + plain.body).replace(/</g, "\\u003c")};</script></body></html>`);
-  const log = await browse(browser, dir, "panel.html");
+  const log = await browse(browser, dir, "panel.html"), narrow = await browse(browser, dir, "panel.html", 500);
   cleanUp(dir);
-  check("the browser measured five themes", !!log && Object.keys(log).length === 5);
+  check("in a narrow window each bar is 18 out too", !!narrow && Object.values(narrow).every((one) => one.bars.length === 10 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6)), narrow && JSON.stringify(narrow.ia.bars.map((b) => [b.tag, b.out, b.cut])));
+  check("the browser measured six themes", !!log && Object.keys(log).length === 6);
   if (!log) return;
   for (const [theme, one] of Object.entries(log)) {
     check(theme + ": every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off",
@@ -429,15 +430,15 @@ async function pageTest() {
     ["notes", LONG2.replace("Text with", "Before it[^c] text with") + "[^c]: A third note.\n", 17],
     ["full", LONG, 18, { full: true }]
   ];
-  // A theme for each page, so that every one of the five is measured.
-  const themes = ["ia", "tm", "paper", "read", "mono"];
+  // A theme for each page, so that every one of the six is measured.
+  const themes = ["ia", "tm", "magazine", "paper", "read", "mono"];
   steps.forEach(([name, src, minute, more = {}], i) => {
     const file = more.file || doc, out = path.join(dir, name + ".html");
     fs.writeFileSync(file, src);
     const prefs = path.join(dir, "prefs.json"), plist = path.join(dir, "prefs.plist");
     fs.writeFileSync(prefs, JSON.stringify(more.off ? { markChanges: false } : { markChanges: true }));
     spawnSync("plutil", ["-convert", "binary1", "-o", plist, prefs]);
-    const run = spawnSync("bash", [path.join(ROOT, "bin", "spacedown"), file, "--out", out, "--no-open", "--font-mode=" + themes[i % 5]],
+    const run = spawnSync("bash", [path.join(ROOT, "bin", "spacedown"), file, "--out", out, "--no-open", "--font-mode=" + themes[i % 6]],
       { encoding: "utf8", env: Object.assign({}, process.env, { SPACEDOWN_PREFS: plist }) });
     if (run.status !== 0) throw new Error("spacedown failed: " + run.stderr);
     let html = fs.readFileSync(out, "utf8");
@@ -461,10 +462,10 @@ async function pageTest() {
       var els = [].map.call(all, function (e) { var el = e.tagName === "I" ? e.parentElement : e, r;
         if (el.tagName === "TH") el = el.parentElement;
         r = el.getBoundingClientRect();
-        var slide = el.closest(".sd-slide, #footnotes").getBoundingClientRect(), before = getComputedStyle(e.tagName === "TR" ? e.children[0] : e, "::before");
+        var slide = el.closest(".sd-slide, #footnotes"), before = getComputedStyle(e.tagName === "TR" ? e.children[0] : e, "::before");
         var own = el.cloneNode(true);
         own.querySelectorAll(".sd-aside").forEach(function (a) { a.remove(); });
-        return { tag: el.tagName, text: own.textContent.replace(/\\s+/g, " ").trim(), top: r.top, bottom: r.bottom, left: slide.left, word: before.content }; });
+        return { tag: el.tagName, text: own.textContent.replace(/\\s+/g, " ").trim(), top: r.top, bottom: r.bottom, left: slide.getBoundingClientRect().left + parseFloat(getComputedStyle(slide).paddingLeft), word: before.content }; });
       var log = JSON.parse(sessionStorage.getItem("log") || "[]");
       var line = document.querySelector(".sd-line"), link = line && line.querySelector("a"), at = location.href, went = null;
       if (link) {

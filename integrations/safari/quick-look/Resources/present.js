@@ -103,12 +103,7 @@
     // rule changes nothing on the reading page. It sits on html so the toggle needs only
     // the sibling selector, no :has().
     "html{scroll-snap-type:y mandatory}" +
-    ".sd-present-btn{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;" +
-    "border-radius:6px;cursor:pointer;user-select:none;-webkit-user-select:none;" +
-    "background:rgba(128,128,128,.16);color:inherit}" +
-    ".sd-present-btn:hover{background:rgba(128,128,128,.28)}" +
     ".sd-present-btn .sd-present-off{display:none}" +
-    "#sd-present:checked ~ .sd-ql-toolbar .sd-present-btn{background:rgba(128,128,128,.4)}" +
     "#sd-present:checked ~ .sd-ql-toolbar .sd-present-on{display:none}" +
     "#sd-present:checked ~ .sd-ql-toolbar .sd-present-off{display:inline}" +
     ".sd-present-count{display:none;padding:3px 6px;font-variant-numeric:tabular-nums;opacity:.7}" +
@@ -118,8 +113,8 @@
     "margin-left:calc(50% - 50vw);min-height:100vh;padding:7vh 10vw;display:flex;" +
     "flex-direction:column;justify-content:center;font-size:calc(var(--ql-size,18px)*1.6);" +
     "scroll-snap-align:start;scroll-snap-stop:always;overflow-wrap:anywhere}" +
-    "#sd-present:checked ~ .sd-slide:first-of-type{margin-top:-2.2rem}" +
-    "#sd-present:checked ~ .sd-slide:last-of-type{margin-bottom:-4rem}" +
+    "#sd-present:checked ~ .sd-slide:first-of-type{margin-top:calc(var(--ql-above,48px)*-1)}" +
+    "#sd-present:checked ~ .sd-slide:last-of-type{margin-bottom:calc(var(--ql-below,6em)*-1)}" +
     "#sd-present:checked ~ .sd-slide hr{display:none}" +
     "#sd-present:checked ~ .sd-slide h1{font-size:1.7em}" +
     "#sd-present:checked ~ .sd-slide h2{font-size:1.4em}" +
@@ -138,11 +133,6 @@
     // "body > p" measure and rhythm rules (md-style.html, the CLI reading chrome) stop
     // matching. Restore them for slide children while not presenting. Screen only: print
     // drops the measure anyway.
-    "@media screen{" +
-    R + "p," + R + "ul," + R + "ol," + R + "blockquote," + R + "h1," + R + "h2," + R + "h3," +
-    R + "h4," + R + "h5," + R + "h6," + R + "table:not(.sd-wide)," + R + "hr{max-width:var(--sd-measure)}" +
-    R + "hr{margin-left:0}" + R + "h2{margin-top:32px}" + R + "ul," + R + "ol{margin-bottom:16px}" +
-    "}" +
     "@media screen and (max-width:600px){" +
     R + "table:not(.sd-frontmatter){display:block;overflow-x:auto;max-width:100%}" +
     "}";
@@ -160,7 +150,7 @@
     box = doc.createElement("input");
     box.setAttribute("type", "checkbox");
     box.setAttribute("id", BOX_ID);
-    box.setAttribute("hidden", "");
+    box.setAttribute("class", "sd-switch");
     box.id = BOX_ID;
     doc.body.insertBefore(box, doc.body.firstChild || null);
     return box;
@@ -235,7 +225,7 @@
     transform: function (html, cfg) { return wrap(html); },
 
     controls: function (cfg) {
-      return '<input type="checkbox" id="' + BOX_ID + '" hidden>';
+      return '<input type="checkbox" id="' + BOX_ID + '" class="sd-switch" aria-label="Present">';
     },
 
     toolbar: function (cfg) {
