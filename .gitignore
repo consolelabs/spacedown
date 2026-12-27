@@ -43,3 +43,7 @@ __pycache__/
 .cursor/
 .gemini/
 # END repokit local agent files
+
+# The web page: its source is tracked, its build is not.
+!web/src/*.html
+web/dist/
