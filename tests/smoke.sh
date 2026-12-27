@@ -1841,13 +1841,13 @@ else
 | Đo tiền tố ở 10.3k | 14,905 ms lạnh, 3,392 ms ấm, dùng lại 8,191 | đo |
 | Decode token/giây ở 1.07k, 8.8k, 36.6k | 79.83, 75.92, 56.58 | đo, mỗi điểm một lần |
 | Prefill token/giây ở cùng các cỡ | 797.5, 720.8, 534.4 | đo |
-| Cấu hình server | `OLLAMA_NUM_PARALLEL` 1, kiểu KV chưa đặt | đo |
+| Cấu hình server | `OLLAMA_NUM_PARALLEL_REQUESTS_FOR_EACH_MODEL` 1, kiểu KV chưa đặt | đo |
 MD
   # A narrow window: the table does not fit there even when it may take the whole window.
   set +e
   shot_out=$("$SPACEDOWN" "${TMP}/shot-cell.md" --out "${TMP}/shot-cell.html" --shot "${TMP}/shot-cell.png" --shot-width 420 2>&1); shot_rc=$?
   set -e
-  if [[ $shot_rc -eq 0 && "$shot_out" == *'WARN wide table #1: '*'widest unbreakable cell row 10 col 2: "OLLAMA_NUM_PARALLEL 1'*'(inline code)'* ]]; then
+  if [[ $shot_rc -eq 0 && "$shot_out" == *'WARN wide table #1: '*'widest unbreakable cell row 10 col 2: "OLLAMA_NUM_PARALLEL'*'(inline code)'* ]]; then
     ok "the wide-table WARN names the cell with the widest unbreakable run (row 10 col 2, inline code)"
   else
     no "--shot wide cell: rc=$shot_rc out=$shot_out"

@@ -661,8 +661,10 @@
   }
 
   // keepNamed: leave a named entity sanDecode did not know (&eacute;) for the browser to
-  // decode, so text attributes read right. URL attributes escape every & instead, so the
-  // browser reads exactly the value sanUrl checked.
+  // decode, so text attributes read right. The attributes of SAN_JUDGED escape every & instead,
+  // so the browser reads exactly the value that was checked: &Tab; in a class stays five letters
+  // and does not become the space before a second name.
+  var SAN_JUDGED = sanTable({ href: 1, src: 1, "class": 1, id: 1 });
   function sanAttrEsc(s, keepNamed) {
     return s.replace(keepNamed ? /&(?![A-Za-z][A-Za-z0-9]*;)/g : /&/g, "&amp;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -736,7 +738,7 @@
       if (name === "href" && !sanUrl(v, false)) continue;
       if (name === "src" && !sanUrl(v, true)) continue;
       if (signs) v = v.replace(/^[\x00-\x20]+/, "").replace(/[\x01-\x05]/g, function (c) { return "%0" + c.charCodeAt(0); });
-      out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, name !== "href" && name !== "src") + '"';
+      out += attrs[j][1] === null ? " " + name + '=""' : " " + name + '="' + sanAttrEsc(v, !SAN_JUDGED[name]) + '"';
     }
     return out + ">";
   }

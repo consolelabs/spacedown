@@ -28,6 +28,7 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 ### Fixed
 
 - The blue bar beside a new list item stands in the margin. It was on top of the dash.
+- A document cannot give its own parts the names Spacedown uses for its page, also when a space in the name is written as `&Tab;` or `&NewLine;`.
 - X-ray and Present stand beside the toolbar of the page in your browser. They were behind it.
 
 ## [1.5.0] - 2026-12-27

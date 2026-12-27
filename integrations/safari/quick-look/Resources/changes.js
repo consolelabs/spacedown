@@ -92,7 +92,7 @@
   // The passages of html, in order: { print, n, tag, attrs, at, inside, own, end, lists, quotes }.
   //   n        which start tag of a passage element it is, to find it again in a live page
   //   at, end  the element; inside: after its start tag; own: where its own text ends
-  //   lists, quotes  how many of them it stands in
+  //   lists, quotes  how many of them it stands in; a list with numbers counts 1.1, as it is wider
   // A list item is one passage, with its first paragraph. A block further down in the item
   // (a paragraph, code, an inner list) is not part of it. All text in a table row is the row.
   // The label of a callout ("Note") belongs to the first passage of the callout.
@@ -116,7 +116,7 @@
         p.end = end;
         if (!p.own) p.own = at;
       }
-      if (o.tag === "ul" || o.tag === "ol") lists--;
+      if (o.tag === "ul" || o.tag === "ol") lists -= o.tag === "ol" ? 11 : 10;
       if (o.tag === "blockquote") { quotes--; label = null; }
     }
     // Close the last open tag of this name, and what is still open in it.
@@ -186,7 +186,7 @@
       var firstParagraph = item && !up.own && tag === "p" && !/\S/.test(up.text);
       if (item && !up.own && !firstParagraph) up.own = at;
       if (BOX[tag]) {
-        if (tag === "ul" || tag === "ol") lists++;
+        if (tag === "ul" || tag === "ol") lists += tag === "ol" ? 11 : 10;
         if (tag === "blockquote") quotes++;
         start(tag, -1, null);
         continue;
@@ -200,7 +200,7 @@
         up.tag = tag; up.attrs = attrs; up.n = n; up.at = at; up.inside = from;
       } else if (!up || item) {
         passage = { n: n, tag: tag, attrs: attrs, at: at, inside: from, own: 0, end: 0,
-          lists: lists, quotes: quotes, text: "", label: "" };
+          lists: lists / 10, quotes: quotes, text: "", label: "" };
         if (label) { passage.label = label.text; label.text = ""; label = null; }
         else if (tag === "p" && /\sclass="sd-callout-head"/.test(attrs)) label = passage;
         all.push(passage);
@@ -333,11 +333,11 @@
   function previewCss(fresh) {
     var depths = {};
     fresh.forEach(function (p) { depths[p.lists + "-" + p.quotes] = p; });
-    // The indents of ql-reading.css: a list 1.5em, a quote 1.15em and its line. In rem, because the
+    // The indents of ql-reading.css: a list --ql-list, one with numbers 1.1 of it, a quote 1.15em and its line. In rem, because the
     // bar has a letter size of 1px.
     var indents = Object.keys(depths).map(function (key) {
       var p = depths[key];
-      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * 1.5rem + " + p.quotes + " * (1.15rem + 2px))}";
+      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * var(--ql-list) * 1rem + " + p.quotes + " * (1.15rem + 2px))}";
     }).join("");
     return [COLOURS, JUMP, indents, WORD,
       "[data-sd-new]:not(tr),tr[data-sd-new]>:first-child{position:relative}",

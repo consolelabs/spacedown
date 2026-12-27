@@ -1,6 +1,6 @@
 # Release 1.6.0
 
-What is still open stands under "Not shown yet".
+What is open stands under "Not shown".
 
 ## Part 1: one style sheet for the preview and the browser page, and the theme `magazine`
 
@@ -154,6 +154,64 @@ Output:
 
 Verdict: PASS. The app is smaller and the time is the same.
 
-## Not shown yet
+## Part 6: macOS 27.3.1
 
-macOS 27.3.1, with the explained words at the corners of a small window.
+The app of this branch in a second test machine with macOS 27.3.1, dark. A window made so small that the explained word stands at its lower right corner, the place that hung an early version of 1.5 for good.
+
+Command: the pointer onto two such words and away again, 14 times each, then `ps axo %cpu,comm`
+Exit: 0
+Output:
+```text
+28 times on a word: the box with the meaning shows, also after the last one
+com.apple.WebKit.WebContent  0.0 %
+SpacedownQL                  0.0 %
+```
+
+Verdict: PASS. The three dots stand in the corner there too.
+
+## Part 7: what the check of the pull request found, and a hole in the cleaning
+
+The runs of `test-changes.js` and of the smoke section `shot` in part 2 had found no browser and were skipped. With a browser they were red:
+
+- The bar beside a new passage in a numbered list stood 2.7 points too far in, and in a narrow window every list moved it. The indent of a list is one measure now, `--ql-list`, and the bar counts with it. The test looks at a narrow window too.
+- The table that is too wide for a narrow window fits now, so the test of the warning has a longer word that cannot break.
+
+And from a review: `class="x&amp;Tab;sd-w-file"` passed the cleaning as one harmless name, and the browser read two, the second one ours. A class and an id are written now so that the browser reads what was judged.
+
+Command: `node integrations/safari/quick-look/test-changes.js` and `bash tests/smoke.sh --only shot` with a browser in the test machine, `node integrations/safari/quick-look/test-sanitize.js`
+Exit: 0 for each
+Output:
+```text
+changes: PASS
+smoke: all 9 passed
+sanitize: PASS
+```
+
+Verdict: PASS.
+
+### Negative control: each repair taken out, in a copy
+
+Command: `node integrations/safari/quick-look/test-changes.js` with the old indents, then `node integrations/safari/quick-look/test-sanitize.js` with named entities kept in a class and an id
+Exit: 1 for each
+Output:
+```text
+exit 1
+  FAIL: depth: lists and quotes around a passage are counted
+  FAIL: in a narrow window each bar is 18 out too
+  FAIL: ia: every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off
+  FAIL: tm: every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off
+  FAIL: paper: every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off
+  FAIL: read: every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off
+  FAIL: mono: every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off
+changes: 7 FAILED
+  FAIL: no space of any spelling brings one of our names into a class
+  FAIL: an id reads in the browser as it was judged
+sanitize: FAIL (2)
+```
+
+Verdict: RED, as expected.
+
+## Not shown
+
+- In a window under 600 points a new row of a table has no bar: the table scrolls in its own box there and hides it. It was so in 1.5.0.
+- macOS 13 to 26 and an Intel Mac.

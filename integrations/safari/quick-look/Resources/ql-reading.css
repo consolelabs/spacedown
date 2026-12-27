@@ -23,6 +23,7 @@
   --ql-mono-font: "iA Writer Mono V", "iA Writer Mono S", "SD Diagram Fallback", ui-monospace, "SF Mono", Menlo, monospace;
   --ql-size: 18px;
   --ql-scale: 1;             /* size of the text beside --ql-size */
+  --ql-list: 1.5;            /* indent of a list, in letters */
   --ql-leading: 1.62;
   --ql-weight: 420;
   --ql-words: 0;             /* space added between words */
@@ -101,8 +102,8 @@ h4, h5, h6 { font-weight: 500; }
 
 /* ---- Lists: the sign stands in the margin of the item, wrapped lines share one edge ---- */
 
-ul, ol { padding-left: 1.5em; }
-ol { padding-left: 1.65em; }
+ul { padding-left: calc(var(--ql-list) * 1em); }      /* changes.js counts with the same measure */
+ol { padding-left: calc(var(--ql-list) * 1.1em); }
 li { margin: .32em 0; }
 li > :is(ul, ol):is(*, :first-child) { margin: .32em 0; }
 li > p { margin-bottom: .5em; }
@@ -213,9 +214,8 @@ table.sd-data td:first-child { font-weight: 600; width: 32%; }
 
 @media screen { html { hanging-punctuation: first; } }
 @media screen and (max-width: 600px) {
-  :root { --ql-scale: .95; --ql-above: 3.4rem; --ql-below: 4.5rem; }
+  :root { --ql-scale: .95; --ql-list: 1.3; --ql-above: 3.4rem; --ql-below: 4.5rem; }
   body { padding-left: 22px; padding-right: 22px; }
-  ul, ol { padding-left: 1.3em; }
   pre:not(.hljs) { padding: .95em 1em; font-size: .78em; }
   table:not(.sd-frontmatter) { font-size: .8em; }
   table :is(th, td):not(:last-child) { padding-right: .8em; }

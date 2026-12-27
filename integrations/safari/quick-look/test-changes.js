@@ -110,7 +110,7 @@ console.log("passages (G1, G2, G8)");
     const r = reader(), run = (w) => "x\n\ny\n\n<" + t + ">" + w + "</" + t + ">\n"; r.open(run("a"), 0); return r.open(run("b"), 1).changes.count === 1; }));
   check("depth: lists and quotes around a passage are counted", (() => {
     const r = reader(), run = (w) => "x\n\ny\n\nz\n\n- a\n  1. b\n     - " + w + "\n\n> > " + w + "\n>\n> - " + w + "\n"; r.open(run("a1"), 0);
-    return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["3-0", "0-2", "1-1"]); })());
+    return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["3.1-0", "0-2", "1-1"]); })());
   check("an empty document, and one with no passage", same(after("", ""), []) && same(after("<div>a</div>", "<div>b</div>"), []));
 }
 
@@ -335,10 +335,10 @@ function findBrowser() {
 }
 
 // Run one headless browser until the page has written PROBE<base64 JSON>END; null when it never does.
-async function browse(browser, dir, page) {
+async function browse(browser, dir, page, width = 820) {
   const dom = await new Promise((done) => {
     const child = spawn(browser, ["--headless=new", "--user-data-dir=" + path.join(dir, "profile"), "--disable-gpu", "--no-first-run",
-      "--window-size=820,900", "--virtual-time-budget=20000", "--dump-dom", "file://" + path.join(dir, page)], { stdio: ["ignore", "pipe", "ignore"] });
+      `--window-size=${width},900`, "--virtual-time-budget=20000", "--dump-dom", "file://" + path.join(dir, page)], { stdio: ["ignore", "pipe", "ignore"] });
     let text = "";
     const stop = () => { clearTimeout(timer); child.kill("SIGKILL"); done(text); };
     const timer = setTimeout(stop, 45000);
@@ -401,8 +401,9 @@ async function panelTest() {
     });
     ${PROBE("JSON.stringify(log)")}
   }); var PLAIN = ${JSON.stringify(plain.chrome + out.top + plain.body).replace(/</g, "\\u003c")};</script></body></html>`);
-  const log = await browse(browser, dir, "panel.html");
+  const log = await browse(browser, dir, "panel.html"), narrow = await browse(browser, dir, "panel.html", 500);
   cleanUp(dir);
+  check("in a narrow window each bar is 18 out too", !!narrow && Object.values(narrow).every((one) => one.bars.length === 10 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6)), narrow && JSON.stringify(narrow.ia.bars.map((b) => [b.tag, b.out, b.cut])));
   check("the browser measured five themes", !!log && Object.keys(log).length === 5);
   if (!log) return;
   for (const [theme, one] of Object.entries(log)) {
