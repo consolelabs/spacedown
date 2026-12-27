@@ -418,7 +418,7 @@
   function lineCss() {
     return ".sd-line{margin:0 0 1.9em;font-size:.76em;line-height:1.6;" +
       "color:var(--ql-ink-soft);font-variant-numeric:tabular-nums}.sd-line[hidden]{display:none}" +
-      ".sd-line a{color:var(--sd-new,inherit)!important;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
+      ".sd-line a{color:inherit;text-decoration:none}.sd-line a:hover{text-decoration:underline}" +
       "#sd-present:checked~.sd-top .sd-line{display:none}@media print{.sd-line{display:none}}";
   }
 

@@ -323,7 +323,7 @@
   var LIGHT = "--sd-new:color-mix(in srgb,#1f7ae0 62%,var(--ql-ink))", DARK = LIGHT.replace("#1f7ae0", "#6cb2ff");
   var COLOURS = ":root{" + LIGHT + "}" +
     '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + DARK + "}}" +
-    ':root[data-sd-appearance="dark"]{' + DARK + "}";
+    ':root[data-sd-appearance="dark"]{' + DARK + "}p.sd-line a{color:var(--sd-new)}";
   // The jump from the line on top must not end under the toolbar.
   var JUMP = '[data-sd-new],[id^="sd-new"]{scroll-margin-top:4rem}';
 
@@ -333,10 +333,11 @@
   function previewCss(fresh) {
     var depths = {};
     fresh.forEach(function (p) { depths[p.lists + "-" + p.quotes] = p; });
-    // The indents of ql-reading.css: a list 1.5em, a quote 1.15em and its line.
+    // The indents of ql-reading.css: a list 1.5em, a quote 1.15em and its line. In rem, because the
+    // bar has a letter size of 1px.
     var indents = Object.keys(depths).map(function (key) {
       var p = depths[key];
-      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * 1.5em + " + p.quotes + " * (1.15em + 2px))}";
+      return '[data-sd-new="' + key + '"]{--sd-new-in:calc(' + p.lists + " * 1.5rem + " + p.quotes + " * (1.15rem + 2px))}";
     }).join("");
     return [COLOURS, JUMP, indents, WORD,
       "[data-sd-new]:not(tr),tr[data-sd-new]>:first-child{position:relative}",

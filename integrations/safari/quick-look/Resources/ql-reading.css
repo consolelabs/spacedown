@@ -151,8 +151,8 @@ thead th {
 :is(th, td):last-child:not(.sd-bar) { padding-right: 0; }
 table:has(td.sd-bar:last-child) th:last-child { padding-right: 1em; }
 tbody { border: 0; }
-table:not(.sd-frontmatter) tbody tr td { border: 0; background: none; border-radius: 0; }
-table:not(.sd-frontmatter) tbody tr + tr td { border-top: 1px solid var(--ql-rule); }
+table:not(.sd-frontmatter) tbody tr:nth-child(n) td { border: 0; background: none; border-radius: 0; }
+table:not(.sd-frontmatter) tbody tr + tr:nth-child(n) td { border-top: 1px solid var(--ql-rule); }
 /* An empty header row only marks where the table starts. */
 thead:not(:has(th:not(:empty))) { display: none; }
 /* Marks of ql-render.js: a date or an id stays on one line, a label gets two, and a table with
