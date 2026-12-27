@@ -89,15 +89,18 @@ self.SpacedownArticle = (function () {
   // The buttons of the site above the story: "Share Save Print".
   var BUTTONS = /^(?:(?:share|save|print|tweet|email|listen|copy link|(?:\d+ )?comments?|chia s\u1ebb|l\u01b0u|in b\u00e0i|b\u00ecnh lu\u1eadn)[\s|\u00b7,]*)+$/i;
 
+  // A counter, or the clock of the site: the date stands above the title already.
+  var COUNT = /^\d{1,5}$/, CLOCK = /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}[ ,:\d]*(GMT ?[+-]\d+)?$/;
+
   // What Defuddle's Markdown has and our page does not know, or does not want.
-  function tidy(text, title) {
+  function tidy(text, title, day) {
     var notes = [];
     text = text.replace(/^\[\^([^\]\s]+)\]: /gm, function (_, id) { notes.push(id); return (notes.length === 1 ? "---\n\n" : "") + notes.length + ". "; });
     if (notes.length) text = text.replace(/```[\s\S]*?```|`[^`\n]*`|\[\^([^\]\s]+)\]/g, function (all, id) { return notes.indexOf(id) < 0 ? all : "<sup>" + (notes.indexOf(id) + 1) + "</sup>"; });
     text = text.replace(/^(advertisement|qu\u1ea3ng c\u00e1o)$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
     var first = /^#{1,6} (.+)\n/.exec(text);
     if (first && oneLine(first[1]).toLowerCase() === title.toLowerCase()) text = text.slice(first[0].length).trim();
-    text = text.split("\n\n").filter(function (part, i) { return i > 2 || !BUTTONS.test(part.trim()); }).join("\n\n");
+    text = text.split("\n\n").filter(function (part, i) { part = part.trim(); return i > 2 || !(BUTTONS.test(part) || COUNT.test(part) || day && CLOCK.test(part)); }).join("\n\n");
     return "# " + literal(title) + "\n\n" + text + "\n";
   }
 
@@ -118,10 +121,10 @@ self.SpacedownArticle = (function () {
     var author = oneLine(found.author).slice(0, 80), site = oneLine(found.site) || location.host.replace(/^www\./, ""), day = date(found.published);
     // An article of Wikipedia has the date of its first draft, years ago.
     if (/(^|\.)wikipedia\.org$/.test(location.host)) day = "";
-    var text = tidy(found.contentMarkdown || "", title);
+    var text = tidy(found.contentMarkdown || "", title, day);
     return {
       name: title, text: text, base: location.href, known: known, sizes: sizes, captions: captions,
-      by: [author !== site && author, longDate(day), site].filter(Boolean).map(whole).join(" \u00b7 "),
+      by: [site.toLowerCase().indexOf(author.toLowerCase()) < 0 && author, longDate(day), site].filter(Boolean).map(whole).join(" \u00b7 "),
       file: { name: fileName(title), text: frontMatter({ title: title, address: location.href, author: author, date: day }) + text }
     };
   }

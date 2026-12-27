@@ -22,7 +22,7 @@ const LIVELY = `<script>let n = 0; setInterval(() => { const d = document.create
 const page = (head, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`;
 const ARTICLE = page(`<title>Three days on the island | Travel</title><meta property="og:site_name" content="Travel Magazine"><meta name="author" content="Lan Pham"><meta property="article:published_time" content="2026-05-04T08:00:00Z">
   <style>* { color: red !important; } html { font-size: 62.5%; } dialog, spacedown-page { display: none !important; }</style>`,
-`<header><nav><a href="/a">Beaches</a> <a href="/b">Hotels</a></nav></header><article><h1>Three days on the island</h1><p>Share &nbsp; Save</p><img src="/bay.png" width="600" height="400" alt="The bay"><p>The <a href="/ferry">ferry</a> has a <b>name</b>.</p>${PROSE}</article><aside class="sidebar">BUY NOW</aside>${LIVELY}`);
+`<header><nav><a href="/a">Beaches</a> <a href="/b">Hotels</a></nav></header><article><h1>Three days on the island</h1><p>Share &nbsp; Save</p><p>0</p><p>04/05/2026 08:00 GMT+7</p><img src="/bay.png" width="600" height="400" alt="The bay"><p>The <a href="/ferry">ferry</a> has a <b>name</b>.</p>${PROSE}</article><aside class="sidebar">BUY NOW</aside>${LIVELY}`);
 const LIST = page("<title>Front page</title>", `<ul>${'<li><a href="/x">A headline that leads somewhere else, and is quite long for a link</a></li>'.repeat(40)}</ul>`);
 
 // Three articles that attack. __pwned and /leak-* as in web/test/hostile.js.
@@ -133,7 +133,7 @@ for (const at of ["/story", "/strict"]) test("an article " + at + ": the main pa
   const before = await p.site(`[${HTML}, scrollY].join()`);
   assert(await p.read(), "it did not open");
   await wait(400);
-  const got = await p.ours("const h = root.querySelector('.sd-slide h1'), t = root.querySelector('html').textContent; return { title: h.textContent, by: root.querySelector('.sd-w-by').textContent.replace(/\u00a0/g, ' '), red: getComputedStyle(h).color, size: parseFloat(getComputedStyle(root.querySelector('.sd-slide p')).fontSize), wide: root.querySelector('body').getBoundingClientRect().width, noise: /Share|BUY NOW|SUBSCRIBE|Beaches/.test(t), img: root.querySelector('.sd-slide img').naturalWidth, link: root.querySelector('.sd-slide a').href, top: root.elementFromPoint(550, 400) !== null }");
+  const got = await p.ours("const h = root.querySelector('.sd-slide h1'), t = root.querySelector('html').textContent; return { title: h.textContent, by: root.querySelector('.sd-w-by').textContent.replace(/\u00a0/g, ' '), red: getComputedStyle(h).color, size: parseFloat(getComputedStyle(root.querySelector('.sd-slide p')).fontSize), wide: root.querySelector('body').getBoundingClientRect().width, noise: /Share|GMT|BUY NOW|SUBSCRIBE|Beaches/.test(t), img: root.querySelector('.sd-slide img').naturalWidth, link: root.querySelector('.sd-slide a').href, top: root.elementFromPoint(550, 400) !== null }");
   assert.deepStrictEqual({ ...got, size: got.size > 14 && got.size < 22, wide: got.wide > 500 && got.wide < 900 }, { title: "Three days on the island", by: "Lan Pham \u00b7 May 4, 2026 \u00b7 Travel Magazine", red: got.red, size: true, wide: true, noise: false, img: 1, link: s.url + "/ferry", top: true });
   assert.notStrictEqual(got.red, "rgb(255, 0, 0)");
   assert.strictEqual(await p.site("document.elementFromPoint(550, 400).localName"), "spacedown-page");
