@@ -23,6 +23,8 @@ const WORKER_POLICY = "default-src 'none'; script-src 'self'";
 
 // The rest of the site forbids every script with a policy of its own. Two policies would both
 // count, so each block first takes off (!) what an earlier block set.
+// "no-transform" keeps Cloudflare from writing its statistics script into the page. It also turns
+// compression off, so it stands on the page alone, not on the engine. The rest is the usual caching.
 function headers(at) {
   return `${at}*
   ! Content-Security-Policy
@@ -34,6 +36,9 @@ function headers(at) {
 ${at}worker.js
   ! Content-Security-Policy
   Content-Security-Policy: ${WORKER_POLICY}
+${at}
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 `;
 }
 
@@ -88,6 +93,7 @@ function build(out, at = "/read/") {
 
   write("engine.js", engine());
   write("pele.js", read(CORE + "pele.global.js"));
+  for (const [file, icon] of [["icon.png", "favicon-32.png"], ["touch-icon.png", "apple-touch-icon.png"]]) fs.copyFileSync(path.join(ROOT, "site/assets", icon), path.join(dir, file));
   write("page.css", pageCss());
   for (const file of ["app.js", "document.js", "worker.js", "shell.css"]) write(file, read("web/src/" + file));
   write("index.html", read("web/src/index.html").replace("<!-- styles -->", '<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="shell.css">'));

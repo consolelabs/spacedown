@@ -68,7 +68,7 @@ function build(out) {
       .replace("everything the page of Spacedown loads", "everything in this extension")
       .replace("index.html, app.js, document.js, worker.js, shell.css and its parts of engine.js and page.css", "every file of this extension that is not named below")
       .replace("web/README.md there", "node web/extension/build.js there").replace(/page\.css/g, "style.js") +
-      `\n${line}\ndefuddle.js: Defuddle, and what it is built from. https://github.com/kepano/defuddle\n${line}\n\n` + fs.readFileSync(path.join(VENDOR, "licenses.txt"), "utf8"));
+      `\n${line}\ndefuddle.js: Defuddle, and what it is built from. https://github.com/kepano/defuddle\n${line}\n\n` + fs.readFileSync(path.join(VENDOR, "licenses.txt"), "utf8").replace(/ +private-data: allow .*$/gm, ""));
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   return out;
 }
