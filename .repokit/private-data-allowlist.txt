@@ -1,2 +1,5 @@
 # A vendored library that names its author in its license line.
 integrations/safari/quick-look/Resources/highlight.min.js
+
+# The license text of a library in the browser extension, unchanged: it names an author.
+web/extension/vendor/licenses.txt
