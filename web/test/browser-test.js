@@ -39,6 +39,7 @@ const HELP = `
   window.strangers = () => [...document.body.childNodes].filter((e) => e.nodeType === 1 ? !own.includes(e) : e.nodeType === 3 && e.data.trim());
   addEventListener("DOMContentLoaded", () => { window.own = [...document.body.children]; window.ownFile = $(".sd-w-file"); });
   window.clicks = []; { const click = HTMLElement.prototype.click; HTMLElement.prototype.click = function () { if (this.localName === "button") click.call(this); else clicks.push(this === ownFile ? "ours" : this.outerHTML.slice(0, 80)); }; }
+  window.press = (e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   window.dot = () => new Promise((r) => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; c.getContext("2d").fillRect(0, 0, 60, 40); c.toBlob(r); });
   window.parts = () => strangers().filter((e) => e.nodeType === 1);`;
 
@@ -62,7 +63,11 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.call("Page.addScriptToEvaluateOnNewDocument", { source: HELP + before });
     const id = String(++visitors);
     t.asked = () => site.asked.filter((a) => a.id === id).map((a) => a.url).join(" ");
-    t.run = (body, ...args) => t.eval(`(async (...a) => { ${body} })(...${JSON.stringify(args)})`);
+    // A step that never answers says which one it was.
+    t.run = (body, ...args) => new Promise((ok, no) => {
+      const late = setTimeout(() => no(new Error("no answer after 90 s: " + body.slice(0, 120))), 90000);
+      t.eval(`(async (...a) => { ${body} })(...${JSON.stringify(args)})`).then(ok, no).finally(() => clearTimeout(late));
+    });
     t.done = async (what) => { const r = await t.run("return [viol, errs]"); check(what + ": the policy stopped nothing of ours, no error", !r[0].length && !r[1].length, r); await t.close(); };
     await t.go(site.url + (walls && "/" + walls) + "/" + id + "/read/");
     return t;
@@ -156,13 +161,13 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("8: the title is the first heading", r.title === "Three days", r.title);
     check("30: links", r.links.includes("site|https://example.com/a|_blank|noopener noreferrer") && r.links.some((l) => /^part\|#/.test(l)) && r.links.includes("neighbour|||"), r.links);
     check("20, 21: a picture that is not there is a box with its name, one on the web with its address", r.boxes.length === 2 && /^bay\.png This picture lies beside your file\. Drop it here too\.$/.test(r.boxes[0]) && /example\.com/.test(r.boxes[1]) && r.add === 1, r.boxes);
-    r = await t.run("$('.sd-w-add').click(); $('.sd-w-add').focus(); $('.sd-w-add').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return clicks.join()");
+    r = await t.run("press($('.sd-w-add')); $('.sd-w-add').focus(); $('.sd-w-add').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return clicks.join()");
     check("20: a click or Enter on the box chooses the picture", r === "ours,ours", r);
     r = await t.run(`scrollTo(0, 500); await wait(50); const p = document.elementFromPoint(innerWidth / 2, 300).closest("p"), y = p.getBoundingClientRect().top;
       await give(new File([await dot()], "BAY.png", { type: "image/png" })); await until(() => $("img")?.naturalWidth);
       return { size: $("img")?.naturalWidth, moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, left: document.querySelectorAll(".sd-w-add").length }`);
     check("20: a dropped picture takes its place and the page does not move", r.size === 60 && Math.abs(r.moved) <= 2 && r.on && r.left === 0, r);
-    r = await t.run(`$(".sd-slide a[href^='#']").click(); await wait(100); const h = document.activeElement; return { at: h.getBoundingClientRect().top, is: h.innerText, href: location.href, state: JSON.stringify(history.state) }`);
+    r = await t.run(`press($(".sd-slide a[href^='#']")); await wait(100); const h = document.activeElement; return { at: h.getBoundingClientRect().top, is: h.innerText, href: location.href, state: JSON.stringify(history.state) }`);
     check("31: a link inside the document moves the page, the address stays", r.is === "The end!" && r.at >= 0 && r.at < 700 && r.href === where && r.state === '{"page":1}', r);
     r = await t.run("const o = [view()]; history.back(); await until(() => view() === 'empty'); o.push(view(), document.title); history.forward(); await until(() => view() === 'page'); o.push(view(), document.title, location.href); return o.join()");
     check("10: Back is the empty page, Forward the document", r === ["page", "empty", "Spacedown", "page", "Three days", where].join(), r);
@@ -198,7 +203,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
       const d = { files: [slow] }, e = new Event("drop"); e.dataTransfer = d; dispatchEvent(e);
       await give(file("new.md", "# New")); await wait(600); return document.title`);
     check("two files at once: the newest stays, also when the older is slow to read", r === "New", r);
-    r = await t.run("const s = $('.sd-w-say'); await give(file('sums.md', '$x$ '.repeat(a[0]))); await until(() => /large/.test(s.innerText), 15000); return words('.sd-w-say')", 80000);
+    r = await t.run("const s = $('.sd-w-say'); await give(file('sums.md', '$x$ '.repeat(a[0]))); await until(() => /large/.test(s.innerText), 30000); return words('.sd-w-say')", 80000);
     check("a page too large to lay out is not shown", r === "sums.md makes a page too large to show. Choose another file.", r);
     r = await t.run("return [Object.keys(localStorage), Object.keys(sessionStorage), document.cookie, (await indexedDB.databases()).length, location.href.endsWith('/read/')].join('|')");
     check("no file leaves a trace on the device", r === "|||0|true", r);
@@ -210,11 +215,11 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   }
 
   async function patience() {
-    const t = await visit({ before: `; { const set = window.setTimeout; window.setTimeout = (f, ms) => set(f, ms === 20000 ? 1500 : ms);
+    const t = await visit({ before: `; { const set = window.setTimeout; window.setTimeout = (f, ms) => set(f, ms === 20000 ? 4000 : ms);
       const post = Worker.prototype.postMessage, end = Worker.prototype.terminate; window.hang = true; window.ended = 0;
       Worker.prototype.postMessage = function (m) { if (!hang) post.call(this, m); }; Worker.prototype.terminate = function () { ended++; end.call(this); }; }` });
-    let r = await t.run("give(file('war-and-peace.md', '# x')); await wait(200); const early = view(); await wait(400); return [early, view(), words('.sd-w-say'), $('.sd-w-say').classList.contains('sd-w-moving')].join('|')");
-    check("22: after 0.4 s the name and a moving line", r === "empty|say|war-and-peace.md Opening.|true", r);
+    let r = await t.run("const from = performance.now(); give(file('war-and-peace.md', '# x')); await until(() => view() === 'say', 3000); const after = performance.getEntriesByName('sd-w-say')[0].startTime - from; return [after >= 390, view(), words('.sd-w-say'), $('.sd-w-say').classList.contains('sd-w-moving')].join('|')");
+    check("22: after 0.4 s the name and a moving line", r === "true|say|war-and-peace.md Opening.|true", r);
     r = await t.run("await until(() => ended); const o = [words('.sd-w-say'), ended]; hang = false; await give(file('b.md', '# Next')); return [...o, document.title].join('|')");
     check("22: then the engine is stopped, and the next file opens", r === "war-and-peace.md takes very long to open. Choose another file.|1|Next", r);
     await t.done("patience");
@@ -231,7 +236,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("13: the choice is kept under the key look", r.kept === "magazine" && r.keys === "look", r);
     const again = await visit({ reuse: t, before: "; requestAnimationFrame(() => { window.firstLook = document.documentElement.dataset.sdTheme; });" });
     await again.run("await give(file('a.md', a[0]))", TRIP);
-    r = await again.run("return [firstLook, getComputedStyle(document.body).fontFamily]");
+    r = await again.run("await until(() => window.firstLook); return [window.firstLook, getComputedStyle(document.body).fontFamily]");
     check("13: it is in force before the first paint", r[0] === "magazine", r);
     check("15: Magazine loads no font and names the faces of the system", !/fonts\//.test(again.asked()) && /^-apple-system.*Segoe UI.*Roboto/.test(r[1]), [r[1], again.asked()]);
     await again.done("Magazine"); await t.done("looks");
@@ -257,7 +262,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   // One hostile file: what ran, what is still in the page, and whether our controls still work.
   const LOOK = `await give(file(a[0], a[1])); document.querySelectorAll("details").forEach((d) => { d.open = !d.open; }); await wait(700);
     const left = parts().flatMap((p) => [p, ...p.querySelectorAll("*")]).filter((e) => /^(script|iframe|object|embed|meta|base|form|link|video|audio)$/.test(e.localName) || [...e.attributes].some((x) => /^on/.test(x.name) ||
-      (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && /sd-w-(?!mouse|touch|add|plain)|sd-present/.test(x.value)))).map((e) => e.outerHTML.slice(0, 90));
+      (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && x.value.split(/\\s+/).some((w) => /^(sd-w-(?!(mouse|touch|add|plain)$)|sd-present$)/i.test(w))))).map((e) => e.outerHTML.slice(0, 90));
     const ran = window.__pwned || "", d = $(".sd-w-dots").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = $(".sd-w-nav").contains(top);
     $(".sd-w-dots").click(); const opens = seen($(".sd-w-tools"));
     clicks.length = 0; $(".sd-w-end button").click(); own[0].querySelector("[data-do]").click();

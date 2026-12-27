@@ -80,6 +80,30 @@ Verdict: RED, as expected
 
 The test keeps a control of its own: with the cleaning and the policy both off, the attacks run and requests leave.
 
+## After the review
+
+The review found two holes. A class such as `x&amp;Tab;sd-w-file` passed the cleaning and became the name of our file input, so "Open another file" clicked a link of the document. And `</section>` put loose words of a document into the page, where they stayed after the next file and after Back. The page now takes our names off every part of a document, holds its file input from the start, puts loose words into an element, and removes everything of a document when the next one opens or on Back. Also: the newest of two files wins, and a page over 30 million letters of HTML is not laid out. Both attacks and their relatives are `web/test/hostile/11-names.md` and `12-loose-words.md`.
+
+```
+Command: node web/test/browser-test.js     (in the test machine, with the cleaning of the engine not mended yet)
+Exit: 0
+Output: web page: all 68 passed
+Verdict: PASS
+```
+
+```
+Command: node web/test/browser-test.js     (in the test machine, the attacks only)
+Exit: 0 (green before the mutation)
+Mutation: app.js, document.js and worker.js as they were before the mend
+Exit: 1 (under the mutation)
+Output: FAIL  32: all walls: ... 11-names.md: clicked <a class="x sd-w-file" href="https://evil.example/read/" target="_blank" ...
+        01 to 12: words of the document are still in the page after Back
+        web page: 2 of 6 FAILED
+Restore: the files of this branch
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
+
 ## Reproduce
 
 ```bash
