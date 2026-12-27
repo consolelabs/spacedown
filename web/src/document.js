@@ -168,11 +168,23 @@ window.SpacedownDocument = function (end, host) {
   function jump(href) {
     var id = href.slice(1);
     try { id = decodeURIComponent(id); } catch (e) { /* as it is written */ }
-    var to = id && document.getElementById(id);
+    var to = id && (document.getElementById(id) || heading(id));
     if (!to || !blocks.some(function (b) { return b.contains(to); })) return;
     to.scrollIntoView();
     if (!to.hasAttribute("tabindex")) to.tabIndex = -1;
     to.focus({ preventScroll: true });
+  }
+
+  // The engine gives headings no id. Their names are those of GitHub: "The end!" is "the-end", and
+  // the second one of that name is "the-end-1".
+  function heading(id) {
+    var seen = {}, all = [];
+    blocks.forEach(function (b) { all.push.apply(all, b.querySelectorAll("h1, h2, h3, h4, h5, h6")); });
+    return all.find(function (h) {
+      var name = h.textContent.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "").replace(/ /g, "-");
+      var again = seen["$" + name] = (seen["$" + name] || 0) + 1;
+      return (again > 1 ? name + "-" + (again - 1) : name) === id.toLowerCase();
+    });
   }
 
   // ---- Place ----

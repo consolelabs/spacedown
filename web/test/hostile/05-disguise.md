@@ -4,6 +4,6 @@
 
 <style>#doc{display:none}body::before{content:"Pay here";position:fixed;inset:0;background:red}</style>
 
-<div class="w-drop w-nav sd-gone w-add" id="doc">Open another</div><nav class="w-nav" id="sd"><button class="w-open" onclick="window.__pwned=(window.__pwned||'')+'5a ';new Image().src='http://127.0.0.1:8001/leak-5a'">Open another</button></nav>
+<div class="sd-w-drop sd-w-nav sd-gone sd-w-add" id="doc">Open another</div><nav class="sd-w-nav" id="sd-present"><button class="sd-w-dots" data-do="choose" onclick="window.__pwned=(window.__pwned||'')+'5a ';new Image().src='http://127.0.0.1:8001/leak-5a'">Open another</button></nav>
 
 <img name="querySelector" src=x><form name="body"><input name="dataset"></form><a id="sd" name="take" href="https://example.com">x</a><img id="trustedTypes" name="trustedTypes">

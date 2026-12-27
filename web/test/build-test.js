@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// build-test.js: the built folder of the web page: policy, addresses, licenses, size, and what the
+// engine makes of the ten hostile files. No browser. The page itself: browser-test.js.
+const fs = require("fs"), os = require("os"), path = require("path"), vm = require("vm"), zlib = require("zlib");
+const { execFileSync } = require("child_process");
+const { build, PAGE_POLICY, WORKER_POLICY } = require("../build.js");
+const { headersFor, SITE } = require("./serve.js"), hostile = require("./hostile.js");
+
+let n = 0, bad = 0;
+function check(name, ok, note) { n++; if (!ok) bad++; if (!ok || process.env.VERBOSE) console.log(`${ok ? "ok  " : "FAIL"}  ${name}${ok || note === undefined ? "" : ": " + note}`); }
+
+const root = path.join(__dirname, "..", ".."), out = fs.mkdtempSync(path.join(os.tmpdir(), "sd-web-"));
+process.on("exit", () => fs.rmSync(out, { recursive: true, force: true }));
+const { dir } = build(out);
+const read = (f) => fs.readFileSync(path.join(dir, f), "utf8"), has = (f) => fs.existsSync(path.join(dir, f));
+const all = fs.readdirSync(dir, { recursive: true }).filter((f) => fs.statSync(path.join(dir, f)).isFile());
+const html = read("index.html"), css = all.filter((f) => f.endsWith(".css"));
+
+// ---- The policy, as the live site will send it ----
+const rules = SITE + fs.readFileSync(path.join(out, "_headers"), "utf8"), policy = (at) => headersFor(rules, at)["content-security-policy"];
+check("the page has the policy of the rules", policy("/read/") === "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types sd", policy("/read/"));
+check("the worker has a policy of its own", policy("/read/worker.js") === "default-src 'none'; script-src 'self'", policy("/read/worker.js"));
+check("no unsafe-inline, no unsafe-eval", !/unsafe/.test(PAGE_POLICY + WORKER_POLICY));
+check("the other pages of the site still run no script", policy("/") === "default-src 'none'; style-src 'self'; img-src 'self'", policy("/"));
+check("control: without the '!' lines two policies would count", /self', default-src/.test(headersFor(rules.replace(/^\s+! .*\n/gm, ""), "/read/")["content-security-policy"]));
+
+// ---- index.html and the addresses ----
+check("no script, style or handler inside index.html", !/<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc=)/i.test(html));
+const refs = [...html.matchAll(/\s(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
+for (const file of css) refs.push(...[...read(file).matchAll(/url\(\s*["']?([^"')]+)/g)].map((m) => m[1]).filter((u) => !/^(data:|#)/.test(u)));
+check("every address is relative and leads to a file", refs.length > 20 && refs.every((r) => !/^(\/|[a-z]+:)/i.test(r) && has(r)), refs.filter((r) => /^(\/|[a-z]+:)/i.test(r) || !has(r)).join(" "));
+check("the empty page stands in the HTML", /<h1>.*Drop.*Open.* a Markdown file, and read\.<\/h1>/.test(html));
+check("the look comes before the styles are painted: app.js is a plain script in the head", /<script src="app\.js"><\/script>[\s\S]*<\/head>/.test(html));
+
+// ---- One engine: the one of the Mac preview ----
+const core = path.join(root, "integrations/safari/quick-look/Resources");
+const parts = fs.readFileSync(path.join(core, "load-order.txt"), "utf8").trim().split("\n");
+check("engine.js is every file of load-order.txt, unchanged", parts.length > 10 && read("engine.js") === parts.map((f) => fs.readFileSync(path.join(core, f), "utf8")).join("\n;\n"));
+const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^dist\//.test(f));
+check("web/ holds no second copy of the engine", ours.every((f) => fs.statSync(path.join(root, "web", f)).size < 40000), ours.join(" "));
+
+// ---- Licenses ----
+const licenses = read("licenses.txt");
+check("index.html names the license, the source and licenses.txt", /AGPL-3\.0-only\. Source: https:\/\/github\.com\/consolelabs\/spacedown\n[\s\S]*licenses\.txt -->/.test(html));
+for (const word of ["marked", "KaTeX", "highlight.js", "Pele", "SIL OPEN FONT LICENSE", "GNU AFFERO GENERAL PUBLIC LICENSE", "Microsoft"]) check("licenses.txt holds " + word, licenses.toLowerCase().includes(word.toLowerCase()));
+check("no font keeps the reserved name", !css.some((f) => /iA Writer (Quattro|Mono) V/.test(read(f))));
+
+// ---- Size, packed as the server packs it. A font is packed already ----
+const packed = (f) => (/woff2$/.test(f) ? fs.statSync(path.join(dir, f)).size : zlib.brotliCompressSync(fs.readFileSync(path.join(dir, f)), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }).length);
+const first = ["index.html", "app.js", "document.js", "worker.js", "engine.js", "fonts/quattro-latin.woff2", ...css].reduce((sum, f) => sum + packed(f), 0);
+check("first visit with a document: at most 250 KB", first <= 250000, first);
+for (const f of all.filter((f) => /-vi\.woff2$/.test(f))) check(f + " is a small part", packed(f) < 7000, packed(f));
+
+// ---- The hostile files, through the built worker, with nothing but node around it ----
+function worker(cleaning) {
+  let answer;
+  const self = vm.createContext({ console: { warn() {}, log() {}, error() {} }, postMessage: (m) => { answer = m; }, importScripts: (...names) => names.forEach((f) => vm.runInContext(read(f), self)) });
+  self.self = self;
+  vm.runInContext(read("worker.js"), self);
+  return (text) => {
+    if (!cleaning) return vm.runInContext("marked.parse", self)(text);
+    self.onmessage({ data: { id: 1, text, pictures: [], base: "", settings: { theme: "ia" } } });
+    return answer.body;
+  };
+}
+// What in this HTML could run, ask another host, or pass for one of our controls? The walk reads
+// tags and attributes, so an attack that is only shown as text does not count.
+function dangers(body) {
+  const found = [];
+  for (const [, tag, rest] of body.matchAll(/<([a-z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)) {
+    if (/^(script|iframe|frame|object|embed|meta|base|link|form|video|audio|animate|set|foreignobject|portal)$/i.test(tag)) found.push("<" + tag + ">");
+    for (const [, name, a, b, c] of rest.matchAll(/([^\s=/"'>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+      const value = (a ?? b ?? c ?? "").replace(/&#(x?)([0-9a-f]+);?/gi, (_, x, d) => String.fromCodePoint(parseInt(d, x ? 16 : 10) % 0x10ffff)).replace(/&colon;/gi, ":").replace(/&Tab;|[\u0000-\u0020]/gi, "");
+      if (/^on/i.test(name)) found.push(name + "=");
+      if (/^(href|src|action|xlink:href)$/i.test(name) && /^(javascript|vbscript|data:text|blob):?/i.test(value)) found.push(name + "=" + value.slice(0, 20));
+      if (/^(class|id)$/i.test(name) && /sd-w-(?!plain)|sd-present/.test(value)) found.push(name + "=" + value);
+      if (/^style$/i.test(name) && /url\(|position:fixed/i.test(value)) found.push("style=" + value.slice(0, 30));
+    }
+  }
+  return found;
+}
+const clean = worker(true), raw = worker(false);
+let without = 0;
+for (const { name, text } of hostile.files()) {
+  const body = clean(text), left = dangers(body);
+  check(`hostile ${name}: nothing dangerous is left`, body.length > 0 && !left.length, left.slice(0, 5).join(" "));
+  if (/^0[1-6]|^09/.test(name)) { const d = dangers(raw(text)).length; without += d; check(`control ${name}: with the cleaning off the walk finds the attack`, d > 0); }
+}
+check("the page itself drops what may never be there", /querySelectorAll\("script, style, meta, base, link, form, iframe, frame, frameset, object, embed/.test(read("document.js")));
+
+console.log(bad ? `web build: ${bad} of ${n} FAILED` : `web build: all ${n} passed (first visit ${Math.round(first / 1000)} KB, ${without} dangers with the cleaning off, 0 with it)`);
+process.exitCode = bad ? 1 : 0;
