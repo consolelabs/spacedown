@@ -7,7 +7,6 @@ Work in progress. The parts still open are named under "Not shown yet".
 Command: `node integrations/safari/quick-look/test-<name>.js`, one by one, the files that open no browser; then `bin/spacedown tests/fixture/fixture.md --font-mode magazine`
 Exit: 0 for the page and for each file marked "pass"
 Output:
-
 ```text
 test-abbr.js pass
 test-boxdraw.js pass
@@ -38,7 +37,6 @@ Verdict: PASS for the theme id in the core and the command line. The five red fi
 Command: `bin/spacedown tests/fixture/fixture.md --font-mode magazine`, then the theme named on `<html>`
 Exit: 0
 Output:
-
 ```text
 control exit 0: "ia"
 ```
