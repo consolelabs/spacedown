@@ -1,4 +1,4 @@
-// hostile.js: ten files that try to break out of the page. Nine lie in hostile/. Each attack that
+// hostile.js: twelve files that try to break out of the page. All but the bombs (10) lie in hostile/. Each attack that
 // runs writes its number into window.__pwned; each one that phones home asks for /leak-<number>.
 const fs = require("fs"), path = require("path");
 const dir = path.join(__dirname, "hostile");

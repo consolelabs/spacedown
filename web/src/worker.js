@@ -13,6 +13,8 @@ self.SD_ENGINE = function () {
 };
 self.eval = function () { return pele; };
 
+var LIMIT = 30e6; // letters of HTML; a plain file of 3 MB makes about 5
+
 self.onmessage = function (message) {
   var job = message.data, page;
   // Pictures are found by their name, whatever folder the document writes. A document with an
@@ -31,7 +33,9 @@ self.onmessage = function (message) {
     // Nested too deep for the engine. The plain text is still readable.
     page = { body: '<pre class="sd-w-plain">' + SD.escape(job.text) + "</pre>", css: "" };
   }
-  self.postMessage({ id: job.id, body: page.body, css: page.css });
+  // The 20 seconds hold for the engine only: nothing stops a browser that lays out a huge page.
+  if (page.body.length > LIMIT) self.postMessage({ id: job.id, large: true });
+  else self.postMessage({ id: job.id, body: page.body, css: page.css });
 };
 
 // "a/B%20c.png?x" is "b c.png". document.js has the same function: the two share no scope.

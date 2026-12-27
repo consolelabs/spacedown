@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // build-test.js: the built folder of the web page: policy, addresses, licenses, size, and what the
-// engine makes of the ten hostile files. No browser. The page itself: browser-test.js.
+// engine makes of the hostile files. No browser. The page itself: browser-test.js.
 const fs = require("fs"), os = require("os"), path = require("path"), vm = require("vm"), zlib = require("zlib");
 const { execFileSync } = require("child_process");
 const { build, PAGE_POLICY, WORKER_POLICY } = require("../build.js");
@@ -73,7 +73,7 @@ function dangers(body) {
       const value = (a ?? b ?? c ?? "").replace(/&#(x?)([0-9a-f]+);?/gi, (_, x, d) => String.fromCodePoint(parseInt(d, x ? 16 : 10) % 0x10ffff)).replace(/&colon;/gi, ":").replace(/&Tab;|[\u0000-\u0020]/gi, "");
       if (/^on/i.test(name)) found.push(name + "=");
       if (/^(href|src|action|xlink:href)$/i.test(name) && /^(javascript|vbscript|data:text|blob):?/i.test(value)) found.push(name + "=" + value.slice(0, 20));
-      if (/^(class|id)$/i.test(name) && /sd-w-(?!plain)|sd-present/.test(value)) found.push(name + "=" + value);
+      if (/^(class|id)$/i.test(name)) for (const word of (a ?? b ?? c ?? "").replace(/&(Tab|NewLine);|&#(x[0-9a-f]+|\d+);/gi, (_, named, d) => (named ? " " : String.fromCodePoint(Number(d.replace(/^x/i, "0x")) % 0x10ffff))).split(/\s+/)) if (/^(sd-w-(?!plain$)|sd-present$)/i.test(word)) found.push(name + "=" + word);
       if (/^style$/i.test(name) && /url\(|position:fixed/i.test(value)) found.push("style=" + value.slice(0, 30));
     }
   }
@@ -86,6 +86,8 @@ for (const { name, text } of hostile.files()) {
   check(`hostile ${name}: nothing dangerous is left`, body.length > 0 && !left.length, left.slice(0, 5).join(" "));
   if (/^0[1-6]|^09/.test(name)) { const d = dangers(raw(text)).length; without += d; check(`control ${name}: with the cleaning off the walk finds the attack`, d > 0); }
 }
+check("links to the web keep noopener, and look is the only thing stored", /a\.rel = "noopener noreferrer"/.test(read("document.js")) &&
+  (read("app.js") + read("document.js")).match(/(localStorage|sessionStorage|indexedDB|cookie|caches)[^;]*/g).join("|") === 'localStorage.getItem("look")|localStorage.setItem("look", look)');
 check("the page itself drops what may never be there", /querySelectorAll\("script, style, meta, base, link, form, iframe, frame, frameset, object, embed/.test(read("document.js")));
 
 console.log(bad ? `web build: ${bad} of ${n} FAILED` : `web build: all ${n} passed (first visit ${Math.round(first / 1000)} KB, ${without} dangers with the cleaning off, 0 with it)`);

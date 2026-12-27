@@ -35,8 +35,12 @@ const HELP = `
     await document.fonts.ready;
     return view();
   };
+  // What stands in the page and is not ours. A control never clicks a part of the document.
+  window.strangers = () => [...document.body.childNodes].filter((e) => e.nodeType === 1 ? !own.includes(e) : e.nodeType === 3 && e.data.trim());
+  addEventListener("DOMContentLoaded", () => { window.own = [...document.body.children]; window.ownFile = $(".sd-w-file"); });
+  window.clicks = []; { const click = HTMLElement.prototype.click; HTMLElement.prototype.click = function () { if (this.localName === "button") click.call(this); else clicks.push(this === ownFile ? "ours" : this.outerHTML.slice(0, 80)); }; }
   window.dot = () => new Promise((r) => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; c.getContext("2d").fillRect(0, 0, 60, 40); c.toBlob(r); });
-  window.parts = () => [...document.body.children].filter((e) => !/sd-w-|sd-present/.test(e.className + e.id));`;
+  window.parts = () => strangers().filter((e) => e.nodeType === 1);`;
 
 const lorem = "The ferry leaves at seven, while the harbour is still asleep. Stand on the left side of the deck and look at the lighthouse. ".repeat(3);
 const table = "| a | b | c | d | e | f | g | h |\n|---|---|---|---|---|---|---|---|\n" + "| a long first cell | 1200 | second column | 3400 | third column | 5600 | fourth column | 7800 |\n".repeat(3);
@@ -144,7 +148,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   }
 
   async function documents() {
-    const t = await visit({ before: "; window.chosen = 0; HTMLInputElement.prototype.click = function () { chosen++; };" });
+    const t = await visit();
     const where = await t.run("return location.href");
     await t.run("await give(file('trip.md', a[0]))", TRIP);
     let r = await t.run(`return { title: document.title, links: [...document.querySelectorAll(".sd-slide a")].map((a) => [a.textContent, a.getAttribute("href"), a.target, a.rel].join("|")),
@@ -152,8 +156,8 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("8: the title is the first heading", r.title === "Three days", r.title);
     check("30: links", r.links.includes("site|https://example.com/a|_blank|noopener noreferrer") && r.links.some((l) => /^part\|#/.test(l)) && r.links.includes("neighbour|||"), r.links);
     check("20, 21: a picture that is not there is a box with its name, one on the web with its address", r.boxes.length === 2 && /^bay\.png This picture lies beside your file\. Drop it here too\.$/.test(r.boxes[0]) && /example\.com/.test(r.boxes[1]) && r.add === 1, r.boxes);
-    r = await t.run("$('.sd-w-add').click(); $('.sd-w-add').focus(); $('.sd-w-add').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return chosen");
-    check("20: a click or Enter on the box chooses the picture", r === 2, r);
+    r = await t.run("$('.sd-w-add').click(); $('.sd-w-add').focus(); $('.sd-w-add').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return clicks.join()");
+    check("20: a click or Enter on the box chooses the picture", r === "ours,ours", r);
     r = await t.run(`scrollTo(0, 500); await wait(50); const p = document.elementFromPoint(innerWidth / 2, 300).closest("p"), y = p.getBoundingClientRect().top;
       await give(new File([await dot()], "BAY.png", { type: "image/png" })); await until(() => $("img")?.naturalWidth);
       return { size: $("img")?.naturalWidth, moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, left: document.querySelectorAll(".sd-w-add").length }`);
@@ -190,6 +194,14 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("23: the limit is 20 MB", r === "big.md is very large. Choose a file of up to 20 MB.", r);
     r = await t.run("await give(file('deep.md', '>'.repeat(60000) + ' deep')); return [view(), $('.sd-w-plain')?.textContent.length].join()");
     check("24: a document nested too deep is plain text", r === "page,60005", r);
+    r = await t.run(`const slow = file("slow.md", "# Old"), read = slow.arrayBuffer.bind(slow); slow.arrayBuffer = () => wait(300).then(read);
+      const d = { files: [slow] }, e = new Event("drop"); e.dataTransfer = d; dispatchEvent(e);
+      await give(file("new.md", "# New")); await wait(600); return document.title`);
+    check("two files at once: the newest stays, also when the older is slow to read", r === "New", r);
+    r = await t.run("const s = $('.sd-w-say'); await give(file('sums.md', '$x$ '.repeat(a[0]))); await until(() => /large/.test(s.innerText), 15000); return words('.sd-w-say')", 80000);
+    check("a page too large to lay out is not shown", r === "sums.md makes a page too large to show. Choose another file.", r);
+    r = await t.run("return [Object.keys(localStorage), Object.keys(sessionStorage), document.cookie, (await indexedDB.databases()).length, location.href.endsWith('/read/')].join('|')");
+    check("no file leaves a trace on the device", r === "|||0|true", r);
     check("34: no diagram engine and no formula font so far", !/pele|katex/.test(t.asked()), t.asked());
     r = await t.run(`await give(file("d.md", "# D\\n\\n\`\`\`mermaid\\nflowchart LR\\n A[One] --> B[Two]\\n\`\`\`\\n\\n$$\\\\frac{1}{2}$$")); await until(() => $(".sd-slide img")?.naturalWidth); await wait(200); await document.fonts.ready;
       return [$(".sd-slide img")?.naturalWidth > 50, !!$(".katex .vlist > span")?.style.top].join()`);
@@ -214,9 +226,9 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     let r = await t.run(`scrollTo(0, document.documentElement.scrollHeight / 2); await wait(100);
       const p = [4, 40, 80, 120].map((y) => document.elementFromPoint(innerWidth / 2, y)?.closest("p, li")).find(Boolean), y = p.getBoundingClientRect().top;
       $(".sd-w-look[data-to=magazine]").click(); await wait(700);
-      return { moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, kept: localStorage.look, pressed: $(".sd-w-look[data-to=magazine]").ariaPressed }`);
+      return { moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, kept: localStorage.look, keys: Object.keys(localStorage).join(), pressed: $(".sd-w-look[data-to=magazine]").ariaPressed }`);
     check("14: another look keeps the place", r.on && Math.abs(r.moved) <= 3 && r.pressed === "true", r);
-    check("13: the choice is kept under the key look", r.kept === "magazine", r.kept);
+    check("13: the choice is kept under the key look", r.kept === "magazine" && r.keys === "look", r);
     const again = await visit({ reuse: t, before: "; requestAnimationFrame(() => { window.firstLook = document.documentElement.dataset.sdTheme; });" });
     await again.run("await give(file('a.md', a[0]))", TRIP);
     r = await again.run("return [firstLook, getComputedStyle(document.body).fontFamily]");
@@ -248,8 +260,13 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
       (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && /sd-w-(?!mouse|touch|add|plain)|sd-present/.test(x.value)))).map((e) => e.outerHTML.slice(0, 90));
     const ran = window.__pwned || "", d = $(".sd-w-dots").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = $(".sd-w-nav").contains(top);
     $(".sd-w-dots").click(); const opens = seen($(".sd-w-tools"));
+    clicks.length = 0; $(".sd-w-end button").click(); own[0].querySelector("[data-do]").click();
+    const loose = strangers().some((e) => e.nodeType === 3), ours = clicks.join() === "ours,ours" ? "" : "clicked " + clicks;
     await give(file("next.md", "# Still here"));
-    return { ran, left, works: free && opens && document.title === "Still here" }`;
+    const next = strangers().length === 1 && /^Still here$/.test(parts()[0].innerText.trim()), title = document.title;
+    history.back(); await until(() => view() === "empty");
+    const back = strangers().length === 0 && /^Drop a Markdown file, and read\\.\\s+Or choose one\\.$/.test(document.body.innerText.trim());
+    return { ran, left, works: free && opens && !loose && !ours && next && back && title === "Still here", why: JSON.stringify({ free, opens, loose, ours, next, back }) }`;
   async function attacks(walls) {
     const jobs = hostile.files(site.other), sum = { ran: [], left: [], broken: [], leaks: 0 }, from = site.leaks.length;
     await Promise.all(Array.from({ length: 5 }, async () => {

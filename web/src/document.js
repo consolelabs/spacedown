@@ -9,12 +9,15 @@
 // base       the address of the document, or nothing for a file of the reader. With it, a picture or
 //            a link beside the document gets its full address; the policy of the host decides whether
 //            the picture may load. Without it, a picture is a box and a link is plain words.
-// waiting    after 0.4 s of work.   failed   why is "slow" (stopped after 20 s) or "engine".
+// waiting    after 0.4 s of work.   failed   why is "slow" (stopped after 20 s), "large" or "engine".
 window.SpacedownDocument = function (end, host) {
   "use strict";
   var PATIENCE = 20000;   // ms for the engine
   // The tools of the Mac preview are off here.
   var SETTINGS = { topLine: false, outlineInPreview: false, markChanges: false, tableBars: false, explainWords: false, fitWindow: false, resumeReading: false };
+
+  // Attributes that would reach a control of ours.
+  var OURS = ["for", "form", "popovertarget", "commandfor", "data-do", "data-to", "data-look"];
 
   var worker = null, busy = false, job = 0, waiting, giveUp;
   var now = null;            // the open document
@@ -50,7 +53,6 @@ window.SpacedownDocument = function (end, host) {
   // stay: the same document again, with a new picture or look. The page stands still meanwhile.
   function render(doc, stay) {
     stop();
-    var id = job;
     engine(); busy = true; now = doc;
     if (!stay) waiting = setTimeout(function () { host.waiting(doc); }, 400);
     // A file that keeps the engine busy is stopped. The page itself never waits for it.
@@ -59,15 +61,16 @@ window.SpacedownDocument = function (end, host) {
       host.failed(doc, "slow");
     }, PATIENCE);
     worker.onmessage = function (message) {
-      if (message.data.id !== id) return;
+      if (message.data.id !== job) return; // the answer to an older question
       clearTimeout(waiting); clearTimeout(giveUp); busy = false;
+      if (message.data.large) { now = null; return host.failed(doc, "large"); }
       show(message.data, doc, stay);
     };
     worker.onerror = function () { // the engine did not arrive
       stop(); now = null;
       host.failed(doc, "engine");
     };
-    worker.postMessage({ id: id, text: doc.text, base: doc.base || "", pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: document.documentElement.dataset.sdTheme }, SETTINGS) });
+    worker.postMessage({ id: job, text: doc.text, base: doc.base || "", pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: document.documentElement.dataset.sdTheme }, SETTINGS) });
   }
 
   // ---- The document ----
@@ -76,12 +79,19 @@ window.SpacedownDocument = function (end, host) {
     if (stay && sameShape(fresh.blocks)) {
       return keepPlace(function () { sheet.replaceSync(fresh.css); exchange(fresh.blocks); });
     }
-    blocks.forEach(function (b) { b.remove(); });
+    clear();
     blocks = fresh.blocks;
     sheet.replaceSync(fresh.css);
     blocks.forEach(function (b) { heading = heading || b.querySelector("h1, h2, h3, h4, h5, h6"); });
     end.before(fresh.all);
     host.shown(doc, (heading && heading.textContent.trim().slice(0, 80)) || doc.name);
+  }
+
+  // Nothing of a closed document stays, also not its styles.
+  function clear() {
+    blocks.forEach(function (b) { b.remove(); });
+    blocks = [];
+    sheet.replaceSync("");
   }
 
   // Only what differs is changed, so pictures do not flicker and nothing jumps.
@@ -104,7 +114,14 @@ window.SpacedownDocument = function (end, host) {
     var first = body.firstElementChild, css = page.css, all = document.createDocumentFragment();
     if (first && first.localName === "style") { css = first.textContent + "\n" + css; first.remove(); }
     // A second wall: the policy cannot stop a page that sends the reader away.
-    body.querySelectorAll("script, style, meta, base, link, form, iframe, frame, frameset, object, embed, portal, fencedframe").forEach(function (e) { e.remove(); });
+    body.querySelectorAll("script, style, meta, base, link, form, iframe, frame, frameset, object, embed, template, portal, fencedframe").forEach(function (e) { e.remove(); });
+    // A third one: no part of a document has the name of a part of ours, however it got through.
+    body.querySelectorAll("*").forEach(function (e) {
+      var names = (e.getAttribute("class") || "").split(/\s+/), free = names.filter(function (c) { return !/^sd-w-/i.test(c) || c === "sd-w-plain"; });
+      if (free.length < names.length) e.setAttribute("class", free.join(" "));
+      if (/^\s*sd-/i.test(e.id)) e.removeAttribute("id");
+      OURS.forEach(function (a) { e.removeAttribute(a); });
+    });
     setPictures(body, doc);
     setLinks(body, doc.base);
     // The policy allows no style in HTML. Formulas need theirs, so a script of ours sets it.
@@ -113,7 +130,19 @@ window.SpacedownDocument = function (end, host) {
       e.removeAttribute("style");
       return [e, style];
     });
-    while (body.firstChild) all.append(body.firstChild);
+    // A document can close our section. Its loose words get an element, so they are hidden and
+    // removed like the rest.
+    while (body.firstChild) {
+      var part = body.firstChild;
+      if (part.nodeType !== 1) {
+        var p = document.createElement("p");
+        p.textContent = part.nodeType === 3 ? part.data : "";
+        part.remove();
+        if (!p.textContent.trim()) continue;
+        part = p;
+      }
+      all.append(part);
+    }
     styled.forEach(function (pair) { pair[0].style.cssText = pair[1]; });
     return { css: css, all: all, blocks: [].slice.call(all.children) };
   }
@@ -211,6 +240,8 @@ window.SpacedownDocument = function (end, host) {
     again: function () { if (now) render(now, true); },
     add: function (files) { files.forEach(function (f) { now.pictures[plain(f.name)] = f; }); render(now, true); },
     current: function () { return now; },
-    stop: stop, start: engine, keepPlace: keepPlace, jump: jump
+    // Off the page. current() stays, so it can be opened again.
+    close: function () { stop(); clear(); },
+    start: engine, keepPlace: keepPlace, jump: jump
   };
 };

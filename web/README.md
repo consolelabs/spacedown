@@ -33,14 +33,14 @@ The build needs node and nothing else. Every address in the folder is relative, 
 | `fonts/` | The two fonts in parts, so a visitor loads 18 KB for Latin text and 6 KB more for Vietnamese. `make.py` cuts them |
 | `licenses/` | License texts that are nowhere else in the repo. The build writes them all into `licenses.txt` |
 | `look-temporary/` | Stands in for the theme `magazine` until `ql-settings.css` has it. Then the build leaves it alone; delete it |
-| `test/hostile/` | Nine files that try to break out. Do not open them in a page you care about |
+| `test/hostile/` | Files that try to break out. Do not open them in a page you care about |
 
 ## How a stranger's file stays harmless
 
 1. `SD.sanitize`, the cleaning of the Mac preview, runs first, in a worker that sees no page.
 2. The policy lets only our own script files run, with no `unsafe-inline` and no `unsafe-eval`, and allows no other host.
 3. The page drops frames, forms, `meta` and `base` once more, because a policy cannot stop a page that sends the reader away.
-4. The controls have names that start with `sd-`. The cleaning takes such names out of a document, so a file cannot dress up as a control.
+4. The controls have names that start with `sd-`. The cleaning takes such names out of a document, so a file cannot dress up as a control. The page takes them off once more, and everything of a document goes when the next one opens or on Back.
 5. There is nothing to steal: no account, no cookie, no stored document. An engine that hangs is stopped after 20 seconds.
 
 `test/browser-test.js` takes one wall down after the other and shows that the other still holds, and that the attacks work with both down.

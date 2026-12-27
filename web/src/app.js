@@ -7,6 +7,8 @@
 
   var root = document.documentElement;
   var page;               // the open document, web/src/document.js
+  var input;              // our file input, held from the start: a document cannot stand in for it
+  var reads = 0;          // the newest file wins, also when an older one is slow to read
 
   function $(selector) { return document.querySelector(selector); }
   function each(selector, act) { document.querySelectorAll(selector).forEach(act); }
@@ -61,7 +63,7 @@
     catch (e) { return new TextDecoder("windows-1252").decode(bytes); }
   }
 
-  function choose() { var input = $(".sd-w-file"); input.value = ""; input.click(); }
+  function choose() { input.value = ""; input.click(); }
   function paste() {
     navigator.clipboard.readText().then(function (text) { openText("Pasted text", text); }, function () { /* the person said no */ });
   }
@@ -71,21 +73,25 @@
   function take(list) {
     var files = [].slice.call(list), others = files.filter(function (f) { return !isPicture(f); }), pictures = {};
     if (!files.length) return;
+    var read = ++reads;
     files.filter(isPicture).forEach(function (f) { pictures[f.name.normalize("NFC").toLowerCase()] = f; });
     var file = others.filter(isMarkdown)[0] || others[0];
     // Pictures alone belong to the page that is open.
     if (!file) return root.dataset.view === "page" ? page.add(files) : notText(files[0]);
     if (file.size > LIMIT) return say(file.name + " is very large.", [button("Choose a file", choose), " of up to 20 MB."]);
     file.arrayBuffer().then(function (buffer) {
+      if (read !== reads) return;
       var text = decode(new Uint8Array(buffer));
       if (text === null) notText(file); else open({ name: file.name, text: text, pictures: pictures });
     }, function () { // a folder, or a file that is gone
+      if (read !== reads) return;
       say(file.name + " cannot be opened.", [button("Choose a Markdown file", choose), "."]);
     });
   }
 
   // The entry in the history holds a mark, never the document or its name.
   function open(doc) {
+    reads++;
     history[history.state ? "replaceState" : "pushState"]({ page: 1 }, "");
     page.open(doc);
   }
@@ -117,12 +123,14 @@
       shown: function (doc, title) { document.title = title; view("page"); scrollTo(0, 0); },
       failed: function (doc, why) {
         if (why === "slow") say(doc.name + " takes very long to open.", [button("Choose another file", choose), "."]);
+        else if (why === "large") say(doc.name + " makes a page too large to show.", [button("Choose another file", choose), "."]);
         else say(doc.name + " cannot be opened now.", ["Load this page again, and try once more."]);
       }
     });
     pressed();
 
-    $(".sd-w-file").onchange = function () { take(this.files); };
+    input = $(".sd-w-file");
+    input.onchange = function () { take(this.files); };
     $(".sd-w-dots").onclick = function () { this.focus({ preventScroll: true }); tools(true); };
     nav.onpointerenter = function (e) { if (e.pointerType === "mouse") tools(true); };
     nav.onpointerleave = function (e) { if (e.pointerType === "mouse") tools(false); };
@@ -162,7 +170,8 @@
     });
 
     addEventListener("popstate", function (e) {
-      page.stop();
+      reads++;
+      page.close();
       if (e.state && page.current()) page.open(page.current()); else empty();
     });
 
