@@ -42,7 +42,8 @@ A trial over 7,960 Markdown files from 41 public repos and this one. With the fi
 | The box for a word on the first visible line of a scrolled page | below the line | below the line, 14 times, no load after it |
 | Settings, Reading: both switches, off, Restore defaults | as meant | not looked at |
 | Preview with both defaults set to off in the build | no line, no bar | not looked at |
-| Page in Safari: `tm`, `paper`, `read`, `mono`, Tab and the box; `ia` with Present | as meant | not looked at |
+| Page in Safari: the bars in `tm`, `paper`, `read`, `mono`; Tab and the box in the last three | as meant | not looked at |
+| Page in Safari with Present, `ia` | a wide table lay over the line above it; repaired, then measured in a web view in `ia`, `tm`, `paper` and `read`, not looked at again | not looked at |
 
 The corner test has a reason: a first version placed the box with CSS anchors, and on 27.3.1 the page process then ran at 100 % for good. `test-abbr.js` refuses those words now, and a lesson says why.
 
