@@ -117,7 +117,7 @@ Seen in Chrome for Testing 159 before the mends, with pages made for it:
 | `<p is="x-p">`, with the cleaning off | an element of the site inside our tree | dropped |
 | `<div id="spacedown">` in the site | a press does nothing | our page opens |
 | A script clicks "Save as .md" | the file is saved | nothing |
-| The site takes our element out at once | the next presses do nothing | its page is whole, the next press works |
+| The site takes our element out at once | its page can no longer scroll | its page is whole, the next press works |
 
 Not seen: the first attack from a real stopped engine on demand; the late error is made up in the test. Steam itself was not tried. Text of a JSON-LD block was tried and never ran.
 

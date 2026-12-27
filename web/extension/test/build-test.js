@@ -65,7 +65,7 @@ test("a raw file on https: pictures of public names, a box for an address at hom
   const shown = (address) => /<img[^>]* src="https/.test(render(`![a](${address})`, { base, web }).body);
   for (const a of ["https://img.shields.io/a.svg", "https://a.b-c.co.uk:8443/x.png", "https://b\u00fccher.example/x.png", "https://local.example.com/x.png"]) assert(shown(a), a);
   for (const a of ["http://img.shields.io/a.svg", "https://192.168.1.1/x.png", "https://10.0.0.1/x.png", "https://2130706433/x.png", "https://0x7f.1/x.png", "https://[::1]/x.png", "https://[::ffff:192.168.1.1]/x.png", "https://localhost/x.png", "https://localhost./x.png", "https://app.localhost:3000/x.png",
-    "https://router/x.png", "https://nas.local/x.png", "https://router.home.arpa/x.png", "https://wiki.corp/x.png", "https://git.internal/x.png", "https://a.example@192.168.1.1/x.png", "https://a.example:x@nas.local/x.png"]) assert(!shown(a), a);
+    "https://router/x.png", "https://nas.local/x.png", "https://router.home.arpa/x.png", "https://wiki.corp/x.png", "https://git.internal/x.png", "https://a.example@192.168.1.1/x.png", "https://a.example:x@localhost/x.png"]) assert(!shown(a), a);
 });
 
 // wall.js on a small stand-in for a parsed page: each element is [name, attributes].
