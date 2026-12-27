@@ -730,7 +730,7 @@ for gname, surfaces in groups.items():
     found = {}
     for name, tokens in surfaces.items():
         text = (root / name).read_text()
-        first = text.index(':root[data-sd-theme="ia"]') if name.endswith("ql-settings.css") else text.index("@media (prefers-color-scheme: dark)")
+        first = text.index(':root[data-sd-theme="ia"]') if name.endswith("ql-settings.css") else re.search(r"@media (screen and )?\(prefers-color-scheme: dark\)", text).start()
         dark = text[first:]
         for token in tokens:
             m = re.search(re.escape(token) + r"\s*:\s*(#[0-9a-fA-F]{6})", dark)
