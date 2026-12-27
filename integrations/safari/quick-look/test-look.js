@@ -100,6 +100,7 @@ check("26 the keyboard reaches each switch, and it has a name", (all.chrome.matc
   all.chrome.match(/<input\b[^>]*>/g).every((i) => /class="sd-switch" aria-label="[^"]+"/.test(i) && !/hidden/.test(i)));
 check("26 a press of VoiceOver lands on the switch in focus, not on the page behind", /\.sd-switch:focus\{z-index:(\d+);pointer-events:auto\}/.test(all.css) &&
   +RegExp.$1 > +all.css.match(/\.sd-ql-toolbar\{[^}]*z-index:(\d+)/)[1]);
+check("code and drawings keep the full width of a space", /word-spacing:\s*0/.test(css(sheet, "code, pre, kbd, samp")) && /word-spacing:\s*var\(--ql-words\)/.test(css(sheet, "body")));
 check("28 with new passages the dots have the colour of the bars", /color:var\(--sd-dots,/.test(all.css.split(rest + "::after")[1]) && !/--sd-dots:/.test(all.css) &&
   /:root\{--sd-dots:var\(--sd-new\)\}/.test(file("Resources/changes.js")));
 check("in the browser the tools stay in sight, beside the toolbar of the page", !page(doc, { surface: "cli" }).css.includes(rest) &&

@@ -184,7 +184,7 @@ p:has(> :is(img, .sd-pic):only-child) + p:not(.sd-diagram, :has(> .sd-gone, > .s
 
 /* ---- Code: as wide as the text, no frame ---- */
 
-code, pre, kbd, samp { font-family: var(--ql-mono-font); }
+code, pre, kbd, samp { font-family: var(--ql-mono-font); word-spacing: 0; }
 :not(pre) > code { font-size: .88em; background-color: var(--ql-code-bg); border-radius: 4px; padding: .1em .32em; overflow-wrap: anywhere; }
 pre, pre.sourceCode {
   width: auto;

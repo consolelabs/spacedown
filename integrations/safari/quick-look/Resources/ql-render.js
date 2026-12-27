@@ -1352,7 +1352,9 @@
     doc.addEventListener("keydown", function (ev) {
       if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;
       var t = ev.target;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
+      // After a click on a tool its switch has the focus. Every key but the space bar is still ours.
+      var tool = t && /\bsd-switch\b/.test(t.className || "") && ev.key !== " ";
+      if (t && !tool && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
       var handled = false;
       each("key", function (p) { if (!handled && p.key(ev, cfg) === true) handled = true; });
       if (handled && ev.preventDefault) ev.preventDefault();
