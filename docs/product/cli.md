@@ -13,7 +13,7 @@ This page describes the version in this repo. The app carries the command since 
 
 ## Install
 
-The CLI is a single bash script plus the `assets/` folder next to it. It renders HTML with the Quick Look JavaScript core under `osascript -l JavaScript`, so it needs macOS and nothing else: no `pandoc`, no `python3`. The Quick Look panel carries the same iA look as the default `ia` theme.
+The CLI is a single bash script plus the `assets/` folder next to it. It renders HTML with the Quick Look JavaScript core under `osascript -l JavaScript`, so it needs macOS and nothing else: no `pandoc`, no `python3`. The page and the Quick Look panel have the same look: both load the same style sheets.
 
 **With the app.** Since 1.3.0, `Spacedown.app` carries the CLI at `Contents/Resources/cli/bin/spacedown`, with the assets it needs beside it, and the Homebrew cask links it as `spacedown`. With the app from the release page, link it yourself: `ln -sfn /Applications/Spacedown.app/Contents/Resources/cli/bin/spacedown ~/.local/bin/spacedown`. Inside the app the CLI reads the render core from the app's own Quick Look extension, so it carries no second copy; the iA fonts are not embedded in that copy, so install them (`assets/fonts/ia` in the repo) or the page falls back to system fonts. The Mac App Store build does not carry the CLI. `pandoc` is optional (see `spacedown docx`).
 
@@ -36,7 +36,7 @@ The script resolves its own symlink, so `assets/` must stay next to `bin/`. Make
 ## What a page shows
 
 - **Math.** Inline `$...$` and display `$$...$$` math rendered by KaTeX.
-- **Reading themes.** An `ia` theme by default (iA Writer's Quattro look), plus `tm` (serif, from thinkingmachines.ai), `paper`, a serif `read` mode and a monospace `mono` mode.
+- **Reading themes.** `ia` by default (Quattro, set in the iA Writer fonts) and `magazine` (the font of the Mac, headings in the margin), plus `tm` (serif, from thinkingmachines.ai), `paper`, a serif `read` mode and a monospace `mono` mode.
 - **Word and Google Docs export.** `spacedown docx` turns Markdown into a `.docx` in the same iA look.
 - **Dark mode.** Every mode follows the system or browser appearance through `prefers-color-scheme`. There is no flag.
 - **Outline sidebar.** A collapsible table of contents built from the headings, with scroll tracking. The `[` key toggles it.
@@ -88,7 +88,7 @@ The default output path is `/tmp/spacedown/<slug>.html`, where the slug is the l
 | `--offline` | With `--shot` only. The screenshot browser resolves no hostnames, so the PNG shows what a reader with no network sees. Exits 64 without `--shot`. |
 | `--watch` | Re-render on save (needs `entr`). With `python3`, the open page refreshes itself. Ctrl-C stops. |
 | `--title STR` | Browser tab title. Default: the file name without its extension. |
-| `--font-mode MODE` | `ia` (default), `tm`, `paper`, `read` or `mono`. See below. |
+| `--font-mode MODE` | `ia` (default), `magazine`, `tm`, `paper`, `read` or `mono`. See below. |
 | `--no-standalone` | Emit an HTML fragment for embedding instead of a full page. |
 | `--lint-json FILE` | Also write the Writing X-ray findings (dashes, long sentences, filler words, ticket IDs) to FILE as JSON, with the app's settings applied. |
 | `--help`, `--version` | Print usage, or the version plus dependency status. |
@@ -105,22 +105,23 @@ Renders as usual, then screenshots the page headless. The browser is found the w
 
 | Mode | Look |
 |---|---|
-| `ia` (default) | A port of iA Writer's Quattro template: every heading at body size in bold, dash bullets, hairline table rules, near-black on `#fcfcfc` with 164% leading. Set in iA Writer Quattro and iA Writer Mono. Dark ground is iA's night `#1a1a1a`. |
-| `tm` | Serif reading look with typography ported from thinkingmachines.ai (Georgia first, for full Vietnamese diacritics). Code containers are themed; syntax colors come from highlight.js (GitHub palette). |
-| `paper` | Warm paper ground, a modest heading scale and soft rules. Set in iA Writer Quattro and iA Writer Mono when installed, otherwise in system fonts. Carries its own dark palette. |
-| `read` | Proportional serif prose (Georgia first, for full Vietnamese diacritics) with monospace code and tables. |
+| `ia` (default) | Quattro, after iA Writer's template: a clear title, headings close to their text, dash bullets, hairlines between table rows, near-black on `#fcfcfc`. Links are ink with a thin line. Set in iA Writer Quattro and iA Writer Mono. The dark ground is `#1a1a1a`. |
+| `magazine` | The font of the system and a large title. From 760 px wide, each `##` heading stands in the left margin, so a long document is quick to scan. Links are blue. |
+| `tm` | Serif reading look with typography ported from thinkingmachines.ai (Georgia first, for full Vietnamese diacritics). A red accent for links. |
+| `paper` | Warm paper ground, a modest heading scale and soft rules. Set in iA Writer Quattro and iA Writer Mono, with a blue accent for links. |
+| `read` | Proportional serif prose (Georgia first, for full Vietnamese diacritics) with monospace code. |
 | `mono` | Full editor fidelity: the fonts mirrored from the editor settings, monospace everywhere. |
 
-The iA Writer fonts are free under the SIL Open Font License 1.1. The repo vendors the four variable files (Quattro V and Mono V, upright and italic) in `assets/fonts/ia/` with their license, so the look is reproducible on any Mac. The browser themes name the fonts by family and do not embed them, so an installed copy is what a browser page uses. Install the fonts from [github.com/iaolo/iA-Fonts](https://github.com/iaolo/iA-Fonts) or by copying `assets/fonts/ia/*.ttf` into Font Book. Without them the page falls back to system fonts. The Quick Look panel does embed the vendored fonts (see below).
+The iA Writer fonts are free under the SIL Open Font License 1.1. The repo vendors the four variable files (Quattro V and Mono V, upright and italic) in `assets/fonts/ia/` with their license, so the look is reproducible on any Mac. A standalone page in a mode that uses them carries them inside, so it looks the same on every computer; `SPACEDOWN_EMBED_FONTS=0` leaves them out, and the page then uses an installed copy or a system font. The Quick Look panel embeds them too (see below).
 
-`assets/ia-theme.css`, `assets/tm-theme.css` and `assets/paper-theme.css` are plain CSS, so each also works as a VS Code or VSCodium [`markdown.styles`](https://code.visualstudio.com/docs/languages/markdown#_using-your-own-css) entry. Point the setting at the file with a `file://` URL and an absolute path.
+`assets/ia-theme.css`, `assets/tm-theme.css` and `assets/paper-theme.css` are plain CSS for VS Code and VSCodium: each works as a [`markdown.styles`](https://code.visualstudio.com/docs/languages/markdown#_using-your-own-css) entry. Point the setting at the file with a `file://` URL and an absolute path.
 
 ### Environment variables
 
 | Variable | Effect |
 |---|---|
 | `SPACEDOWN_FONT_MODE` | Default font mode when `--font-mode` is absent. Default: `ia`. |
-| `SPACEDOWN_THEME_CSS` | A plain CSS file that replaces the CSS of the active `ia`, `tm` or `paper` mode. `read` and `mono` ignore it. |
+| `SPACEDOWN_THEME_CSS` | A plain CSS file that replaces the CSS of the active `ia`, `magazine`, `tm` or `paper` mode. `read` and `mono` ignore it. |
 | `SPACEDOWN_SETTINGS` | A `settings.json` to read preview fonts from. Default: VSCodium's, then VS Code's. |
 | `SPACEDOWN_BROWSER` | App name to open pages in, for example `"Google Chrome"`. Default: the first installed of Helium, Arc, Chrome, Edge and Brave, then the system default. |
 
