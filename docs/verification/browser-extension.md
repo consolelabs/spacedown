@@ -9,15 +9,15 @@ The browser parts ran in a macOS 27.3.1 test machine, in Chrome for Testing with
 ```
 Command: node web/extension/test/build-test.js
 Exit: 0
-Output: extension build: 7 passed
+Output: extension build: 9 passed
 Verdict: PASS
 ```
 
 ```
-Command: node web/extension/test/browser-test.js     (in the test machine, its 17 tests in seven browsers at the same time)
+Command: node web/extension/test/browser-test.js     (in the test machine, its 21 tests in ten browsers at the same time)
 Exit: 0
 Output: ran in 4 pages, 28 requests to another host     (the control: no walls, the attacks work)
-        17 passed, 0 failed
+        21 passed, 0 failed
 Verdict: PASS
 ```
 
@@ -25,7 +25,7 @@ Verdict: PASS
 Command: node web/test/build-test.js; node web/test/browser-test.js     (the second one in the test machine)
 Exit: 0
 Output: web build: all 49 passed
-        web page: all 73 passed
+        web page: all 75 passed
 Verdict: PASS
 ```
 
@@ -34,8 +34,8 @@ The processor of every page six times slower:
 ```
 Command: SPACEDOWN_TEST_SLOW=6 node web/test/browser-test.js; SPACEDOWN_TEST_SLOW=6 node web/extension/test/browser-test.js     (in the test machine)
 Exit: 0
-Output: web page: all 73 passed
-        17 passed, 0 failed (seven browsers at the same time)
+Output: web page: all 75 passed
+        21 passed, 0 failed (ten browsers at the same time)
 Verdict: PASS
 ```
 
@@ -83,7 +83,7 @@ Exit: 0 (green before the mutation)
 Mutation: web/src/document.js without its two lines that take our class names and ids away
 Exit: 1 (under the mutation)
 Output: FAIL  32: the page alone takes our names off a document: ["11-names.md <a class=\"x\tsd-w-file\" ...
-        web page: 1 of 71 FAILED
+        web page: 1 of 75 FAILED
 Restore: a fresh copy of the repo
 Exit: 0 (green after the restore)
 Verdict: RED, as expected
@@ -98,8 +98,64 @@ Mutation: web/src/app.js without the line of "reading", web/src/document.js with
 Exit: 1 (under the mutation)
 Output: FAIL  19: a picture that comes while its file is read joins it: "Later,"
         FAIL  12: the look changes while a file opens: its title comes along: "Two,One"
-        web page: 2 of 73 FAILED
+        web page: 3 of 75 FAILED (the third: "12: the late error ...")
 Restore: a fresh copy of the repo
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
+
+## The review: a late error, a stranger's text, a closed tree
+
+Seen in Chrome for Testing 159 before the mends, with pages made for it:
+
+| Attack | Before | Now |
+|---|---|---|
+| The error of a stopped engine comes late, while the next one works | "cannot be opened now", the old file stays | the new file opens |
+| `<img src=x onerror=...>` as words in the data of a shop page (`#application_config`) | the script runs in the site | nothing runs |
+| The site has a `spacedown-page` element of its own | `attachInternals().shadowRoot` is our closed tree | `null` |
+| "Select all" in our page | `getSelection().anchorNode` and its range are our elements | elements of the site only |
+| `<p is="x-p">`, with the cleaning off | an element of the site inside our tree | dropped |
+| `<div id="spacedown">` in the site | a press does nothing | our page opens |
+| A script clicks "Save as .md" | the file is saved | nothing |
+| The site takes our element out at once | the next presses do nothing | its page is whole, the next press works |
+
+Not seen: the first attack from a real stopped engine on demand; the late error is made up in the test. Steam itself was not tried. Text of a JSON-LD block was tried and never ran.
+
+Defuddle now reads a copy. The article text of 15 public pages, old and new code on the same page, is the same line by line, and took 2 to 102 ms in place of 5 to 112.
+
+Each mend taken out, in a copy of its own:
+
+```
+Command: node web/extension/test/browser-test.js <name>     (in the test machine; the last line: build-test.js)
+Exit: 0 (green before the mutations)
+Mutation: one mend taken out at a time
+Exit: 1 (under each of the 13 mutations)
+Output: Defuddle gets the page itself        FAIL hostile: all walls: ran, leaks "/leak-s1"
+        our element is made in the page      FAIL a trap: got "internals"
+        select all of the window             FAIL a trap: got "anchor", "focus", "range"
+        taken out at once: no look           FAIL a trap: overflow stays "hidden"
+        an id of the site is the press       FAIL a trap: it did not open
+        clicks by script count               FAIL in the sandbox of GitHub: a click by script did something
+        small pictures are not read          FAIL an article keeps ...: "A small face,The bay"
+        shadow trees are not read            FAIL an article keeps ...: false
+        a picture without an address         FAIL a picture without an address: asked for "/docs/empty.md"
+        signs stay in the title              FAIL a title with hidden signs: "One\u001b[31mtwo..."
+        no button while it opens             FAIL an engine that hangs: no way back
+        every https address fits             FAIL a raw file on https: "open1,shy1,home1,name1"
+        is= passes the second wall           FAIL the second wall: what is not on its lists goes
+Restore: a fresh copy of the repo
+Exit: 0 (green after the restore)
+Verdict: RED, as expected
+```
+
+```
+Command: node web/test/browser-test.js     (in the test machine)
+Exit: 0 (green before the mutation)
+Mutation: web/src/document.js without "if (this !== worker)"
+Exit: 1 (under the mutation)
+Output: FAIL  12: the late error of a stopped engine leaves the new one alone: "say,One,3,4"
+        web page: 2 of 75 FAILED
+Restore: the line is back
 Exit: 0 (green after the restore)
 Verdict: RED, as expected
 ```

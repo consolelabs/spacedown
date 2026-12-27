@@ -22,7 +22,7 @@ One press on the icon, or Alt+Shift+M, turns the tab into a Spacedown page: a ra
 6. Find in page finds our text. With a frame it found the text below.
 7. Paper has all pages of ours. A frame is cut at the window.
 8. Pictures are asked for by the page they belong to, so a site that checks the sender still sends them.
-9. The scripts of the site go on, as in both ways. They cannot reach into the closed tree.
+9. The scripts of the site go on, as in both ways. They cannot reach into the closed tree (below).
 10. The price: no policy of ours stands around the page. `wall.js` takes its part.
 
 ## The first second
@@ -35,16 +35,34 @@ The page stands up in one step, when its letters (at most 0.6 s) and its first f
 - When the browser refuses, the press is tried once more after 0.25 s, then one sentence says why.
 - After an update of the extension the old page still goes back, by its own button and by the icon.
 
+## What the site can see and do
+It sees an empty element `spacedown-page` in its page, and nothing of what stands in it. Four ways into the closed tree are shut, and the browser test tries each of them:
+
+- The site has an element of its own with our name. Ours is made in a document without a window, so it never gets the tree from the browser.
+- "Select all" sets the selection of our tree, not that of the window, whose range would name our elements.
+- `<p is="x-y">` in a text would be an element of the site inside our tree. `SD.sanitize` drops the name, and `wall.js` the element.
+- A click made by a script does nothing on our buttons, and opens no tab through the extension.
+
+Defuddle makes elements out of text. It gets a copy of the page in a document without a window, where no picture loads and no handler runs.
+
+A site can still take our element out of its page. Then its page is whole again, and the next press works.
+
+## Known, and left so
+- A link opens in the same tab, as on the site itself. Going back shows the site, without our page.
+- Opening our page closes an open menu (popover) of the site. It stays closed after going back.
+
 ## Two walls
 1. `SD.sanitize`, in the background worker, as in the Mac preview.
 2. `wall.js` reads the parsed page and lets known elements, attributes and addresses through, as a copy: in Chrome a handler such as `onerror` outlives its attribute when an extension takes that away. A picture may come from the host of the document; an article may also take the pictures its page showed before. Anything else is a box with its address.
 
 ### Pictures in a raw file on the web
-A README names badges and screenshots on other hosts. The press is the wish to read this page, so every https picture of a raw https file is asked for, and that host learns that somebody reads it, as on any page with a picture:
+A README names badges and screenshots on other hosts. The press is the wish to read this page, so every https picture of a raw https file on a host with a public name is asked for, and that host learns that somebody reads it, as on any page with a picture:
 
 1. The first request goes without a referrer and without cookies.
 2. A host that does not allow such a request (it sends no CORS header) refuses it. It is asked **once more, the normal way, and this second request may carry the cookies the browser holds for that host**, still without a referrer. The browser keeps its own rules for cookies of other sites.
 3. What fails again leaves its words.
+
+An address in numbers (`192.168.1.1`), `localhost`, a name without a dot and the names of a home or an office (`.local`, `.lan`, `.internal`, `.home.arpa` and the like) keep the box: a file on the web has no business there. A public name that leads to such an address, or a redirect to one, is not noticed.
 
 A file from disk, on http or on localhost asks no other host: it keeps the box.
 
