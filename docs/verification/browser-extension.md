@@ -31,7 +31,7 @@ Verdict: PASS
 
 ## A press that was lost
 
-About one full run in four, a press found no page. A copy of the two tests in a loop, with six other browsers at work, showed it 4 times in about 60 presses, each 5 to 10 seconds late, and never when the tab of the test before was closed. That tab left its window over the next one, macOS called the page hidden, and Chrome held its timers back. Ours waited for one of them, because a picture had failed. Now: 96 presses, none lost, 70 ms from the press to the page in place of 330 ms.
+Twice in about seven full runs a press found no page. A copy of the two tests in a loop, with six other browsers at work, showed it 4 times in 37 presses, each 5 to 10 seconds late, and never in 39 presses when the tab of the test before was closed. That tab left its window over the next one, macOS called the page hidden, and Chrome held its timers back. Ours waited for one of them, because a picture had failed. Now: 96 presses, none lost, 70 ms from the press to the page in place of 330 ms for a file with a picture that fails.
 
 ## Negative control
 
