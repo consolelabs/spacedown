@@ -23,6 +23,6 @@ pre { font-size: .8em; } :not(pre) > code { font-size: .86em; }
   .sd-slide:has(> h2) { margin-top: 2.7em; }
   :root body .sd-slide:not(#x) > h2 { float: left; width: calc(var(--side) - 1.9rem); margin: .18em 0 0 calc(var(--side) * -1); font-size: .94em; line-height: 1.4; letter-spacing: 0; }
   :root body .sd-slide:not(#x) > h2 + * { margin-top: 0; }
-  /* A wide table starts where the headings start and may use the free room on the right. */
-  :root body:has(.sd-slide > h2) .sd-slide:not(#x) > table.sd-wide { left: 0; right: auto; transform: none !important; margin-left: clamp(var(--side) * -1, (100% - var(--sd-natural, 0px)) * 999, 0px) !important; max-width: calc(100% + var(--side) + max(0px, (100vw - var(--ql-measure) - var(--side) - 4rem) / 2)) !important; }
+  /* A wide table starts where the headings start and ends with the text. */
+  :root body:has(.sd-slide > h2) .sd-slide:not(#x) > table.sd-wide { left: 0; right: auto; transform: none !important; display: block !important; overflow-x: auto !important; min-width: 0 !important; margin-left: clamp(var(--side) * -1, (100% - var(--sd-natural, 0px)) * 999, 0px) !important; max-width: calc(100% + var(--side)) !important; }
 }
