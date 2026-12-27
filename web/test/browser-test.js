@@ -248,6 +248,15 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     r = await again.run("const one = [await give(file('a.md', '# Here')), document.title]; fails = 2; return [...one, await give(file('b.md', '# There')), words('.sd-w-say')].join('|')");
     check("22: an engine that does not arrive is asked for once more, then a sentence", r === "page|Here|say|b.md cannot be opened now. Load this page again, and try once more.", r);
     await again.done("a second try");
+    // The browser reports the error of an engine after it was stopped. It is made up here, 40 ms late,
+    // and the answers of the new engine take 200 ms.
+    const late = await visit({ before: `; { const post = Worker.prototype.postMessage, end = Worker.prototype.terminate; window.ended = 0; window.asked = 0;
+      Worker.prototype.postMessage = function (m) { asked++; setTimeout(() => post.call(this, m), window.slow ? 200 : 0); };
+      Worker.prototype.terminate = function () { ended++; end.call(this); setTimeout(() => this.dispatchEvent(new ErrorEvent("error", { cancelable: true })) && errs.push("a late error came through"), 40); }; }` });
+    r = await late.run(`await give(file("a.md", "# One")); slow = true; const before = asked, open = give(file("b.md", "# Two")); await until(() => asked > before);
+      $(".sd-w-look[data-to=magazine]").click(); await wait(100); const one = ended; await open; await until(() => document.title === "Two" || view() === "say", 9000); return [view(), document.title, one, ended].join()`);
+    check("12: the late error of a stopped engine leaves the new one alone", r === "page,Two,1,1", r);
+    await late.done("a late error");
   }
 
   async function looks() {

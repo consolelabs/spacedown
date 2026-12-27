@@ -77,8 +77,10 @@ window.SpacedownDocument = function (end, host) {
       if (message.data.large) { now = null; return host.failed(doc, "large"); }
       show(message.data, doc, stay);
     };
-    worker.onerror = function () { // the engine did not arrive: once more, quietly
-      stop();
+    worker.onerror = function (e) {
+      // The browser may still report the end of an engine that was stopped. That is not this one.
+      if (this !== worker) { if (e) e.preventDefault(); return; }
+      stop(); // the engine did not arrive: once more, quietly
       if (!again) return render(doc, stay, true);
       now = null;
       host.failed(doc, "engine");
