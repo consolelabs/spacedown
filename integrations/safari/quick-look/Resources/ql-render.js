@@ -1137,7 +1137,7 @@
       ".sd-switch{position:fixed;top:12px;right:12px;width:4px;height:4px;margin:0;opacity:0;pointer-events:none}.sd-switch:focus{z-index:11;pointer-events:auto}" +
       "@supports not (color:color-mix(in srgb,red,red)){" + bar + "{background:var(--ql-paper)}" + item(":checked") + "{background:rgba(128,128,128,.25)}}" +
       (cfg.surface === "cli" ? "body:has(>.sd-toolbar)>" + bar + "{right:246px;background:none}@media (max-width:600px){body:has(>.sd-toolbar)>" + bar + "{top:52px;right:12px}}"
-        : rest + "{background:none}" + rest + ">:not(.sd-line){display:none}" + rest + ">.sd-line{position:absolute;opacity:0;pointer-events:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
+        : rest + "{background:none}" + rest + ">:not(.sd-line){display:none}" + rest + ">.sd-line{position:absolute;right:0;opacity:0;pointer-events:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
           "font-size:10px;letter-spacing:2px;color:var(--sd-dots,var(--ql-dots))}") +
       "@media print{" + bar + ",.sd-switch{display:none}}";
   }

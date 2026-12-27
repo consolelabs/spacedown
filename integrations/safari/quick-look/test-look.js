@@ -117,7 +117,7 @@ check("a Mac without color-mix gets plain colours", [reading, base, all.css, fil
 const rest = "body:not(:has(>.sd-switch:is(:checked,:focus-visible)))>.sd-ql-toolbar:not(:hover,:focus-within)";
 check("25 at rest the row is three dots at half strength", all.css.includes(rest + ">:not(.sd-line){display:none}") && /::after\{content:"\\2022\\2022\\2022"/.test(all.css) &&
   /var\(--sd-dots,var\(--ql-dots\)\)/.test(all.css) && /var\(--ql-ink\) 50%/.test(value(root, "--ql-dots")));
-check("at rest VoiceOver still finds the reading line, and the pointer does not", all.css.includes(rest + ">.sd-line{position:absolute;opacity:0;pointer-events:none}"));
+check("at rest VoiceOver still finds the reading line, and the pointer does not", all.css.includes(rest + ">.sd-line{position:absolute;right:0;opacity:0;pointer-events:none}"));
 check("26 the reading line and the tools are in one row", /class="sd-ql-toolbar"[\s\S]*Outline|class="sd-ql-toolbar"[\s\S]*sd-line/.test(all.chrome) && all.top === "");
 check("26 the keyboard reaches each switch, and it has a name", (all.chrome.match(/<input\b[^>]*>/g) || []).length >= 2 &&
   all.chrome.match(/<input\b[^>]*>/g).every((i) => /class="sd-switch" aria-label="[^"]+"/.test(i) && !/hidden/.test(i)));
