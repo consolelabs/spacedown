@@ -253,7 +253,7 @@ check("with no #sd-present in the page, P creates one and turns it on",
 const slide = SD.render("# T\n").css, inTables = /#sd-present:checked ~ \.sd-slide table\{([^}]*)\}/g, wide = /#sd-present:checked ~ \.sd-slide table:is\(\.sd-wide,:has\(>\.sd-full\)\)\{([^}]*)\}/.exec(slide);
 check("Present: a table breaks no number and no word", [...slide.matchAll(inTables)].some((m) => m[1] === "overflow-wrap:normal") &&
   slide.lastIndexOf("table{overflow-wrap:normal}") > slide.indexOf("overflow-wrap:anywhere"));
-check("Present: a wide table is smaller and scrolls in its own box", !!wide && /display:block/.test(wide[1]) && /font-size:\.7em/.test(wide[1]) && /max-width:100%!important/.test(wide[1]) &&
+check("Present: a wide table is smaller and scrolls in its own box", !!wide && /display:block/.test(wide[1]) && /font-size:\.7em/.test(wide[1]) && !/margin:|margin-top/.test(wide[1]) && /max-width:100%!important/.test(wide[1]) &&
   /#sd-present:checked ~ \.sd-slide table\{max-width:100%;overflow:auto\}|~ \.sd-slide table\{max-width:100%;overflow:auto\}/.test(slide));
 
 check("no hook errors", SD.errors.length === 0 && c.SD.errors.length === 0);

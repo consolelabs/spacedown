@@ -129,7 +129,7 @@
     // still too wide, with its header at the upper edge of the box.
     "#sd-present:checked ~ .sd-slide table{overflow-wrap:normal}" +
     W + "{display:block;box-sizing:border-box;width:fit-content;min-width:0!important;max-width:100%!important;max-height:80vh;" +
-    "margin:0 auto;padding-left:0;left:auto;right:auto;transform:none;clip-path:none;font-size:.7em}" +
+    "margin-left:auto;margin-right:auto;padding-left:0;left:auto;right:auto;transform:none;clip-path:none;font-size:.7em}" +
     W + " thead th{top:0}" + W + " thead th::before{content:none}" +
     "#sd-present:checked ~ .sd-title{text-align:center;align-items:center}" +
     "#sd-present:checked ~ .sd-title h1{font-size:2.1em}" +
