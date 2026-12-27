@@ -104,6 +104,26 @@ Exit: 0 (green after the restore)
 Verdict: RED, as expected
 ```
 
+## With main at 1.6.0
+
+Main is in, `web/look-temporary/` is gone, and both looks come from the stylesheets of the preview. The cleaning of the engine now refuses the names of hostile files 11 and 12 by itself, so the page and the engine each hold alone.
+
+```
+Command: node web/test/build-test.js
+Exit: 0
+Output: web build: all 47 passed (first visit 218 KB, 47 dangers with the cleaning off, 0 with it)
+Verdict: PASS
+```
+
+```
+Command: node web/test/browser-test.js     (in the test machine)
+Exit: 0
+Output: web page: all 68 passed
+Verdict: PASS
+```
+
+Both looks were looked at again in WebKit and Chrome: wide and phone, light and dark.
+
 ## Reproduce
 
 ```bash
