@@ -47,3 +47,5 @@ __pycache__/
 # The web page: its source is tracked, its build is not.
 !web/src/*.html
 web/dist/
+web/extension/dist/
+!web/extension/src/*.html

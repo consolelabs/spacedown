@@ -12,6 +12,11 @@ Spacedown and the spacedown CLI bundle or reference the third-party works below.
 | highlight.js, with its `github` and `github-dark` themes | 11.11.1 | `integrations/safari/quick-look/Resources/highlight.min.js`, `hljs-theme.css` | BSD-3-Clause, Copyright (c) 2006 Ivan Sagalaev and contributors | https://github.com/highlightjs/highlight.js |
 | VS Code markdown preview stylesheet (`markdown.css`) | see `assets/REFRESH.md` | part (4) of `assets/vscode-preview-head.html`, copied into the Quick Look bundle at build time | MIT, Copyright (c) Microsoft Corporation | https://github.com/microsoft/vscode |
 | skimgram scoring core (tokenizer, n-gram model, scorer, rank normalizer), ported to plain JS; the extension and its DOM code are not included | 0.1.1, commit 4ebb78a | `assets/skim-surprise.html`, the engine behind the Skim reading mode | MIT, Copyright (c) 2026 AwesomeDog | https://github.com/awesomedog/skimgram |
+| Defuddle, in the browser extension only. Its file holds the four parts below | 0.19.13 | `web/extension/vendor/defuddle.js`, unchanged; the license texts of all five in `web/extension/vendor/licenses.txt` | MIT, Copyright (c) 2025 Steph Ango (@kepano) | https://github.com/kepano/defuddle |
+| turndown, in Defuddle | 7.2.5 | same file | MIT, Copyright (c) 2017 Dom Christie | https://github.com/mixmark-io/turndown |
+| Temml, in Defuddle | 0.13.5 | same file | MIT, Copyright (c) 2020 Ron Kok | https://github.com/ronkok/Temml |
+| mathml-to-latex, in Defuddle | 1.8.0 | same file | MIT, Copyright (c) 2020 Alexandre Nunes | https://github.com/asnunes/mathml-to-latex |
+| @xmldom/xmldom, in Defuddle | 0.9.12 | same file | MIT, Copyright 2019 - present Christopher J. Brody and other contributors; Copyright 2012 - 2017 @jindw and other contributors | https://github.com/xmldom/xmldom |
 
 ## Word-frequency data (bundled)
 

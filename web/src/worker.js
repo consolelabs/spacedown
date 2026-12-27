@@ -18,12 +18,17 @@ var LIMIT = 30e6; // letters of HTML; a plain file of 3 MB makes about 5
 self.onmessage = function (message) {
   var job = message.data, page;
   // Pictures are found by their name, whatever folder the document writes. A document with an
-  // address has its pictures there (document.js).
+  // address has its pictures on its own host, or where the page it came from had them (known),
+  // or anywhere (web).
+  function there(address) {
+    try { address = new URL(address, job.base); } catch (e) { return false; }
+    return address.host === new URL(job.base).host || job.known.indexOf(address.href) >= 0 || job.web && address.protocol === "https:";
+  }
   function pictures(addresses) {
     var out = {};
     [].concat(addresses).forEach(function (a) {
       var here = /^data:/i.test(a) || job.pictures.indexOf(fileName(a)) >= 0;
-      out[a] = { state: here || job.base ? "ok" : /^(https?:)?\/\//i.test(a) ? "web" : "missing" };
+      out[a] = { state: here || job.base && there(a) ? "ok" : /^(https?:)?\/\//i.test(a) ? "web" : "missing" };
     });
     return out;
   }

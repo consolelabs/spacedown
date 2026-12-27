@@ -36,7 +36,8 @@ check("the look comes before the styles are painted: app.js is a plain script in
 const core = path.join(root, "integrations/safari/quick-look/Resources");
 const parts = fs.readFileSync(path.join(core, "load-order.txt"), "utf8").trim().split("\n");
 check("engine.js is every file of load-order.txt, unchanged", parts.length > 10 && read("engine.js") === parts.map((f) => fs.readFileSync(path.join(core, f), "utf8")).join("\n;\n"));
-const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^dist\//.test(f));
+// Defuddle is no engine of ours: it is vendored, and web/extension/build.js checks its hash.
+const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^(extension\/)?dist\//.test(f) && f !== "extension/vendor/defuddle.js");
 check("web/ holds no second copy of the engine", ours.every((f) => fs.statSync(path.join(root, "web", f)).size < 40000), ours.join(" "));
 
 check("page.css holds both looks and their paper", /\[data-sd-theme="ia"\]/.test(read("page.css")) && /\[data-sd-theme="magazine"\]/.test(read("page.css")) && /@media print/.test(read("page.css")));

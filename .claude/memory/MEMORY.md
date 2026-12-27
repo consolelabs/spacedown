@@ -10,3 +10,4 @@ Each line is one lesson that cost time once. Read the note before you do the wor
 - [A Service starts the whole app](service-starts-the-app.md): its window flashes and it takes the focus; ask the start event, not `launchIsDefault`, and prove it with the window list, not with pictures.
 - [A pattern with ^ still walks the whole text](anchored-patterns-scan.md): the preview runs scripts without a compiler, and before macOS 27.3 an anchored pattern tries every place; use sticky patterns on long text and measure with `jsc --useJIT=false`.
 - [CSS anchors can hang the preview](css-anchors-hang-preview.md): `position-try-fallbacks` loops for good on macOS 27.3.1; place a box with plain absolute positioning, and look at the CPU at the corners of a small window.
+- [Handlers outlive their attributes](handlers-outlive-attributes.md): in an extension, taking `onerror` off parsed HTML leaves the handler alive in the world of the site; show a copy, and test each wall alone.

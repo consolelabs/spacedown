@@ -64,6 +64,7 @@ integrations/
   safari/helper/                  the XPC render helper for the Safari extension
   extension/, finder-app/         the Chromium drop extension and the Finder "Open With" app (integrations/README.md)
 web/                              the page that opens a Markdown file in the browser (web/README.md)
+  extension/                      the browser extension built on it: one press turns the tab into a page (web/extension/README.md)
 scripts/                          build helpers, release, screenshots, store listing
 tests/                            smoke.sh, unit tests, fixtures (fixture/, fixtures/)
 site/                             the landing page
@@ -72,4 +73,4 @@ docs/                             this documentation (index: docs/README.md)
 
 ## Vendored code
 
-KaTeX, marked, highlight.js, the iA Writer fonts and the VS Code preview stylesheet are vendored. Their licenses are in `THIRD_PARTY_NOTICES.md`. Refresh steps: `assets/REFRESH.md`. `tests/katex-one-test.sh` checks that one KaTeX version is used everywhere.
+KaTeX, marked, highlight.js, the iA Writer fonts, the VS Code preview stylesheet and, for the browser extension, Defuddle are vendored. Their licenses are in `THIRD_PARTY_NOTICES.md`. Refresh steps: `assets/REFRESH.md`. `tests/katex-one-test.sh` checks that one KaTeX version is used everywhere.

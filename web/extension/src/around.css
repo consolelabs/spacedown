@@ -1,0 +1,8 @@
+/* around.css: the tab around our page. It counts as the style of the reader, so no site can
+   overrule it, and it goes away with our page. */
+spacedown-page { display: block !important; visibility: visible !important; opacity: 1 !important; filter: none !important; transform: none !important; contain: none !important; }
+@page { margin: 18mm 16mm; }
+@media print {
+  :root { height: auto !important; overflow: visible !important; background: #fff !important; }
+  :root > :not(spacedown-page) { display: none !important; }
+}
