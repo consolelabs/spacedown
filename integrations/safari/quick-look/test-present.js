@@ -114,7 +114,8 @@ check("css: scroll snapping on, slides at least one screen tall",
   /scroll-snap-align:start/.test(page.css));
 check("css: the checked state switches slides on, by sibling selector",
   /#sd-present:checked ~ \.sd-slide\{/.test(page.css));
-check("css: no :has(), the sibling selector alone toggles the slides", !/:has\(/.test(SD.plugin("present").css(SD.config())));
+check("css: the sibling selector alone toggles the slides, :has() only finds a wide table",
+  !/:has\(/.test(SD.plugin("present").css(SD.config()).split("table:is(.sd-wide,:has(>.sd-full))").join("")));
 check("css: off, slide children keep the reading page's body-child measure, rhythm and phone table scroll",
   /#sd-present:not\(:checked\) ~ \.sd-slide > p,/.test(page.css) &&
   /#sd-present:not\(:checked\) ~ \.sd-slide > hr\{max-width:var\(--sd-measure\)\}/.test(page.css) &&
@@ -247,6 +248,13 @@ ev = doc.press("p");
 check("with no #sd-present in the page, P creates one and turns it on",
   ev.prevented && doc.created && doc.created.attrs.type === "checkbox" && doc.created.attrs.id === "sd-present" &&
   doc.created.attrs.hidden === "" && doc.created.checked === true);
+
+// A slide may break a word anywhere, a table may not: "18,20" and "0" below each other.
+const slide = SD.render("# T\n").css, inTables = /#sd-present:checked ~ \.sd-slide table\{([^}]*)\}/g, wide = /#sd-present:checked ~ \.sd-slide table:is\(\.sd-wide,:has\(>\.sd-full\)\)\{([^}]*)\}/.exec(slide);
+check("Present: a table breaks no number and no word", [...slide.matchAll(inTables)].some((m) => m[1] === "overflow-wrap:normal") &&
+  slide.lastIndexOf("table{overflow-wrap:normal}") > slide.indexOf("overflow-wrap:anywhere"));
+check("Present: a wide table is smaller and scrolls in its own box", !!wide && /display:block/.test(wide[1]) && /font-size:\.7em/.test(wide[1]) && !/margin:|margin-top/.test(wide[1]) && /max-width:100%!important/.test(wide[1]) &&
+  /#sd-present:checked ~ \.sd-slide table\{max-width:100%;overflow:auto\}|~ \.sd-slide table\{max-width:100%;overflow:auto\}/.test(slide));
 
 check("no hook errors", SD.errors.length === 0 && c.SD.errors.length === 0);
 

@@ -8,6 +8,19 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+### Added
+
+- Abbreviations are explained. When a document says what one means, as in "Network attached storage (NAS)", later uses have a dotted grey line: point at one and a small box shows the meaning. On the page in your browser the Tab key gets there too. Nothing is looked up anywhere else, and a word without a meaning in the document stays as it is.
+- Tables are easier to compare. A column of amounts has a quiet grey bar behind each number, longer for a larger one. Years, versions, dates and other numbers that are no amounts have none, and neither has a total.
+- Settings, Reading, has a switch for each: "Explain abbreviations" and "Bars in tables". Both are on.
+
+### Fixed
+
+- Present no longer breaks words and numbers apart in a table. A wide table is smaller there, and scrolls when it is still too wide.
+- A diagram right below a picture has its full colour. It was pale, like the caption of the picture.
+
 ## [1.4.1] - 2026-12-26
 
 ### Changed
@@ -148,7 +161,8 @@ This version also brings everything under 1.2.0 below, which was not released on
 
 This release and every release before it are MIT licensed.
 
-[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/consolelabs/spacedown/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/consolelabs/spacedown/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/consolelabs/spacedown/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/consolelabs/spacedown/compare/v1.3.0...v1.3.1

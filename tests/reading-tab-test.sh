@@ -26,9 +26,9 @@ let options = ReadingOption.groups.flatMap { $0.options }
 let names = options.map { $0.id }
 check(SettingsTab.shown == [.general, .reading, .xray], "Reading stands between General and X-ray")
 check(ReadingOption.groups.map { $0.label } == ["Page", "Tables and code", "Opening"], "three groups: Page, Tables and code, Opening")
-check(names == SpacedownSettings.readingKeys, "seven rows, one for each contract key, in its order")
+check(names == SpacedownSettings.readingKeys, "nine rows, one for each contract key, in its order")
 let without = ReadingOption.shown(withTool: false).flatMap { $0.options }.map { $0.id }
-check(ReadingOption.shown(withTool: true).flatMap { $0.options }.count == 7 && without == names.filter { $0 != "resumeReading" },
+check(ReadingOption.shown(withTool: true).flatMap { $0.options }.count == 9 && without == names.filter { $0 != "resumeReading" },
       "without the command line tool there is no page in the browser, and no row about it")
 let bundle = FileManager.default.temporaryDirectory.appendingPathComponent("reading-tab-\(getpid())")
 try! FileManager.default.createDirectory(at: bundle.appendingPathComponent("cli/bin"), withIntermediateDirectories: true)
@@ -38,18 +38,18 @@ check(CommandLineTool.isBundled(in: bundle), "an app with the tool: the direct v
 try? FileManager.default.removeItem(at: bundle)
 
 let model = SettingsModel()
-check(names.allSatisfy { model.reading[$0] == true }, "all seven are on at first")
+check(names.allSatisfy { model.reading[$0] == true }, "all nine are on at first")
 check(SpacedownSettings.stored().isEmpty, "looking at them stores nothing")
 for name in names {
     model.setReading(name, false)
     check(SpacedownSettings.stored()[name] as? Bool == false && model.reading[name] == false, "\(name) off is stored as false")
 }
-check(SettingsModel().reading.values.allSatisfy { !$0 }, "a new window reads all seven back")
+check(SettingsModel().reading.values.allSatisfy { !$0 }, "a new window reads all nine back")
 model.theme = "paper"
 model.xrayEnabled = true
 model.restoreDefaults(keys: SpacedownSettings.readingKeys)
-check(Set(SpacedownSettings.stored().keys) == ["theme", "xrayEnabled"], "Restore defaults removes the seven keys and nothing else")
-check(names.allSatisfy { model.reading[$0] == true }, "and all seven are on again")
+check(Set(SpacedownSettings.stored().keys) == ["theme", "xrayEnabled"], "Restore defaults removes the nine keys and nothing else")
+check(names.allSatisfy { model.reading[$0] == true }, "and all nine are on again")
 model.setReading("topLine", false)
 model.restoreDefaults(keys: SettingsModel.generalKeys + SettingsModel.xrayKeys)
 check(SpacedownSettings.stored()["topLine"] as? Bool == false, "Restore defaults on the other tabs leaves Reading alone")
@@ -58,7 +58,7 @@ let sample = ReadingSample(resources: URL(fileURLWithPath: CommandLine.arguments
 let off = Dictionary(uniqueKeysWithValues: names.map { ($0, false) })
 let page = sample.html(settings: [:]) ?? "", plain = sample.html(settings: off) ?? ""
 check(page.contains("Arrel coast") && page.contains("<table") && page.contains("exiftool"), "the render core draws the sample")
-check(!plain.isEmpty && !plain.contains("sd-h-"), "all seven off: a page as in 1.2")
+check(!plain.isEmpty && !plain.contains("sd-h-"), "all nine off: a page as in 1.2")
 check(page.contains("default-src 'none'"), "the content policy of the sample allows no script and no address")
 check((sample.html(settings: ["theme": "paper"]) ?? "").contains("data-sd-theme=\"paper\""), "the sample has the look of the person's theme")
 check(ReadingSample(resources: URL(fileURLWithPath: "/nowhere")).html(settings: [:]) == nil, "no core: no page, no crash")

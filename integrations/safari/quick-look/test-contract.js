@@ -14,7 +14,7 @@ function check(name, cond) {
   if (cond) { console.log("  ok: " + name); } else { console.error("  FAIL: " + name); fail++; }
 }
 
-const PLUGINS = ["mdx", "diagrams", "boxdraw", "outline", "changes", "reading", "opening", "xray", "present", "place"];
+const PLUGINS = ["mdx", "diagrams", "boxdraw", "outline", "changes", "reading", "opening", "abbr", "bars", "xray", "present", "place"];
 const ctx = loadCore();
 const SD = ctx.SD;
 check("SD exposes the contract API",
@@ -99,10 +99,10 @@ check("key routed; true -> preventDefault once", calls.filter((x) => x === "key:
 check("modified keys and typing are not routed", calls.filter((x) => x.startsWith("key:")).length === 2);
 check("beforeprint -> print, SD.reset -> reset", calls.includes("print") && calls.includes("reset"));
 
-// Reading settings: seven keys, all on at first, each one can be turned off.
+// Reading settings: nine keys, all on at first, each one can be turned off.
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const R = loadCore().SD;
-check("seven Reading keys, all on at first", R.READING_KEYS.length === 7 && R.READING_KEYS.every((k) => R.DEFAULTS[k] === true));
+check("nine Reading keys, all on at first", R.READING_KEYS.length === 9 && R.READING_KEYS.every((k) => R.DEFAULTS[k] === true));
 check("each Reading key can be turned off", R.READING_KEYS.every((k) => R.config({ [k]: false })[k] === false));
 
 // The page object, the facts and the new hooks, in a core without the features that use them.

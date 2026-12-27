@@ -1,6 +1,6 @@
-// test-reading-off.js: with the seven Reading settings off, a document looks as it did before
-// they existed. Every fixture is rendered twice, with all seven off and in a core that does
-// not have the four Reading plug-ins at all, and the two must be the same bytes.
+// test-reading-off.js: with the nine Reading settings off, a document looks as it did before
+// they existed. Every fixture is rendered twice, with all nine off and in a core that does
+// not have the six Reading plug-ins at all, and the two must be the same bytes.
 // Pictures are taken out of the documents first: the box for a missing picture and the larger
 // picture are always on and have no setting. The always-on style (sticky table header) changes
 // `css`, so `css` is not compared. This file is not frozen.
@@ -16,10 +16,12 @@ const files = fs.readdirSync(fixtures).filter((f) => f.endsWith(".md")).map((f) 
   .concat(path.join(root, "scripts", "showcase.md"), path.join(root, "docs", "contract-r1.md"));
 
 // A document with links to its headings: they get no new address either.
-const LINKS = "# One\n\n[two](#two) [three](#three)\n\n## Two\n\n## Three\n";
+// And an explained word and a table with numbers.
+const LINKS = "# One\n\n[two](#two) [three](#three)\n\n## Two\n\n## Three\n\nNetwork attached storage (NAS).\n\nThe NAS.\n\n" +
+  "| a | Photos |\n|---|---|\n| x | 10 |\n| y | 20 |\n| z | 40 |\n";
 const now = loadCore().SD;
 const before = loadCore().SD;
-["outline", "changes", "reading", "opening"].forEach((id) => before.register({ id }));
+["outline", "changes", "reading", "opening", "abbr", "bars"].forEach((id) => before.register({ id }));
 const off = {};
 now.READING_KEYS.forEach((k) => { off[k] = false; });
 

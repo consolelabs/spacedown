@@ -179,7 +179,7 @@ th[align="center"], td[align="center"] { text-align: center; }
    by the caption paragraph. Markdown emits no <figure>, so the structure is the only
    signal. Caption reads as subordinate metadata, and sits closer to its image. */
 p:has(> img:only-child) { margin-bottom: 0.7em; }
-p:has(> img:only-child) + p { font-size: 0.82em; line-height: 1.5; opacity: 0.72; }
+p:has(> img:only-child) + p:not(.sd-diagram) { font-size: 0.82em; line-height: 1.5; opacity: 0.72; }
 
 /* Code: iA Mono, subtle wash. */
 code, pre, kbd, samp { font-family: var(--ql-mono-font); }

@@ -28,11 +28,11 @@ Consequences:
 
 ```
 marked.min.js  katex.min.js  highlight.min.js  ql-render.js  mdx.js
-diagrams.js  boxdraw.js  outline.js  changes.js  reading.js  opening.js  xray.js  present.js
-place.js
+diagrams.js  boxdraw.js  outline.js  changes.js  reading.js  opening.js  abbr.js  bars.js
+xray.js  present.js  place.js
 ```
 
-The order of the plug-ins in the list is also their run order (`order`): mdx 5, diagrams 6, boxdraw 10, outline 15, changes 20, reading 30, opening 40, xray 100, present 200, place 300. Outline and changes see the words of the document before reading, X-ray and Present add to them.
+The order of the plug-ins in the list is also their run order (`order`): mdx 5, diagrams 6, boxdraw 10, outline 15, changes 20, reading 30, opening 40, abbr 50, bars 60, xray 100, present 200, place 300. Outline and changes see the words of the document before reading, X-ray and Present add to them.
 
 A new plug-in file goes into this list through a contract PR. An osascript host loads each file with `(0, eval)(text)`, in order; smoke check 39c shows how.
 
@@ -167,6 +167,13 @@ With `facts.name` the core puts each line of text in a link without an address, 
 - Limits: 16,384 characters and 500 arrows for one diagram, 1 MB for its picture, 1.5 seconds and 4 MB for all of a document. What is over, or cannot be drawn, stays code with one line below it (`sd-undrawn`).
 - With `bodyOnly` (Word) a diagram stays code.
 
+### Explained words and bars in tables (release 1.5)
+
+- `abbr.js` (order 50) puts `<abbr class="sd-ab" data-sd-m="meaning">` round the first use of an abbreviation in a paragraph. The meaning comes from the document only: "Words (W)", "W (words)", `<abbr title>` or a line `*[W]: words`. Letters that do not fit the words, or two meanings: no mark. The box is drawn by CSS from the attribute. In the page the first use in a section is a stop for the Tab key.
+- `bars.js` (order 60) gives a cell with a number `class="sd-bar sd-b<n>"`, n from 0 to 100, and its CSS draws the bar. No style on the cell: the page moves the styles of cells about. The space inside the cells of each theme stands in `space()`; `test-bars.js` compares it with the style sheets.
+- Neither adds words, so a copy, "Mark what changed" and the reading modes see the same text. With `bodyOnly` (Word) both do nothing. Neither has a page-time hook, so `RENDER_ONLY` in `assets/sd-cli-render.js` keeps them out of the page.
+- No CSS anchors (`anchor-name`, `position-area`, `position-try`) in anything the preview shows: on macOS 27.3.1 they can hang it for good.
+
 ## Settings
 
 | Key | Type | Default | Allowed |
@@ -185,20 +192,22 @@ With `facts.name` the core puts each line of text in a link without an address, 
 
 Source of truth: `SD.DEFAULTS` in `ql-render.js`. `integrations/safari/shared/SpacedownSettings.swift` mirrors it, and `test-contract.js` fails if they drift.
 
-### Reading settings (release 1.3)
+### Reading settings (release 1.3, two more in 1.5)
 
 | Key | Type | Default | Meaning | Preview | Page |
 |---|---|---|---|---|---|
 | `topLine` | bool | `true` | reading time, last change and open tasks above the title | yes | yes |
 | `outlineInPreview` | bool | `true` | a toolbar button that lists the headings | yes | no, it has its own |
 | `markChanges` | bool | `true` | mark passages that are new since the last opening | yes | yes |
+| `explainWords` | bool | `true` | point at an abbreviation and see what the document says it means | yes | yes |
 | `wideTables` | bool | `true` | a wide table takes the whole window | yes | yes |
+| `tableBars` | bool | `true` | a grey bar behind the numbers of a column | yes | yes |
 | `wrapCode` | bool | `true` | long lines of code go on below | yes | yes |
 | `fitWindow` | bool | `true` | the window height follows the document | yes | no |
 | `resumeReading` | bool | `true` | go on where the reader stopped | no | yes |
 
-- `SD.READING_KEYS` and `SpacedownSettings.readingKeys` list exactly these seven. "Restore defaults" for Reading removes these keys from the store and no other.
-- With all seven off the body is the same bytes as without the four Reading plug-ins (`test-reading-off.js`). The one exception is around a picture: the box for a missing picture and the larger picture are always on.
+- `SD.READING_KEYS` and `SpacedownSettings.readingKeys` list exactly these nine. "Restore defaults" for Reading removes these keys from the store and no other.
+- With all nine off the body is the same bytes as without the six Reading plug-ins (`test-reading-off.js`). The one exception is around a picture: the box for a missing picture and the larger picture are always on.
 
 ### Storage and readers
 
@@ -224,10 +233,12 @@ Paths are relative to `integrations/safari/quick-look/` (QL), `integrations/safa
 | What changed | QL `Resources/changes.js`, QL `test-changes.js` | `quicklook,reading` |
 | Reading: line on top, missing and larger pictures, tables, wrapped code, copy button | QL `Resources/reading.js`, QL `test-reading.js`, QL `test-reading-off.js` | full suite |
 | Opening: window height, go on reading | QL `Resources/opening.js`, QL `test-opening.js` | `quicklook,reading` |
+| Explained words | QL `Resources/abbr.js`, QL `test-abbr.js` | `quicklook` |
+| Bars in tables | QL `Resources/bars.js`, QL `test-bars.js` | `quicklook` |
 | A2 Settings window | APP `SettingsWindow.swift`, QL `Resources/ql-settings.css` | `quicklook,bundle`, plus a build |
 | A1 + A1b onboarding | APP `Onboarding.swift`, APP `Resources/Sample.md` | `quicklook,bundle`, plus a build |
 
-The smoke suite runs a `test-<plug-in>.js` of the four Reading plug-ins as soon as the file exists.
+The smoke suite runs a `test-<plug-in>.js` of the six Reading plug-ins as soon as the file exists.
 
 Build check for any Swift or bundle change: `NO_INSTALL=1 bash integrations/build-safari.sh`. It runs headless, leaves the installed app alone and prints the built app path.
 

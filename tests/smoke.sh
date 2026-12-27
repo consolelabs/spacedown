@@ -797,7 +797,7 @@ function run(argv) {
 }
 JXA
 osa_out=$(osascript -l JavaScript "${TMP}/core-osa.js" "${SCRIPT_DIR}/integrations/safari/quick-look/Resources" 2>&1 || true)
-if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,xray,present,place true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
+if [[ "$osa_out" == "mdx,diagrams,boxdraw,outline,changes,reading,opening,abbr,bars,xray,present,place true true 0" ]]; then ok "osascript renders with every plug-in"; else no "osascript render: $osa_out"; fi
 
 # 39d. scripts/sd-settings: the app's stored settings as JSON, {} when there are none.
 echo "[39d] sd-settings"
@@ -812,9 +812,9 @@ else
 fi
 
 # The Reading settings (docs/contract-r1.md, "Reading settings"). test-reading-off.js: all
-# seven off is the old page. Each plug-in owner adds test-<plug-in>.js and it runs here.
+# nine off is the old page. Each plug-in owner adds test-<plug-in>.js and it runs here.
 echo "[reading-settings] all off is the old page; plug-in suites; preview host"
-for t in reading-off outline changes reading opening; do
+for t in reading-off outline changes reading opening abbr bars; do
   [[ -f "${SCRIPT_DIR}/integrations/safari/quick-look/test-${t}.js" ]] || continue
   if node "${SCRIPT_DIR}/integrations/safari/quick-look/test-${t}.js" >/dev/null 2>&1; then
     ok "${t} suite passes"
@@ -1032,7 +1032,7 @@ else
 fi
 
 echo "[ia-caption] a caption under a lone image is centered"
-if grep -q 'p:has(> img:only-child) + p {.*text-align: center;' "$IA_THEME"; then ok "centered caption"; else no "caption not centered"; fi
+if grep -q 'p:has(> img:only-child) + p:not(.sd-diagram) {.*text-align: center;' "$IA_THEME"; then ok "centered caption"; else no "caption not centered"; fi
 
 echo "[fonts] the ia page embeds the iA fonts (Safari ignores installed ones); tm and the opt-out do not"
 printf '# T\n\nHello *world*.\n' > "${TMP}/fonts.md"

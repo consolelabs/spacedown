@@ -96,6 +96,7 @@
 
   // ---- render time ----
 
+  var W = "#sd-present:checked ~ .sd-slide table:is(.sd-wide,:has(>.sd-full))";
   var R = "#sd-present:not(:checked) ~ .sd-slide > "; // a slide child on the reading page
   var CSS =
     // Snap points exist only while a slide has scroll-snap-align (checked, below), so this
@@ -123,6 +124,13 @@
     "#sd-present:checked ~ .sd-slide h1{font-size:1.7em}" +
     "#sd-present:checked ~ .sd-slide h2{font-size:1.4em}" +
     "#sd-present:checked ~ .sd-slide pre,#sd-present:checked ~ .sd-slide table{max-width:100%;overflow:auto}" +
+    // A slide may break a word anywhere, a table may not: a column shrank to one letter. A table
+    // that takes the window on the page is smaller here, and scrolls in its own box when it is
+    // still too wide, with its header at the upper edge of the box.
+    "#sd-present:checked ~ .sd-slide table{overflow-wrap:normal}" +
+    W + "{display:block;box-sizing:border-box;width:fit-content;min-width:0!important;max-width:100%!important;max-height:80vh;" +
+    "margin-left:auto;margin-right:auto;padding-left:0;left:auto;right:auto;transform:none;clip-path:none;font-size:.7em}" +
+    W + " thead th{top:0}" + W + " thead th::before{content:none}" +
     "#sd-present:checked ~ .sd-title{text-align:center;align-items:center}" +
     "#sd-present:checked ~ .sd-title h1{font-size:2.1em}" +
     "}" +

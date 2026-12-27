@@ -9,6 +9,8 @@ outline.js
 changes.js
 reading.js
 opening.js
+abbr.js
+bars.js
 xray.js
 present.js
 place.js

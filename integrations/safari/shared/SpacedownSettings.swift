@@ -57,15 +57,17 @@ enum SpacedownSettings {
         "topLine": true,
         "outlineInPreview": true,
         "markChanges": true,
+        "explainWords": true,
         "wideTables": true,
+        "tableBars": true,
         "wrapCode": true,
         "fitWindow": true,
         "resumeReading": true,
     ]
 
     /// The keys of the Reading tab. "Restore defaults" there clears exactly these.
-    static let readingKeys = ["topLine", "outlineInPreview", "markChanges", "wideTables", "wrapCode",
-                              "fitWindow", "resumeReading"]
+    static let readingKeys = ["topLine", "outlineInPreview", "markChanges", "explainWords", "wideTables",
+                              "tableBars", "wrapCode", "fitWindow", "resumeReading"]
 
     /// The shared suite. Falls back to the process's own defaults when the App Group is
     /// not granted (an adhoc build), so a reader then sees no stored values.
