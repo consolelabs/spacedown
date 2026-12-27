@@ -391,6 +391,11 @@
     }
   }
 
+  // Magazine keeps a margin for its headings, so the text can start further in than its section.
+  function textLeft(root, win) {
+    return root.getBoundingClientRect().left + parseFloat(win.getComputedStyle(root).paddingLeft);
+  }
+
   function drawBars(doc, marked) {
     var win = doc.defaultView, layer = doc.createElement("div");
     layer.className = "sd-new-bars";
@@ -401,7 +406,7 @@
     function place() {
       var origin = layer.getBoundingClientRect();
       var boxes = marked.map(function (x) {
-        var r = x.el.getBoundingClientRect(), top = r.top, bottom = r.bottom, left = x.root.getBoundingClientRect().left;
+        var r = x.el.getBoundingClientRect(), top = r.top, bottom = r.bottom, left = textLeft(x.root, win);
         if (x.inner) bottom = x.inner.getBoundingClientRect().top - parseFloat(win.getComputedStyle(x.inner).marginTop);
         for (var up = x.el.parentElement; up && up !== x.root; up = up.parentElement) {
           var box = up.getBoundingClientRect();
@@ -478,7 +483,7 @@
       word.setAttribute("data-sd-new", "");
       if (!head) return;
       x.head = true;
-      var table = x.el.closest("table"), left = word.getBoundingClientRect().left - x.root.getBoundingClientRect().left;
+      var table = x.el.closest("table"), left = word.getBoundingClientRect().left - textLeft(x.root, doc.defaultView);
       if (table.scrollWidth <= table.clientWidth + 1) word.style.setProperty("--sd-new-in", Math.max(0, left) + "px");
     });
     drawBars(doc, marked.filter(function (x) { return !x.head; }));
