@@ -21,19 +21,24 @@ self.SpacedownArticle = (function () {
 
   function isText() { return /^text\//.test(document.contentType) && !/^text\/(html|xml|css|javascript|vtt)$/.test(document.contentType); }
 
+  // Where a raw file on https may take pictures from: every https host with a public name. An address
+  // in numbers, localhost and the names of a home or an office are none.
+  var PUBLIC = "^https://(?:[a-z0-9_-]+\\.)+(?!(?:arpa|corp|home|internal|intranet|lan|local|localdomain|localhost|private)[:/])[a-z][a-z0-9-]*(?::\\d+)?/";
+
   function fromText() {
     var pre = document.querySelector("body > pre"), text = pre ? mended(pre.textContent) : "";
     if (!text.trim()) return null;
     var name = location.pathname.slice(location.pathname.lastIndexOf("/") + 1);
     try { name = decodeURIComponent(name); } catch (e) { /* a stray % stays as it is */ }
     name = name || location.host;
-    return { name: name, text: text, base: location.href, web: location.protocol === "https:", by: "", file: { name: fileName(name.replace(/\.(md|markdown|mdown|mkd|mdx|txt)$/i, "")), text: text } };
+    return { name: name, text: text, base: location.href, web: location.protocol === "https:" && PUBLIC, by: "", file: { name: fileName(name.replace(/\.(md|markdown|mdown|mkd|mdx|txt)$/i, "")), text: text } };
   }
 
   // ---- An article ----
-  function oneLine(text) { return String(text || "").replace(/\s+/g, " ").trim(); }
+  function oneLine(text) { return String(text || "").replace(/[\s\x00-\x1f\x7f-\x9f]+/g, " ").trim(); }
   function fileName(title) {
-    return (title.replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "").slice(0, 80).trim() || "article") + ".md";
+    // A sign that turns the direction of the letters could hide how a name ends.
+    return (title.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/[\x00-\x1f\x7f-\x9f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "").slice(0, 80).trim() || "article") + ".md";
   }
   // Letters of a title are letters, also when Markdown or HTML would read them as signs.
   function literal(text) { return text.replace(/[\\`*_[\]<>#$~|&=]/g, "\\$&"); }
@@ -104,11 +109,32 @@ self.SpacedownArticle = (function () {
     return "# " + literal(title) + "\n\n" + text + "\n";
   }
 
-  function fromPage() {
-    var found = new Defuddle(document, {
+  // Defuddle makes elements out of text. In the page of the tab a picture among them would load, and
+  // run its handler, before any wall of ours stands. So it gets a copy, and a copy has no window.
+  // What only the page itself knows is read there: which pictures are small on the screen, what
+  // stands in open shadow trees, and the rules for narrow windows.
+  function defuddle() {
+    var copy = document.cloneNode(true), pictures = copy.querySelectorAll("img, svg");
+    document.querySelectorAll("img, svg").forEach(function (e, i) {
+      var style = getComputedStyle(e), box = e.getBoundingClientRect();
+      ["width", "height"].forEach(function (side) {
+        var size = parseInt(style[side]) || box[side];
+        if (size > 0 && size < 33) pictures[i].setAttribute(side, Math.max(1, Math.floor(size)));
+      });
+    });
+    var work = new Defuddle(copy, {
       url: location.href, separateMarkdown: true, useAsync: false, includeReplies: false,
       fetch: function () { return Promise.reject(new Error("Spacedown asks no server")); }
-    }).parse();
+    }), inner = work.defuddle;
+    ["flattenShadowRoots", "_evaluateMediaQueries"].forEach(function (name) {
+      var act = inner[name];
+      inner[name] = function (from, to) { return act.call(inner, from === copy ? document : from, to); };
+    });
+    return work.parse();
+  }
+
+  function fromPage() {
+    var found = defuddle();
     var body = new DOMParser().parseFromString(found.content || "", "text/html").body, known = [];
     if (!isArticle(body)) return null;
     var sizes = new Map();

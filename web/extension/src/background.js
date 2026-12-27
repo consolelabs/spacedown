@@ -44,8 +44,9 @@ chrome.action.onClicked.addListener(async (tab) => {
 async function press(tab) {
   const target = { tabId: tab.id };
   const run = async (what) => (await chrome.scripting.executeScript({ target, ...what }))[0].result;
-  // The page is there already: the same press goes back, or opens it again.
-  let state = await run({ injectImmediately: true, func: () => self.spacedown ? self.spacedown.press() : "new" });
+  // The page is there already: the same press goes back, or opens it again. An element of the site
+  // with this id is not it.
+  let state = await run({ injectImmediately: true, func: () => Object.hasOwn(self, "spacedown") ? self.spacedown.press() : "new" });
   if (state === "new") state = await run({ files: ["style.js", "document.js", "wall.js", "article.js", "page.js"] });
   if (state !== "article") return state;
   await run({ files: ["defuddle.js"] });

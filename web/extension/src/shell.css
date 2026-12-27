@@ -21,7 +21,6 @@ dialog::backdrop { display: none; }
 
 /* When the engine hangs the icon cannot answer: this button needs nobody else. */
 .sd-w-say p:not(:empty) { margin-bottom: .9em; }
-.sd-w-say.sd-w-moving button { display: none; }
 
 /* Who wrote the article, when and where: one quiet line above its title. */
 .sd-w-by { overflow-wrap: anywhere; margin: 0 0 1.4em; color: var(--sd-w-soft); font-size: .86em; }

@@ -10,7 +10,7 @@ async function launch(extension) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-browser-")), downloads = path.join(dir, "downloads");
   fs.mkdirSync(downloads);
   const child = spawn(bin, ["--headless=new", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--user-data-dir=" + dir,
-    "--use-mock-keychain", "--ignore-certificate-errors", "--no-first-run", "--lang=en-US", "--window-size=1100,800", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+    "--use-mock-keychain", "--ignore-certificate-errors", "--host-resolver-rules=MAP *.spacedown-test.org 127.0.0.1", "--no-first-run", "--lang=en-US", "--window-size=1100,800", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const waiting = {}, seen = [];
   let n = 0, rest = "";
   child.stdio[4].on("data", (part) => {

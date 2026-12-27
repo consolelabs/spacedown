@@ -27,7 +27,9 @@ self.SpacedownWall = function (body, mayLoad) {
   }
 
   [].slice.call(body.querySelectorAll("*")).forEach(function (e) {
-    if (!TAGS.has(e.localName) || e.localName === "input" && e.getAttribute("type") !== "checkbox") return e.remove();
+    // <p is="x-y"> is an element of the site. Like a handler, that name outlives its attribute, and
+    // the code of the site would then run inside our tree.
+    if (!TAGS.has(e.localName) || e.hasAttribute("is") || e.localName === "input" && e.getAttribute("type") !== "checkbox") return e.remove();
     [].slice.call(e.attributes).forEach(function (a) {
       if (!keep(e, a.name.toLowerCase(), a.value)) e.removeAttributeNode(a);
     });

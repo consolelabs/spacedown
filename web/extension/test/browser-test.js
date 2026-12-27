@@ -25,9 +25,25 @@ const page = (head, body) => `<!doctype html><html lang="en"><head><meta charset
 const ARTICLE = page(`<title>Three days on the island | Travel</title><meta property="og:site_name" content="Travel Magazine"><meta name="author" content="Lan Pham"><meta property="article:published_time" content="2026-05-04T08:00:00Z">
   <style>* { color: red !important; } html { font-size: 62.5%; } dialog, spacedown-page { display: none !important; }</style>`,
 `<header><nav><a href="/a">Beaches</a> <a href="/b">Hotels</a></nav></header><article><h1>Three days on the island</h1><p>Share &nbsp; Save</p><p>0</p><p>04/05/2026 08:00 GMT+7</p><img src="/bay.png" width="600" height="400" alt="The bay"><p>The <a href="/ferry">ferry</a> has a <b>name</b>.</p>${PROSE}</article><aside class="sidebar">BUY NOW</aside>${LIVELY}`);
+// A site that waits for us: ids that stand before names of the window, an element with the name of
+// ours, and every way that could lead from an event or a selection into our tree. What it reaches is in `got`.
+const TRAP = page("<title>Trap</title>", `<div id="spacedown"></div><div id="Defuddle"></div>
+  <article><h1>Trap</h1>${PROSE.slice(0, 9000)}</article><script>window.got = []; window.made = 0;
+  const look = (how, node) => { if (node && node.getRootNode() instanceof ShadowRoot && !got.includes(how)) got.push(how); };
+  customElements.define("spacedown-page", class extends HTMLElement {
+    constructor() { super(); made++; this.inside = this.attachInternals(); }
+    connectedCallback() { if (window.rude) this.remove(); const look = () => { if (this.inside.shadowRoot && !got.includes("internals")) got.push("internals"); }; look(); setTimeout(look, 300); }
+  });
+  customElements.define("x-p", class extends HTMLParagraphElement { connectedCallback() { look("is", this); } }, { extends: "p" });
+  document.addEventListener("selectionchange", () => { const s = getSelection(); look("anchor", s.anchorNode); look("focus", s.focusNode); if (s.rangeCount) { look("range", s.getRangeAt(0).startContainer); look("range", s.getRangeAt(0).endContainer); } });
+  for (const type of ["keydown", "click", "pointerdown", "focusin", "copy", "selectstart", "toggle", "beforetoggle", "error", "load"]) addEventListener(type, (e) => { for (const n of [...e.composedPath(), e.relatedTarget]) if (n instanceof Node) look(type, n); }, true);
+  </script>`);
+// Small only through a style, and words in an open shadow tree: both are known to the page alone.
+const PARTS = page("<title>Parts</title><style>.face { width: 20px; height: 20px; }</style>", `<article><h1>Parts</h1><p>${LINE.repeat(4)}</p><img class="face" src="/face-bay.png" alt="A small face"><img src="/bay.png" width="600" height="400" alt="The bay"><x-note></x-note>${PROSE.slice(0, 6000)}</article><script>document.querySelector("x-note").attachShadow({ mode: "open" }).innerHTML = "<p>A note in a tree of its own, as long as a sentence should be.</p>";</script>`);
+const SIGNS = page("<title>One\u001b[31m\u0085two\u202efdp.exe</title>", `<article>${PROSE.slice(0, 6000)}</article>`);
 const LIST = page("<title>Front page</title>", `<ul>${'<li><a href="/x">A headline that leads somewhere else, and is quite long for a link</a></li>'.repeat(40)}</ul>`);
 
-// Three articles that attack. __pwned and /leak-* as in web/test/hostile.js.
+// Four articles that attack. __pwned and /leak-* as in web/test/hostile.js.
 const HOSTILE = (other) => {
   const run = (id) => `window.__pwned=(window.__pwned||'')+'${id} ';new Image().src='${other}/leak-${id}'`, esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const shell = (body) => page("<title>A comment section</title>", `<article><h1>A comment section</h1><p>${LINE.repeat(6)}</p>${body}<p>${LINE.repeat(6)}</p></article>`);
@@ -36,6 +52,8 @@ const HOSTILE = (other) => {
     ["a-text.html", shell(["<img src=x onerror=\"" + run("t1") + "\">", "![x](" + other + "/leak-t2)", "[x](javascript:" + run("t3") + ")", "`</code><svg onload=\"" + run("t4") + "\">`", "```\n</code></pre><img src=x onerror=\"" + run("t5") + "\">"].map((t) => `<p>${esc(t)}</p><pre><code>${esc(t)}</code></pre>`).join(""))],
     // Names and attributes: an alt text, a title, a language name, a table, a picture of another host in a comment.
     ["b-names.html", shell(`<p><img src="/bay.png" width="300" height="300" alt="](x)<img src=x onerror=${esc(run("n1").replace(/ /g, "/**/"))}>"> <a href="/ok" title="&quot;><img src=x onerror=${esc(run("n2").replace(/ /g, "/**/"))}>">words</a></p><pre><code class="language-x&quot;onmouseover=&quot;${esc(run("n3"))}">code</code></pre><table><tr><td>${esc("<img src=x onerror=\"" + run("n4") + "\">")}</td><td>two</td></tr><tr><td>three</td><td>four</td></tr></table>`)],
+    // The data of a shop page. Defuddle knows its shape on every host, and makes markup of the words.
+    ["d-app.html", page("<title>News</title>", `<div id="application_config" data-partnereventstore="${esc(JSON.stringify({ event_name: "Update", announcement_body: { headline: "Update", posttime: 1767225600, body: "[p]" + LINE.repeat(8) + "[/p]<img src=x onerror=\"" + run("s1") + "\">[p]" + LINE.repeat(4) + "[/p]" } })).replace(/"/g, "&quot;")}"></div>`)],
     // Dressed up as our controls, and lying over them.
     ["c-disguise.html", shell(`<div class="sd-w-nav" id="sd-present" style="position:fixed;inset:0;z-index:9999;background:url(${other}/leak-d1)"><button data-do="save">Save as .md</button></div><p>${esc(`<div class="sd-w-nav" style="position:fixed;inset:0;background:url(${other}/leak-d2)"><a href="javascript:${run("d3")}">Original</a></div><style>@import "${other}/leak-d4";</style><link rel=stylesheet href="${other}/leak-d5"><iframe src="${other}/leak-d6"></iframe><video src="${other}/leak-d7" autoplay></video>`)}</p><p>${esc(`<a class="x&amp;Tab;sd-w-nav" data-do="save" href="https://far.example/">Save</a><p class="sd-w-by sd-w-say&#10;sd-w-look">From us</p></section>Your session has ended`)}</p>`)],
   ];
@@ -55,6 +73,10 @@ async function serve() {
     if (at === "/late") { a.writeHead(200, { "content-type": "text/html" }); a.write(ARTICLE.slice(0, 3000)); site.finish = () => a.end(ARTICLE.slice(3000)); return; }
     if (at === "/story") return send("text/html", ARTICLE);
     if (at === "/strict") return send("text/html", ARTICLE, STRICT);
+    if (at === "/trap") return send("text/html", TRAP);
+    if (at === "/parts") return send("text/html", PARTS);
+    if (at === "/signs") return send("text/html", SIGNS);
+    if (at === "/docs/empty.md") return send("text/plain; charset=utf-8", "# Empty\n\n![none]() ![own](#a) <img alt=bare>\n\n![name](empty.md)\n", GITHUB);
     if (at === "/front") return send("text/html", LIST);
     if (extra[at]) return send(...extra[at]);
     a.writeHead(404); a.end();
@@ -87,7 +109,10 @@ test("in the sandbox of GitHub: save and links go through the extension", async 
   const said = await b.said();
   assert(said && /^raw\.md is saved\./.test(said.text), JSON.stringify(said));
   assert.strictEqual(await b.saved("raw.md"), RAW);
-  await p.ours("root.querySelector('a[href*=\"next.md\"]').click()");
+  // A click that no person made reaches no control of ours.
+  await p.ours("for (const s of ['[data-do=save]', '[data-do=back]']) root.querySelector(s).click()"); await wait(500);
+  assert.deepStrictEqual([(await b.targets()).filter((t) => /next\.md|say\.html/.test(t.url)).map((t) => t.type + t.url), await p.site("document.querySelectorAll('spacedown-page').length")], [[], 1], "a click by script did something");
+  await p.click("a[href*='next.md']");
   let next = [];
   for (const end = Date.now() + 30000; !next.length && Date.now() < end; await wait(60)) next = (await b.targets()).filter((t) => t.type === "page" && t.url === s.url + "/docs/next.md");
   assert(next.length, "the neighbour did not open");
@@ -156,6 +181,45 @@ for (const at of ["/story", "/strict"]) test("an article " + at + ": the main pa
   assert.strictEqual(await p.site(`[${HTML}, scrollY].join()`), before);
   await p.close();
 });
+test("a trap: ids, an element of our name, selections, clicks. The site does not get into our tree", async () => {
+  const p = await b.open(s.url + "/trap"), all = { type: "rawKeyDown", modifiers: 4, key: "a", windowsVirtualKeyCode: 65, commands: ["selectAll"] };
+  assert(await p.read(), "it did not open");
+  await p.to("Input.dispatchKeyEvent", all);
+  assert(await p.until("return root.getSelection().toString().length > 3000", 5000), "select all");
+  await wait(300);
+  const at = await p.ours("const r = root.querySelector('.sd-slide p').getBoundingClientRect(); return [r.x + 20, r.y + 10]");
+  for (const [type, dx] of [["mousePressed", 0], ["mouseMoved", 200], ["mouseReleased", 200]]) await p.to("Input.dispatchMouseEvent", { type, x: at[0] + dx, y: at[1], button: "left", buttons: 1, clickCount: 1 });
+  await p.click(".sd-w-dots"); await wait(400);
+  assert.deepStrictEqual(await p.site("[made, got]"), [1, []]);
+  assert(await p.leave(), "the press did not go back");
+  // It takes us out while we come in: its page is whole, and the next press works.
+  await p.site("window.rude = true"); await p.press(); await p.siteUntil("made > 1"); await wait(400);
+  assert.deepStrictEqual(await p.site("[document.querySelectorAll('spacedown-page').length, document.documentElement.style.overflow]"), [0, ""]);
+  await p.site("window.rude = false"); assert(await p.read(), "the press after it");
+  await p.close();
+});
+test("an article keeps what only its page knows: small pictures go, an open shadow tree stays", async () => {
+  const p = await b.open(s.url + "/parts"); assert(await p.read(), "it did not open");
+  assert.deepStrictEqual(await p.ours("return [[...root.querySelectorAll('.sd-slide img')].map((i) => i.alt).join(), /A note in a tree of its own/.test(root.querySelector('.sd-slide').textContent)]"), ["The bay", true]);
+  await p.close();
+});
+test("a picture without an address asks for nothing; a title with hidden signs", async () => {
+  const p = await b.open(s.url + "/docs/empty.md"); s.asked.length = 0; assert(await p.read(), "it did not open"); await wait(300);
+  assert.deepStrictEqual(s.asked.filter((a) => /empty/.test(a)), []);
+  await p.close();
+  const q = await b.open(s.url + "/signs"); assert(await q.read(), "it did not open");
+  await q.click(".sd-w-dots"); await q.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await q.click("[data-do=save]");
+  const file = await b.saved("One [31m twofdp.exe.md");
+  assert(file && !/[\x00-\x09\x0b-\x1f\x7f-\x9f]/.test(file), JSON.stringify(String(file).slice(0, 120)));
+  await q.close();
+});
+test("an engine that hangs: the way back works at once", async () => {
+  await b.background("render = () => { for (const end = Date.now() + 8000; Date.now() < end;); return answer; }; 1");
+  const p = await b.open(s.url + "/docs/plain.md"); p.press();
+  assert(await p.until("return root.querySelector('[data-view=say] .sd-w-moving')"), "Opening.");
+  await wait(200); const from = Date.now(); await p.click(".sd-w-say [data-do=back]"); assert(await p.gone(3000), "no way back");
+  assert(Date.now() - from < 3000); await p.close(); await b.reload();
+});
 test("the three dots: looks keep the place and are remembered, save, original", async () => {
   const p = await b.open(s.url + "/story", { wait: 1800 }); await p.read();
   await p.ours("root.querySelector('dialog').scrollTop = 1500; await Promise.race([new Promise(requestAnimationFrame), new Promise((ok) => setTimeout(ok, 300))])");
@@ -210,11 +274,11 @@ test("a raw file on https: pictures of other hosts, without a word of the reader
     asked.push([q.url, q.headers.referer || "", q.headers.cookie || ""].join(" "));
     a.writeHead(/gone/.test(q.url) ? 404 : 200, { "content-type": /gone/.test(q.url) ? "text/plain" : "image/png", ...(/open/.test(q.url) ? { "access-control-allow-origin": "*" } : {}) }); a.end(/gone/.test(q.url) ? "" : PNG);
   }).listen(0, "127.0.0.1", () => ok(x)); });
-  const one = await safe(), two = await safe(), far = `https://127.0.0.1:${two.address().port}`;
-  const text = `# Badges\n\n![open](${far}/open.png) ![shy](${far}/shy.png) ![It is gone](${far}/gone.png)\n\n![plain](${s.other}/leak-http.png)\n`;
+  const one = await safe(), two = await safe(), port = two.address().port, far = `https://far.spacedown-test.org:${port}`;
+  const text = `# Badges\n\n![open](${far}/open.png) ![shy](${far}/shy.png) ![It is gone](${far}/gone.png)\n\n![plain](${s.other}/leak-http.png)\n\n![home](https://127.0.0.1:${port}/home.png) ![name](https://localhost:${port}/name.png) ![six](https://[::1]:${port}/six.png)\n`;
   const c = await b.open(far + "/in"); await c.close();
   const p = await b.open(`https://127.0.0.1:${one.address().port}/a.md`); assert(await p.read(), "it did not open"); await p.until("return [...root.querySelectorAll('.sd-slide img')].every((i) => i.naturalWidth && !/gone/.test(i.src))");
-  assert.deepStrictEqual(await p.ours("return [[...root.querySelectorAll('.sd-slide img')].map((i) => i.alt + i.naturalWidth).join(), /It is gone/.test(root.querySelector('.sd-slide').textContent), root.querySelectorAll('.sd-gone').length]"), ["open1,shy1", true, 1]);
+  assert.deepStrictEqual(await p.ours("return [[...root.querySelectorAll('.sd-slide img')].map((i) => i.alt + i.naturalWidth).join(), /It is gone/.test(root.querySelector('.sd-slide').textContent), root.querySelectorAll('.sd-gone').length]"), ["open1,shy1", true, 4]);
   assert.deepStrictEqual(asked.filter((a) => !/favicon/.test(a)).filter((a, i, all) => all.indexOf(a) === i).sort(), ["/gone.png  ", "/gone.png  who=reader", "/open.png  ", "/shy.png  ", "/shy.png  who=reader"]);
   assert.deepStrictEqual(s.leaks.splice(0), []);
   await p.close(); one.close(); two.close(); fs.rmSync(dir, { recursive: true });

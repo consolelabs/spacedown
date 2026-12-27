@@ -58,6 +58,40 @@ test("pictures: the own host and the known ones, a box for the rest", () => {
   assert.match(render("![a](https://evil.example/x.png)", { base }).body, /evil\.example/);
 });
 
+test("a raw file on https: pictures of public names, a box for an address at home", () => {
+  const box = { document: { contentType: "text/plain", querySelector: () => ({ textContent: "# x" }) }, location: new URL("https://raw.example/a.md") };
+  box.self = vm.createContext(box); vm.runInContext(read("article.js"), box);
+  const { web } = box.SpacedownArticle.fromText(), base = "https://raw.example/a.md";
+  const shown = (address) => /<img[^>]* src="https/.test(render(`![a](${address})`, { base, web }).body);
+  for (const a of ["https://img.shields.io/a.svg", "https://a.b-c.co.uk:8443/x.png", "https://b\u00fccher.example/x.png", "https://local.example.com/x.png"]) assert(shown(a), a);
+  for (const a of ["http://img.shields.io/a.svg", "https://192.168.1.1/x.png", "https://10.0.0.1/x.png", "https://2130706433/x.png", "https://0x7f.1/x.png", "https://[::1]/x.png", "https://[::ffff:192.168.1.1]/x.png", "https://localhost/x.png", "https://localhost./x.png", "https://app.localhost:3000/x.png",
+    "https://router/x.png", "https://nas.local/x.png", "https://router.home.arpa/x.png", "https://wiki.corp/x.png", "https://git.internal/x.png", "https://a.example@192.168.1.1/x.png", "https://a.example:x@nas.local/x.png"]) assert(!shown(a), a);
+});
+
+// wall.js on a small stand-in for a parsed page: each element is [name, attributes].
+test("the second wall: what is not on its lists goes", () => {
+  const box = {}; box.self = vm.createContext(box); vm.runInContext(read("wall.js"), box);
+  const wall = (list) => {
+    const all = list.map(([localName, given]) => {
+      const e = { localName, attributes: Object.entries(given).map(([name, value]) => ({ name, value })), remove() { all.splice(all.indexOf(e), 1); }, removeAttributeNode(a) { e.attributes.splice(e.attributes.indexOf(a), 1); } };
+      e.getAttribute = (n) => (e.attributes.find((a) => a.name === n) || {}).value; e.hasAttribute = (n) => e.attributes.some((a) => a.name === n);
+      const names = (given.class || "").split(" "); e.classList = Object.assign(names, { remove(n) { names.splice(names.indexOf(n), 1); e.attributes.find((a) => a.name === "class").value = names.join(" "); } });
+      return e;
+    });
+    box.SpacedownWall({ querySelectorAll: () => all.slice(), cloneNode: () => 0 }, (a) => a === "https://ok.example/a.png");
+    return all.map((e) => [e.localName, ...e.attributes.map((a) => a.name + "=" + a.value)].join(" "));
+  };
+  for (const tag of ["script", "style", "iframe", "object", "embed", "form", "button", "link", "meta", "base", "template", "video", "audio", "x-y", "use", "image", "foreignobject", "animate", "set", "dialog", "slot"]) assert.deepStrictEqual(wall([[tag, {}]]), [], tag);
+  assert.deepStrictEqual(wall([["p", { is: "x-y" }], ["input", { type: "text" }], ["input", { type: "checkbox" }]]), ["input type=checkbox"]);
+  for (const a of ["onerror", "onclick", "srcdoc", "id2", "popover", "popovertarget", "formaction", "ping", "action", "slot", "part", "target", "data-do", "data-to", "data-view", "background", "xlink:href"]) assert.deepStrictEqual(wall([["p", { [a]: "x" }]]), ["p"], a);
+  for (const v of ["background:url(//x)", "b:u\\72l(x)", "position:fixed", "position: sticky", "a:image-set('x')", "@import 'x'", "cursor:src('x')"]) assert.deepStrictEqual(wall([["p", { style: v }]]), ["p"], v);
+  for (const v of ["javascript:x", " java\nscript:x", "data:text/html,x", "blob:x", "vbscript:x"]) assert.deepStrictEqual(wall([["a", { href: v }]]), ["a"], v);
+  for (const v of ["https://evil.example/a.png", "//evil.example/a.png", "data:text/html,x", "a.png"]) assert.deepStrictEqual(wall([["img", { src: v }]]), ["img"], v);
+  assert.deepStrictEqual(wall([["p", { src: "https://ok.example/a.png" }], ["img", { srcset: "https://ok.example/a.png" }], ["path", { fill: "url(#x)" }], ["p", { class: "sd-w-nav plain sd-w-plain" }]]), ["p", "img", "path", "p class=plain sd-w-plain"]);
+  const good = [["p", { style: "color:red", class: "x" }], ["a", { href: "https://x.example/" }], ["a", { href: "#end" }], ["img", { src: "https://ok.example/a.png", alt: "url(x)" }], ["source", { srcset: "data:image/png;base64,AA" }]];
+  assert.deepStrictEqual(wall(good), good.map(([n, a]) => [n, ...Object.entries(a).map((x) => x.join("="))].join(" ")));
+});
+
 test("a diagram, a formula and a deep nest are drawn", () => {
   assert.match(render("```mermaid\ngraph TD;A-->B\n```").body, /src="data:image\/svg\+xml/);
   assert.match(render("$$x^2$$").body, /class="katex"/);

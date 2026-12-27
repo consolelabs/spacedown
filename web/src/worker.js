@@ -19,10 +19,10 @@ self.onmessage = function (message) {
   var job = message.data, page;
   // Pictures are found by their name, whatever folder the document writes. A document with an
   // address has its pictures on its own host, or where the page it came from had them (known),
-  // or anywhere (web).
+  // or where a pattern allows (web).
   function there(address) {
     try { address = new URL(address, job.base); } catch (e) { return false; }
-    return address.host === new URL(job.base).host || job.known.indexOf(address.href) >= 0 || job.web && address.protocol === "https:";
+    return address.host === new URL(job.base).host || job.known.indexOf(address.href) >= 0 || !!job.web && new RegExp(job.web).test(address.href);
   }
   function pictures(addresses) {
     var out = {};

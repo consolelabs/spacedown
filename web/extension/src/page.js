@@ -114,7 +114,9 @@ self.spacedown = (function () {
 
   // ---- Open ----
   function show(doc, look) {
-    var host = document.createElement("spacedown-page"), root = host.attachShadow({ mode: "closed" });
+    // A site may have given this name to an element of its own. Made in the page, ours would be one
+    // of those, and its code would get the closed tree. So it is made elsewhere and brought here.
+    var host = document.adoptNode(new DOMParser().parseFromString("", "text/html").createElement("spacedown-page")), root = host.attachShadow({ mode: "closed" });
     var dialog = document.createElement("dialog"), html = document.createElement("html"), body = document.createElement("body");
     var open = now = { host: host, root: root, dialog: dialog, body: body, look: look, doc: doc, title: document.querySelector("title") && document.title, x: scrollX, y: scrollY, playing: [], faces: new Set() };
 
@@ -144,14 +146,16 @@ self.spacedown = (function () {
     }
     // All in one step of the browser: there is no picture of it half done.
     function stand() {
+      open.watch.observe(document.documentElement, { childList: true });
       document.documentElement.append(host);
-      dialog.showModal();
-      dialog.focus({ preventScroll: true });
       // One scrollbar, not two.
       open.overflow = [document.documentElement.style.getPropertyValue("overflow"), document.documentElement.style.getPropertyPriority("overflow")];
       document.documentElement.style.setProperty("overflow", "hidden", "important");
+      // The site took us out at once: open.watch gives its page back.
+      if (!host.isConnected) return;
+      dialog.showModal();
+      dialog.focus({ preventScroll: true });
       html.style.setProperty("--sd-bar", dialog.offsetWidth - dialog.clientWidth + "px");
-      open.watch.observe(document.documentElement, { childList: true });
       document.addEventListener("toggle", open.above, true);
       document.querySelectorAll("video, audio").forEach(function (m) { if (!m.paused) { m.pause(); open.playing.push(m); } });
     }
@@ -170,7 +174,7 @@ self.spacedown = (function () {
     var page = open.page = SpacedownDocument($(".sd-w-end"), {
       root: root, scroller: dialog, html: html, engine: engine, css: SpacedownScope,
       wall: function (parsed) {
-        var clean = SpacedownWall(parsed, function (address) { return same(address, doc.base) || (doc.known || []).indexOf(address) >= 0 || doc.web && /^https:/i.test(address); });
+        var clean = SpacedownWall(parsed, function (address) { return same(address, doc.base) || (doc.known || []).indexOf(address) >= 0 || !!doc.web && new RegExp(doc.web).test(address); });
         dress(clean, doc);
         return clean;
       },
@@ -212,10 +216,12 @@ self.spacedown = (function () {
         var parts = body.querySelectorAll(".sd-slide"), end = parts[parts.length - 1];
         if (!end) return;
         e.preventDefault();
-        getSelection().setBaseAndExtent(parts[0], 0, end, end.childNodes.length);
+        // The one of our tree: that of the window would tell the site which elements these are.
+        root.getSelection().setBaseAndExtent(parts[0], 0, end, end.childNodes.length);
       }
     });
     root.addEventListener("click", function (e) {
+      if (!e.isTrusted) return; // no person
       var act = e.target.closest("[data-do]"), to = e.target.closest(".sd-w-look"), link = e.target.closest("a[href]"), href = link && link.getAttribute("href");
       if (act && act.dataset.do === "save") save(doc.file);
       else if (act) back();
@@ -296,7 +302,7 @@ self.spacedown = (function () {
       if (old) { old.remove(); return "back"; }
       if (SpacedownArticle.isText()) return open(SpacedownArticle.fromText());
       if (!SpacedownArticle.isPage()) return "nothing";
-      return self.Defuddle ? open(SpacedownArticle.fromPage()) : "article";
+      return Object.hasOwn(self, "Defuddle") ? open(SpacedownArticle.fromPage()) : "article";
     }
   };
 })();

@@ -12,7 +12,7 @@
 // waiting    after 0.4 s of work.   failed   why is "slow" (stopped after 20 s), "large" or "engine".
 // known      addresses on other hosts that a document with a base may take pictures from
 //
-// web        a document with a base may take pictures from every https address
+// web        a pattern: a document with a base may take pictures from every address that fits it
 //
 // The page is the window, unless the host says more (web/extension/src/page.js):
 //   root, scroller, html   the tree the page stands in, what scrolls it, the element with the look
@@ -85,7 +85,7 @@ window.SpacedownDocument = function (end, host) {
       now = null;
       host.failed(doc, "engine");
     };
-    worker.postMessage({ id: job, text: doc.text, base: doc.base || "", known: doc.known || [], web: !!doc.web, pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: html.dataset.sdTheme }, SETTINGS) });
+    worker.postMessage({ id: job, text: doc.text, base: doc.base || "", known: doc.known || [], web: doc.web || "", pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: html.dataset.sdTheme }, SETTINGS) });
   }
 
   // ---- The document ----
@@ -174,7 +174,9 @@ window.SpacedownDocument = function (end, host) {
       var src = img.getAttribute("src") || "", name = fileName(src);
       if (/^data:/i.test(src)) return;
       if (!Object.prototype.hasOwnProperty.call(doc.pictures, name)) {
-        if (doc.base) img.src = beside(src, doc.base); else img.removeAttribute("src");
+        // A picture without an address of its own would ask for the document once more.
+        var full = doc.base && beside(src, doc.base);
+        if (full && full.split("#")[0] !== doc.base.split("#")[0]) img.src = full; else img.removeAttribute("src");
         return;
       }
       var file = doc.pictures[name];
