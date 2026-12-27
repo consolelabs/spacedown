@@ -323,7 +323,7 @@
   var LIGHT = "--sd-new:color-mix(in srgb,#1f7ae0 62%,var(--ql-ink))", DARK = LIGHT.replace("#1f7ae0", "#6cb2ff");
   var COLOURS = ":root{" + LIGHT + "}" +
     '@media (prefers-color-scheme:dark){:root:not([data-sd-appearance="light"]){' + DARK + "}}" +
-    ':root[data-sd-appearance="dark"]{' + DARK + "}p.sd-line a{color:var(--sd-new)}";
+    ':root[data-sd-appearance="dark"]{' + DARK + "}:root{--sd-dots:var(--sd-new)}p.sd-line a{color:var(--sd-new)}";
   // The jump from the line on top must not end under the toolbar.
   var JUMP = '[data-sd-new],[id^="sd-new"]{scroll-margin-top:4rem}';
 

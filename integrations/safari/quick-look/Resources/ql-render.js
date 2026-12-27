@@ -1133,7 +1133,7 @@
       ".sd-switch{position:fixed;top:12px;right:12px;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}" +
       (cfg.surface === "cli" ? "body:has(>.sd-toolbar)>" + bar + "{right:246px;background:none}@media (max-width:600px){body:has(>.sd-toolbar)>" + bar + "{top:52px;right:12px}}"
         : rest + "{background:none}" + rest + ">*{display:none}" + rest + '::after{content:"\\2022\\2022\\2022";padding:0 9px;' +
-          "font-size:10px;letter-spacing:2px;color:var(--sd-new,color-mix(in srgb,var(--ql-ink) 50%,var(--ql-paper)))}") +
+          "font-size:10px;letter-spacing:2px;color:var(--sd-dots,color-mix(in srgb,var(--ql-ink) 50%,var(--ql-paper)))}") +
       "@media print{" + bar + ",.sd-switch{display:none}}";
   }
 

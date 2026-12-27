@@ -98,7 +98,8 @@ check("25 at rest the row is three dots at half strength", all.css.includes(rest
 check("26 the reading line and the tools are in one row", /class="sd-ql-toolbar"[\s\S]*Outline|class="sd-ql-toolbar"[\s\S]*sd-line/.test(all.chrome) && all.top === "");
 check("26 the keyboard reaches each switch, and it has a name", (all.chrome.match(/<input\b[^>]*>/g) || []).length >= 2 &&
   all.chrome.match(/<input\b[^>]*>/g).every((i) => /class="sd-switch" aria-label="[^"]+"/.test(i) && !/hidden/.test(i)));
-check("28 with new passages the dots have the colour of the bars", /color:var\(--sd-new,/.test(all.css.split(rest + "::after")[1]));
+check("28 with new passages the dots have the colour of the bars", /color:var\(--sd-dots,/.test(all.css.split(rest + "::after")[1]) && !/--sd-dots:/.test(all.css) &&
+  /:root\{--sd-dots:var\(--sd-new\)\}/.test(file("Resources/changes.js")));
 check("in the browser the tools stay in sight, beside the toolbar of the page", !page(doc, { surface: "cli" }).css.includes(rest) &&
   /body:has\(>\.sd-toolbar\)>\.sd-ql-toolbar\{right:/.test(page(doc, { surface: "cli" }).css));
 check("30 no CSS anchors", SD.ENUMS.theme.every((id) => !/anchor-name|position-area|position-try/.test(page(doc, { theme: id }).css)) && !/anchor-name|position-area|position-try/.test(reading + settings));

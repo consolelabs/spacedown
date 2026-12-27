@@ -121,7 +121,7 @@ console.log("marks (G3, G4, G6, G12)");
   check("the number is the number of marks", p.changes.count === 2 && p.changes.mostly === false && same(p.marks, EDITED));
   check("the first one has the id the line on top links to", p.changes.firstId && p.body.split('id="' + p.changes.firstId + '"').length === 2 &&
     p.body.indexOf('id="' + p.changes.firstId + '"') < p.body.indexOf("large island"));
-  check("the line on top says the number and leads to the first one", p.top.includes('<a href="#' + p.changes.firstId + '">2 new passages</a>') && p.body.includes('id="' + p.changes.firstId + '"'));
+  check("the line on top says the number and leads to the first one", p.chrome.includes('<a href="#' + p.changes.firstId + '">2 new passages</a>') && p.body.includes('id="' + p.changes.firstId + '"'));
   check("without the marks the body is the same", p.body.replace(/ id="sd-new"| data-sd-new="[^"]*"/g, "") === SD.render(EDIT, { markChanges: false }).body);
   check("VoiceOver: the word New stands before each passage, and is no text of the page", /::before[^}]*content:"New"/.test(p.css) && !/>New</.test(p.body));
   check("the bar is 3 points wide and 18 points out", /width:3px/.test(p.css) && /left:calc\(-18px - var\(--sd-new-in/.test(p.css));
