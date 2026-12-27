@@ -31,7 +31,19 @@ magazine page: exit 0, "magazine"
 
 Verdict: PASS for the theme id in the core and the command line. The five red files hold rules of the 1.5 look and are open work.
 
-Negative control: with `"magazine"` taken out of the list of themes in `ql-render.js`, the same command gives a page with the theme `"ia"`. Put back afterwards.
+### Negative control: the theme is not in the list
+
+`"magazine"` taken out of the list of themes in `ql-render.js`, put back afterwards.
+
+Command: `bin/spacedown tests/fixture/fixture.md --font-mode magazine`, then the theme named on `<html>`
+Exit: 0
+Output:
+
+```text
+control exit 0: "ia"
+```
+
+Verdict: RED, as expected: the page falls back to Quattro.
 
 ## Not shown yet
 
