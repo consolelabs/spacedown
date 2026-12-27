@@ -5,6 +5,7 @@
 // The address says which walls stand, so a test can take one down without a switch in the page:
 //   /read/        all of them        /raw/read/    the cleaning is off
 //   /bare/read/   no policy          /none/read/   neither
+//   /small/read/  all of them, and a page of 300 000 letters is too large already, not one of 30 million
 // A number before /read/ names a visitor, so a test can tell who asked for what.
 // A second port plays "another host". Every request it gets is a leak.
 const fs = require("fs"), http = require("http"), path = require("path");
@@ -41,7 +42,7 @@ async function serve(out, port) {
   const asked = [], leaks = [];
   const listen = (answer, at) => new Promise((ok) => { const s = http.createServer(answer).listen(at || 0, "127.0.0.1", () => ok(s)); });
   const site = await listen((q, a) => {
-    const [, walls, visitor, address] = /^(?:\/(raw|bare|none))?(?:\/(\d+))?(\/.*)$/.exec(q.url.replace(/[?#].*/, "")) || [0, 0, 0, "/"], file = path.join(out, address.endsWith("/") ? address + "index.html" : address);
+    const [, walls, visitor, address] = /^(?:\/(raw|bare|none|small))?(?:\/(\d+))?(\/.*)$/.exec(q.url.replace(/[?#].*/, "")) || [0, 0, 0, "/"], file = path.join(out, address.endsWith("/") ? address + "index.html" : address);
     asked.push({ id: visitor, url: address });
     if (!file.startsWith(path.join(out, "read")) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { a.writeHead(404); return a.end(); }
     const headers = { ...headersFor(rules, address), "content-type": TYPES[path.extname(file).slice(1)] || "application/octet-stream",
@@ -49,6 +50,10 @@ async function serve(out, port) {
     if (walls === "bare" || walls === "none") delete headers["content-security-policy"];
     let body = fs.readFileSync(file);
     if ((walls === "raw" || walls === "none") && address.endsWith("/worker.js")) body += RAW;
+    if (walls === "small" && address.endsWith("/worker.js")) {
+      const text = String(body); body = text.replace("var LIMIT = 30e6;", "var LIMIT = 3e5;");
+      if (body === text) { a.writeHead(500); return a.end(); } // the limit is gone, or another one
+    }
     a.writeHead(200, headers); a.end(body);
   }, port);
   const other = await listen((q, a) => { leaks.push(q.url); a.writeHead(404); a.end(); });

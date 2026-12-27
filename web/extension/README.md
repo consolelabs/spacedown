@@ -32,6 +32,7 @@ The page stands up in one step, when its letters (at most 0.6 s) and its first f
 - The page waits for no timer in a tab that is not seen, and not for a picture that failed.
 - Two presses within 0.35 s are one: a double click does not open and close.
 - A page that is still loading: ours opens with it, and after 1.5 s one sentence says so.
+- A press before the browser has anything of the page (a new tab, a slow server): Chrome lets the extension in to the page of the moment of the press, and there is none. One sentence says so and asks for a new press.
 - When the browser refuses, the press is tried once more after 0.25 s, then one sentence says why.
 - After an update of the extension the old page still goes back, by its own button and by the icon.
 
