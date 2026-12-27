@@ -2,6 +2,9 @@
 [repo]
 profile = "public-app"
 maintainers = ["tieubao"]
+# Spacedown is one of the two repos that try a new Repokit for a day before all others get it.
+# An exact version such as "0.24.0" holds this repo at that one.
+version = "trial"
 # The paths of the door table in AGENTS.md. pr-merge.sh reads them from main.
 protected_paths = [
   ".claude/settings.json",
