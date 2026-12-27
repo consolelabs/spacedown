@@ -112,6 +112,6 @@ These need a GUI session, an installed app, signing identities or a specific bro
 | The Safari drop extension | `integrations/build-safari.sh --with-safari`, then the steps in [build-app.md](build-app.md#the-safari-drop-extension) | Safari, "Allow unsigned extensions" |
 | Layout at 390, 768, 1470 and 1728 px: overflow, edges, side gaps; exits 1 when a width scrolls sideways | `scripts/layout-check <file.md>` | Helium (`BROWSER` overrides) |
 | README and store screenshots | `scripts/readme-shots.sh`, `scripts/store-shots.sh`, `scripts/window-shots.sh` | Brave Browser |
-| A signed, notarized build | `scripts/release.sh` | maintainer only ([release.md](release.md)) |
+| A signed, notarized build | `scripts/release.sh` | maintainer only ([release.md](../team/release.md)) |
 
 A change to what the panel shows is checked live and gets a screenshot in its proof file.

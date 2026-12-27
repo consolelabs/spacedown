@@ -7,24 +7,30 @@
 set -u
 miss=$1
 shift
-version=0.20.0
+version=0.24.0
+# That program reads kit.toml of this repo, and starts the version that the repo follows.
+# When none of them may run, it starts this file again and says why.
+none=${REPOKIT_NO_ENGINE-}
+unset REPOKIT_NO_ENGINE
+export REPOKIT_RUN="$0" REPOKIT_STARTED=''
 case "$(uname -s)_$(uname -m)" in
-Darwin_arm64) os=darwin_arm64 sum=sha256:133ea58fac2275adffa19515b54ab110939271119b7d57ce8af83b841b7e1c22 ;;
-Darwin_x86_64) os=darwin_amd64 sum=sha256:cf6bb80d0db609d5da19968ab04468673193095e8c811cf4ca2b32946721ae28 ;;
-Linux_x86_64) os=linux_amd64 sum=sha256:8cb3288b465405f5688cf7aa8880d7a53d335266068861dd59c583c1ac5f3525 ;;
-Linux_aarch64 | Linux_arm64) os=linux_arm64 sum=sha256:c0f8cef6f0f3deea569148caf24c06b144a5d664b986e5471f4c25ef858f4d10 ;;
+Darwin_arm64) os=darwin_arm64 sum=sha256:025132b1ad39845dac5df805f7dc9c7eb59182946c37c6a3b0cdf5bc4dc29a06 ;;
+Darwin_x86_64) os=darwin_amd64 sum=sha256:f22fd046675d419b04101b57861786d9d9ca443061798d4b66e0d161525d3e12 ;;
+Linux_x86_64) os=linux_amd64 sum=sha256:9d853087d159e3cf0b9e2aad44f75e609fc4aa4358c00f262d5f773d0fa8399e ;;
+Linux_aarch64 | Linux_arm64) os=linux_arm64 sum=sha256:0eb9742b233a53b0df121de56f911bfc9e5265eb4084c8c4f6e4146340733dc5 ;;
 *) os='' sum=none ;;
 esac
 all=" $* "
 dir=${REPOKIT_CACHE:-${XDG_CACHE_HOME:-${HOME:-/nonexistent}/.cache}/repokit}/$version
 bin=$dir/repokit-${sum#sha256:}
 known() { # the file has the checksum above
-    [ -f "$1" ] || return 1
+    [ -z "$none" ] && [ -f "$1" ] || return 1
     if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum <"$1"); else got=$(shasum -a 256 <"$1"); fi
     [ "sha256:${got%% *}" = "$sum" ]
 }
 fetch() { # download, compare, and only then give it its name
-    [ -n "$os" ] && [ ! -d "$bin" ] && mkdir -p "$dir" 2>/dev/null && tmp=$(mktemp "$dir/new.XXXXXX" 2>/dev/null) || return 1
+    [ -z "$none" ] && [ -n "$os" ] && [ ! -d "$bin" ] && mkdir -p "$dir" 2>/dev/null && tmp=$(mktemp "$dir/new.XXXXXX" 2>/dev/null) || return 1
+    REPOKIT_STARTED=$(date +%s) # what is left of a minute is for the version of the channel
     url=https://github.com/consolelabs/releases/releases/download/repokit-v$version/repokit_${version}_$os.tar.gz
     # 50 seconds: an agent that waits 60 for its guard lets the command through after that.
     # No retry: ~/.curlrc may ask for some, and each one starts the 50 seconds again.
@@ -53,12 +59,13 @@ if { known "$bin" || fetch; } && [ -x "$bin" ]; then
     exit 0
 fi
 stop() {
-    echo "repokit: stopped: $1. Fix: go online and run .repokit/run --or-stop version" >&2
+    [ -n "$none" ] || set -- "$1. Fix: go online and run .repokit/run --or-stop version" # none has its own
+    echo "repokit: stopped: $1" >&2
     [ -z "$strict" ] || deny 'no engine'
     exit 2
 }
 [ -z "${GITHUB_ACTIONS-}" ] || echo 'Repokit could not start. This is not about your change.' >&2
-echo "repokit: no engine: $version is not on this machine, and no copy with the right checksum could be downloaded." >&2
+echo "repokit: no engine: ${none:-$version is not on this machine, and no copy with the right checksum could be downloaded}." >&2
 [ "$miss" = --or-pass ] || stop "nothing was checked"
 root=${0%/*}/..
 later=' The checks of the pull request still run.'
