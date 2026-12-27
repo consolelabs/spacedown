@@ -23,7 +23,7 @@ Verdict: PASS
 ```
 Command: NO_INSTALL=1 bash integrations/build-safari.sh; bash scripts/size-budget --unsigned <the app>
 Exit: 0
-Output: size-budget: app 3513731 bytes (budget 3528000)
+Output: size-budget: app 3515563 bytes (budget 3528000)
 Verdict: PASS
 ```
 
@@ -55,9 +55,30 @@ The script engine of macOS with its compiler off, best of three, in milliseconds
 
 | Document | 1.4.1 | 1.5.0 |
 |---|---|---|
-| 20 KB, many hits | 25 | 31 |
-| 0.5 MB, many hits | 442 | 575 |
-| 0.5 MB, no hits | 330 | 328 |
+| 20 KB, many hits | 25 | 29 |
+| 0.5 MB, many hits | 442 | 553 |
+| 0.5 MB, no hits | 330 | 321 |
+
+## Repairs after the review
+
+The review of the first head found two texts that hang the preview, and wrong bars beside a footnote mark. Both were true. Times in milliseconds, one run.
+
+| Text | 1.4.1 | First head | Now |
+|---|---|---|---|
+| A table heading with 50,000 `(` | 19 | 5,240 | 21 |
+| The same with 100,000 | 36 | 20,910 | 36 |
+| The same with 500,000 | 128 | not run | 136 |
+| A table heading with 50,000 `:` | 22 | 6,160 | 22 |
+| 40,000 headings over 1,990 rows of one cell | 635 | 9,865 | 687 |
+| 0.5 MB of `(` and one `)` | 131 | 2,169 | 144 |
+| 0.5 MB of words beside one entity | 248 | 1,247 | 292 |
+| 0.5 MB of small brackets | 216 | 1,248 | 411 |
+
+- 59 repeated texts in 7 places (paragraph, title, one table heading, many headings, one cell, many cells, many paragraphs), 0.5 MB each, the two plug-ins alone: 51 of 413 took over 0.7 s or did not end in 6 s, now none takes over 0.4 s.
+- A cell with a raised or lowered number, a line break, a struck number or a formula counts as a word, so its column has no bars. "Total" with a footnote mark is a total.
+- An entity is never cut. "W&B;" is still a word.
+- 7,797 public documents, first head against now: the same page but for two, where a column with formulas had wrong bars and has none now.
+- Slow in 1.4.1 already and not touched here: a table heading with 15,000 dots takes 2.1 s, one with 60,000 `*` 3.1 s. The two plug-ins take 1 ms of it.
 
 ## Negative control
 
@@ -113,6 +134,26 @@ Command: node test-diagrams.js
 Mutation: the caption rule of ql-reading.css takes a diagram again
 Exit: 1
 Output: FAIL: a diagram after a picture keeps its ink: ql-reading.css
+Restore: exit 0
+Verdict: RED, as expected
+```
+
+Each repair taken out once, and the four breaks the review found green:
+
+```
+Command: node test-bars.js
+Mutation: the two patterns back and no limit for a heading / no count of cells / marks allowed in a cell / a mark in a row name / merged and nested cells allowed
+Exit: 1 each
+Output: FAIL: steady time: a heading of ( (169.3 times ordinary text) / FAIL: steady time: 40,000 headings over 1,990 short rows (30.4 times ordinary text) / FAIL: a formula holds its number three times / FAIL: G6 a total with a mark or a second line is a total / FAIL: merged cells and a table in a table have none
+Restore: exit 0
+Verdict: RED, as expected
+```
+
+```
+Command: node test-abbr.js
+Mutation: end of a bracket looked up each time / no limit for brackets / the piece read again for each word / entities not masked / no check for two meanings / text in code read / the guard for the box below the line always true
+Exit: 1 each
+Output: FAIL: steady time, 0.5 MB: brackets with one end / small brackets / many words in a piece with an entity / FAIL: an entity is never cut / FAIL: F11 two meanings / FAIL: code gives no meaning / FAIL: F5 below the line only where the system can do it
 Restore: exit 0
 Verdict: RED, as expected
 ```
