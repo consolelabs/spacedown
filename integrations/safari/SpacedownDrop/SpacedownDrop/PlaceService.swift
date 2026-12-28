@@ -15,11 +15,10 @@ final class PlaceService: NSObject {
     private(set) var onlyForIt = false
 
     /// macOS started the app for the Service: it shows no window, does not come to the front, and
-    /// quits after the copy. The window of the storyboard is already there.
+    /// quits after the copy.
     func startedForIt() {
         onlyForIt = true
         NSApp.setActivationPolicy(.prohibited)
-        NSApp.windows.forEach { $0.orderOut(nil) }
     }
 
     /// Called before a window shows, so no window is ever without Dock icon and menu bar.

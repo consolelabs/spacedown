@@ -2,18 +2,21 @@
 //  SettingsWindow.swift
 //  SpacedownDrop
 //
-//  The Settings window: who opens your documents, theme, appearance, text size, outline
-//  default, what a page shows while you read, X-ray rules.
+//  The one window of the app, with four tabs. General: who opens your documents, theme, appearance,
+//  text size, outline default. Reading: what a page shows while you read. X-ray: its rules. About:
+//  version, links, the command line tool.
 //  Writes SpacedownSettings.store (shared/SpacedownSettings.swift); the Quick Look
 //  extension reads it on the next preview. Contract: docs/contract-r1.md.
 //
-//  One file by contract: every type below lives here. Release 2 adds Inbox and License
-//  tabs: add a case to `SettingsTab`, list it in `SettingsTab.shown`, and give it a view
-//  in `SettingsWindowController.makeView(for:)`.
+//  One file by contract: every type below lives here; what surrounds the preview (the sample, the
+//  help sheet) is in PreviewHelp.swift. Release 2 adds Inbox and License tabs: add a case to
+//  `SettingsTab`, list it in `SettingsTab.shown`, and give it a view in
+//  `SettingsWindowController.makeView(for:)`.
 //
 //  Screenshot hooks (read only from the environment, never written to the store):
-//    SPACEDOWN_SETTINGS_TAB=general|reading|xray  open Settings on launch, on that tab
-//    SPACEDOWN_SETTINGS_APPEARANCE=light|dark     force the window's own appearance
+//    SPACEDOWN_SETTINGS_TAB=general|reading|xray|about  the tab the app opens with
+//    SPACEDOWN_SETTINGS_APPEARANCE=light|dark           force the window's own appearance
+//    SPACEDOWN_SETTINGS_ANSWER=ours|another|unknown     show this answer, without a check
 //
 
 import Cocoa
@@ -26,18 +29,20 @@ import WebKit
 // MARK: - Entry point
 
 enum SettingsWindow {
-    /// Called once from AppDelegate.applicationDidFinishLaunching.
-    static func install() {
-        let env = ProcessInfo.processInfo.environment
-        if let name = env["SPACEDOWN_SETTINGS_TAB"] {
-            let tab = SettingsTab(rawValue: name) ?? .general
-            DispatchQueue.main.async { show(tab: tab) }
-        }
+    /// A person opened the app.
+    static func start() {
+        show(tab: SettingsTab(rawValue: ProcessInfo.processInfo.environment["SPACEDOWN_SETTINGS_TAB"] ?? "") ?? .general)
     }
 
-    /// Open the window, on `tab` when given, and bring it forward.
-    static func show(tab: SettingsTab? = nil) {
+    /// Open the window on `tab` and bring it forward.
+    static func show(tab: SettingsTab) {
         SettingsWindowController.shared.present(tab: tab)
+    }
+
+    /// On the screen or in the Dock.
+    static var isOpen: Bool {
+        guard let window = SettingsWindowController.shared.window else { return false }
+        return window.isVisible || window.isMiniaturized
     }
 }
 
@@ -50,18 +55,24 @@ enum CommandLineTool {
         guard let resources = resources else { return false }
         return FileManager.default.fileExists(atPath: resources.appendingPathComponent("cli/bin/spacedown").path)
     }
+
+    /// Where Homebrew has put the command, when it is there.
+    static var installedPath: String? {
+        ["/opt/homebrew/bin/spacedown", "/usr/local/bin/spacedown"].first { FileManager.default.fileExists(atPath: $0) }
+    }
 }
 
 // MARK: - Tabs and window
 
 enum SettingsTab: String, CaseIterable {
-    case general, reading, xray
+    case general, reading, xray, about
 
     var title: String {
         switch self {
         case .general: return "General"
         case .reading: return "Reading"
         case .xray: return "X-ray"
+        case .about: return "About"
         }
     }
 
@@ -70,20 +81,22 @@ enum SettingsTab: String, CaseIterable {
         case .general: return "gearshape"
         case .reading: return "book"
         case .xray: return "eye"
+        case .about: return "info.circle"
         }
     }
 
     /// Fixed content size per tab: NSTabViewController resizes the window to it.
     var contentSize: NSSize {
         switch self {
-        case .general: return NSSize(width: 540, height: 710)
+        case .general: return NSSize(width: 540, height: 575 + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
         case .reading: return NSSize(width: 540, height: 720)
         case .xray: return NSSize(width: 540, height: 368)
+        case .about: return NSSize(width: 540, height: 381 + (CommandLineTool.isBundled ? 115 : 0))
         }
     }
 
     /// The tabs release 1 shows. Release 2 appends Inbox and License here.
-    static var shown: [SettingsTab] { [.general, .reading, .xray] }
+    static var shown: [SettingsTab] { [.general, .reading, .xray, .about] }
 }
 
 final class SettingsWindowController: NSWindowController {
@@ -95,7 +108,7 @@ final class SettingsWindowController: NSWindowController {
     init() {
         tabs.tabStyle = .toolbar
         let window = SampleWindow(contentViewController: tabs)
-        window.styleMask = [.titled, .closable]
+        window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.toolbarStyle = .preference
         super.init(window: window)
@@ -133,21 +146,22 @@ final class SettingsWindowController: NSWindowController {
         case .general: return AnyView(GeneralSettingsView(model: model, spaceBar: .shared, sample: .shipped))
         case .reading: return AnyView(ReadingSettingsView(model: model, sample: .shipped))
         case .xray: return AnyView(XraySettingsView(model: model))
+        case .about: return AnyView(AboutView())
         }
     }
 
-    func present(tab: SettingsTab?) {
-        if let tab = tab, let index = SettingsTab.shown.firstIndex(of: tab) {
-            tabs.selectedTabViewItemIndex = index
-        }
-        model.reload(opening: window?.isVisible != true)
+    func present(tab: SettingsTab) {
+        let opening = window?.isVisible != true && window?.isMiniaturized != true
+        if let index = SettingsTab.shown.firstIndex(of: tab) { tabs.selectedTabViewItemIndex = index }
+        model.reload(opening: opening)
         NSApp.activate(ignoringOtherApps: true)
-        fit(in: visibleFrame)
-        window?.center()
-        fit(in: visibleFrame)
-        showWindow(nil)
+        if opening {
+            fit(in: visibleFrame)
+            window?.center()
+            fit(in: visibleFrame)
+        }
         window?.makeKeyAndOrderFront(nil)
-        window?.makeFirstResponder(nil)
+        if opening { window?.makeFirstResponder(nil) }
         SpaceBarModel.shared.run()
     }
 
@@ -273,13 +287,20 @@ struct SpaceBarCheck: Equatable {
     }
 }
 
-/// Runs the check while Settings or the welcome window is open: when one opens or comes back
-/// from the Dock, and when the app comes to the front with one open.
+/// Runs the check while the window is open: when it opens or comes back from the Dock, and when
+/// the app comes to the front with it open.
 final class SpaceBarModel: ObservableObject {
-    static let shared = SpaceBarModel()
+    static let shared: SpaceBarModel = {
+        let answers: [String: SpaceBarCheck.Answer] = ["ours": .ours, "another": .another, "unknown": .unknown]
+        guard let answer = answers[ProcessInfo.processInfo.environment["SPACEDOWN_SETTINGS_ANSWER"] ?? ""] else { return SpaceBarModel() }
+        let model = SpaceBarModel(check: SpaceBarCheck(answer: answer, checkedAt: Date()))
+        model.fixed = true
+        return model
+    }()
 
     @Published private(set) var check: SpaceBarCheck
     @Published private(set) var now = Date()
+    private var fixed = false
     private var sample: HiddenSample?
     private let windows = NSHashTable<NSWindow>.weakObjects()
 
@@ -304,7 +325,7 @@ final class SpaceBarModel: ObservableObject {
     }
 
     func run() {
-        guard check.start(at: Date()) else { return }
+        guard !fixed, check.start(at: Date()) else { return }
         sample?.stop()
         sample = HiddenSample(in: folder) { [weak self] in self?.update { $0.drawn(at: Date()) } }
         guard sample != nil else { return update { $0.failed(at: Date()) } }
@@ -399,57 +420,102 @@ private final class HiddenSample {
     deinit { stop() }
 }
 
-/// The line, its small text and its one button, for Settings and the welcome window.
-struct SpaceBarStatus: View {
+/// The first card of General: who opens your documents, the one next step, and a way to help.
+struct SpaceBarCard: View {
     @ObservedObject var model: SpaceBarModel
+    @State private var helping = false
+    @State private var sampleNext = false
 
     var body: some View {
-        content.frame(minHeight: 72, alignment: .topLeading).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 10) {
+            answer.frame(height: 48)
+            Button("No preview? See what to try") { helping = true }.buttonStyle(.link)
+        }
+        .padding(.vertical, 12)
+        .sheet(isPresented: $helping, onDismiss: {
+            if sampleNext { model.openSample() }
+            sampleNext = false
+        }, content: {
+            PreviewHelpSheet { sample in
+                sampleNext = sample
+                helping = false
+            }
+        })
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var answer: some View {
         switch model.check.answer {
         case nil:
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 if model.check.showsProgress(at: model.now) {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).frame(width: 28)
                     Text("Checking who opens your documents").foregroundColor(.secondary)
-                } else {
-                    Text(" ")
                 }
+                Spacer(minLength: 0)
             }
         case .ours:
             TimelineView(.periodic(from: Date(), by: 60)) { context in
                 row("checkmark.circle.fill", Color(hex: 0x2F9E4F), "Spacedown opens your documents",
-                    model.check.checkedLine(at: context.date)) {
+                    checked: model.check.checkedLine(at: context.date)) {
+                    HStack(spacing: 4) {
+                        Text("Select a")
+                        KeyCap(".md", design: .monospaced)
+                        Text("file in Finder, press")
+                        KeyCap("Space")
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Select a .md file in Finder, press Space.")
+                } button: {
                     Button("Preview a sample") { model.openSample() }
                 }
             }
         case .another:
-            row("arrow.right.circle.fill", Color(hex: 0xD9822B), "Another preview opens them now",
-                "Turn on Spacedown in System Settings to see your documents in it.") {
+            row("arrow.right.circle.fill", Color(hex: 0xD9822B), "Another preview opens them now") {
+                Text("Turn on Spacedown in System Settings to see your documents in it.")
+            } button: {
                 Button("Open System Settings") { SamplePreview.openQuickLookSettings() }
-                    .buttonStyle(.borderedProminent)
             }
         case .unknown:
-            row("questionmark.circle", .secondary, "Cannot tell yet",
-                "The check got no clear answer. Open the sample and see for yourself.") {
+            row("questionmark.circle.fill", .secondary, "Cannot tell yet") {
+                Text("The check got no clear answer. Open the sample and see for yourself.")
+            } button: {
                 Button("Preview a sample") { model.openSample() }
-                    .buttonStyle(.borderedProminent)
             }
         }
     }
 
-    private func row<B: View>(_ symbol: String, _ color: Color, _ title: String, _ detail: String,
-                              @ViewBuilder button: () -> B) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Image(systemName: symbol).font(.system(size: 15)).foregroundColor(color).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).fontWeight(.medium)
-                Caption(detail).frame(maxWidth: 270, alignment: .leading)
-                button().padding(.top, 5)
+    private func row<D: View, B: View>(_ symbol: String, _ color: Color, _ title: String, checked: String? = nil,
+                                       @ViewBuilder detail: () -> D, @ViewBuilder button: () -> B) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 26)).foregroundColor(color).frame(width: 28)
+                .help(checked ?? "")
+                .accessibilityLabel(checked ?? "")
+                .accessibilityHidden(checked == nil)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                detail().font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
+            button().buttonStyle(.borderedProminent).fixedSize()
         }
+    }
+}
+
+/// A key, or the end of a file name, as a small key.
+private struct KeyCap: View {
+    let text: String
+    let design: Font.Design
+
+    init(_ text: String, design: Font.Design = .default) {
+        self.text = text
+        self.design = design
+    }
+
+    var body: some View {
+        Text(text).font(.system(size: 11, design: design))
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color(nsColor: .controlBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.primary.opacity(0.18), lineWidth: 0.5))
     }
 }
 
@@ -461,16 +527,8 @@ final class SettingsModel: ObservableObject {
     private let store = SpacedownSettings.store
     private var loading = false
 
-    /// Last explicit choice, for the "Follow system" switch to return to.
-    private(set) var lastExplicitAppearance = "light"
-
     @Published var theme: String { didSet { save("theme", theme) } }
-    @Published var appearance: String {
-        didSet {
-            if appearance != "system" { lastExplicitAppearance = appearance }
-            save("appearance", appearance)
-        }
-    }
+    @Published var appearance: String { didSet { save("appearance", appearance) } }
     @Published var textSize: Int { didSet { save("textSize", textSize) } }
     @Published var outlineDefault: String { didSet { save("outlineDefault", outlineDefault) } }
     @Published var xrayEnabled: Bool { didSet { save("xrayEnabled", xrayEnabled) } }
@@ -505,7 +563,6 @@ final class SettingsModel: ObservableObject {
         fillerText = v.fillers.joined(separator: ", ")
         xrayTicketIds = v.xrayTicketIds
         reading = v.reading
-        if v.appearance != "system" { lastExplicitAppearance = v.appearance }
     }
 
     /// Re-read the store, without writing anything back.
@@ -674,6 +731,37 @@ private struct Caption: View {
     }
 }
 
+/// A group of rows on a soft ground, as in System Settings. A line stands between two rows.
+private struct Card<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.045)))
+    }
+}
+
+/// What it is on the left, its control on the right.
+private struct CardRow<Control: View>: View {
+    let title: String
+    var detail: String?
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail = detail { Caption(detail) }
+            }
+            Spacer(minLength: 0)
+            control.fixedSize()
+        }
+        .frame(height: detail == nil ? 40 : 52)
+    }
+}
+
 private struct RestoreBar: View {
     let action: () -> Void
     var body: some View {
@@ -689,75 +777,141 @@ struct GeneralSettingsView: View {
     let spaceBar: SpaceBarModel
     let sample: ReadingSample
 
-    private var followSystem: Binding<Bool> {
-        Binding(get: { model.appearance == "system" },
-                set: { model.appearance = $0 ? "system" : model.lastExplicitAppearance })
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SettingRow("Space bar") { SpaceBarStatus(model: spaceBar) }
+        VStack(alignment: .leading, spacing: 12) {
+            Card { SpaceBarCard(model: spaceBar) }
 
-            Divider()
-
-            SettingRow("Copy with place") {
-                Text("Select words in the preview, right click, then Services, Copy with place.")
-                    .fixedSize(horizontal: false, vertical: true)
-                Caption("Paste it into a chat: file, line and words. Not in the menu? Turn it on in Keyboard Shortcuts, Services, Text.")
-                Button("Open Keyboard Settings") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")!)
+            Card {
+                ThemeChoice(model: model, sample: sample).padding(.top, 12).padding(.bottom, 10)
+                CardRow(title: "Appearance") {
+                    Picker("Appearance", selection: $model.appearance) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
-            }
-
-            Divider()
-
-            ThemeChoice(model: model, sample: sample)
-
-            SettingRow("Appearance") {
-                HStack(spacing: 12) {
-                    Toggle("Follow system light and dark", isOn: followSystem)
-                    if model.appearance != "system" {
-                        Picker("Appearance", selection: $model.appearance) {
-                            Text("Light").tag("light")
-                            Text("Dark").tag("dark")
+                Divider()
+                CardRow(title: "Text size") {
+                    HStack(spacing: 8) {
+                        // The name goes on the arrows: a label inside a Stepper is a text beside them.
+                        Text("\(model.textSize) px").monospacedDigit()
+                        Stepper("Text size", value: $model.textSize, in: 12...32)
+                            .labelsHidden()
+                    }
+                }
+                if CommandLineTool.isBundled {
+                    Divider()
+                    CardRow(title: "Outline sidebar", detail: "On the page in your browser. Auto lets the window width decide.") {
+                        Picker("Outline sidebar", selection: $model.outlineDefault) {
+                            Text("Auto").tag("auto")
+                            Text("Open").tag("open")
+                            Text("Closed").tag("closed")
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
                     }
                 }
-                .fixedSize()
             }
 
-            SettingRow("Text size") {
-                HStack(spacing: 8) {
-                    // The name goes on the arrows: a label inside a Stepper is a text beside them.
-                    Text("\(model.textSize) px").monospacedDigit().frame(width: 52, alignment: .leading)
-                    Stepper("Text size", value: $model.textSize, in: 12...32)
-                        .labelsHidden()
+            Card {
+                CardRow(title: "Copy with place", detail: "Select words in the preview, right click, Services.") {
+                    Button("Keyboard Settings\u{2026}") { NSWorkspace.shared.open(Links.keyboardShortcuts) }
+                        .help(Self.placeHelp)
+                        .accessibilityHint(Self.placeHelp)
                 }
+                .help(Self.placeHelp)
+                if SafariExtension.isBundled {
+                    Divider()
+                    SafariRow()
+                }
+            }
+
+            RestoreBar { model.restoreDefaults(keys: SettingsModel.generalKeys) }
+        }
+        .padding(24)
+        .frame(width: 540, alignment: .topLeading)
+    }
+
+    private static let placeHelp = "Paste it into a chat: file, line and words. Not in the menu? Turn it on in Keyboard Shortcuts, Services, Text."
+}
+
+/// Only in a build with the Safari extension.
+private struct SafariRow: View {
+    @State private var state = SafariExtension.State.unknown
+
+    var body: some View {
+        CardRow(title: "Safari drop extension", detail: detail) {
+            Button("Safari Settings\u{2026}") { SafariExtension.openSettings() }
+        }
+        .onAppear(perform: ask)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in ask() }
+    }
+
+    private var detail: String {
+        switch state {
+        case .on: return "On. Click its toolbar button and drop a .md file on the page."
+        case .off: return "Off. Turn it on in the Extensions section of Safari Settings."
+        case .unknown: return "Turn it on in the Extensions section of Safari Settings."
+        }
+    }
+
+    private func ask() { SafariExtension.ask { state = $0 } }
+}
+
+struct AboutView: View {
+    @State private var toolPath: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88).accessibilityHidden(true)
+            Text("Spacedown").font(.system(size: 22, weight: .semibold)).padding(.top, 8)
+            Text("Version \(Self.version)").font(.callout).foregroundColor(.secondary).textSelection(.enabled).padding(.top, 3)
+            Text("Markdown, rendered when you press space.").padding(.top, 10).padding(.bottom, 20)
+
+            Card {
+                link("Website", Links.website)
+                Divider()
+                link("Help", Links.help)
+                Divider()
+                link("Privacy", Links.privacy)
             }
 
             if CommandLineTool.isBundled {
-                SettingRow("Outline sidebar") {
-                    Picker("Outline sidebar", selection: $model.outlineDefault) {
-                        Text("Auto").tag("auto")
-                        Text("Open").tag("open")
-                        Text("Closed").tag("closed")
+                Card {
+                    CardRow(title: "Command line tool", detail: "Render a file to HTML or Word from Terminal.") {
+                        if let path = toolPath {
+                            Label("Found", systemImage: "checkmark.circle.fill").font(.callout).foregroundColor(.secondary).help("Found at \(path)")
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 220)
-                    Caption("On the page in your browser. Auto lets the window width decide.")
+                    Divider()
+                    CommandBox(command: "brew install --cask consolelabs/tap/spacedown").padding(.vertical, 12)
                 }
+                .padding(.top, 12)
             }
 
-            Divider()
-
-            Spacer(minLength: 0)
-            RestoreBar { model.restoreDefaults(keys: SettingsModel.generalKeys) }
+            Text("\u{A9} 2026 Console Labs").font(.caption).foregroundColor(.secondary).padding(.top, 18)
         }
-        .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 540, height: 732, alignment: .topLeading)
+        .padding(24)
+        .frame(width: 540, alignment: .top)
+        .onAppear { toolPath = CommandLineTool.installedPath }
+    }
+
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+    private func link(_ title: String, _ address: URL) -> some View {
+        Link(destination: address) {
+            HStack {
+                Text(title).foregroundColor(.primary)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.system(size: 11)).foregroundColor(.secondary).accessibilityHidden(true)
+            }
+            .frame(height: 38)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(address.absoluteString)
     }
 }
 
@@ -770,9 +924,9 @@ struct ThemeChoice: View {
 
     var body: some View {
         let shown = ThemeOption.shown(with: model.themeAtOpen)
-        let gap: CGFloat = shown.count > 2 ? 16 : 20
-        let width = ((492 - gap * CGFloat(shown.count - 1)) / CGFloat(shown.count)).rounded(.down)
-        VStack(spacing: 12) {
+        let gap: CGFloat = shown.count > 2 ? 13 : 14
+        let width = ((464 - gap * CGFloat(shown.count - 1)) / CGFloat(shown.count)).rounded(.down)
+        VStack(alignment: .leading, spacing: 10) {
             Text("Theme").accessibilityHidden(true)
             HStack(spacing: gap) {
                 ForEach(shown) { option in
@@ -802,7 +956,6 @@ struct ThemeChoice: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Theme")
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -981,7 +1134,7 @@ final class ReadingSample {
         <style>body { margin: 0; padding: 16px 22px; }</style>
         \(styles)
         <style>\(part("css"))</style>
-        <style>html { overflow: hidden; } \(css)</style>
+        <style>html { overflow: hidden; scrollbar-gutter: auto; } \(css)</style>
         </head><body>\(part("chrome"))\(part("top"))\(body)</body></html>
         """
     }

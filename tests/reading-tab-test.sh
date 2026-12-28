@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# reading-tab-test.sh: the Reading tab of Settings: its rows, what they store, Restore
+# reading-tab-test.sh: the window of the app: its four tabs, their size and place. The Reading tab: its rows, what they store, Restore
 # defaults, and the small sample page the render core draws. Compiles the app's own two
 # files with a small main; opens no window. It uses the settings group of the test build
 # (.dev) and puts back what it found there. Needs swiftc.
@@ -24,7 +24,7 @@ for k in SpacedownSettings.defaults.keys { store.removeObject(forKey: k) }
 
 let options = ReadingOption.groups.flatMap { $0.options }
 let names = options.map { $0.id }
-check(SettingsTab.shown == [.general, .reading, .xray], "Reading stands between General and X-ray")
+check(SettingsTab.shown.map { $0.title } == ["General", "Reading", "X-ray", "About"], "one window with four tabs: General, Reading, X-ray, About")
 check(ReadingOption.groups.map { $0.label } == ["Page", "Tables and code", "Opening"], "three groups: Page, Tables and code, Opening")
 check(names == SpacedownSettings.readingKeys, "nine rows, one for each contract key, in its order")
 let without = ReadingOption.shown(withTool: false).flatMap { $0.options }.map { $0.id }
@@ -143,13 +143,18 @@ for (stored, count) in [("ia", 2), ("paper", 3)] {
     store.set(stored, forKey: "theme")
     store.set("dark", forKey: "appearance")
     let model = SettingsModel()
-    let view = general(model, SpaceBarCheck(answer: .another, checkedAt: Date())), all = every(view)
+    let view = general(model, SpaceBarCheck()), all = every(view)
     let widths = all.compactMap { ($0 as? WKWebView).map { Int($0.convert($0.bounds, to: view).width.rounded()) } }
-    check(widths.count == count && Set(widths) == [count == 2 ? 236 : 153], "\(stored): \(count) pages of one size side by side (\(widths))")
-    let end = all.dropFirst().map { $0.convert($0.bounds, to: view).maxY }.max() ?? 0
-    check(CommandLineTool.isBundled && end > 600 && end <= 708, "\(stored): the fullest General has room for every row (\(Int(end)))")
+    check(widths.count == count && Set(widths) == [count == 2 ? 225 : 146], "\(stored): \(count) pages of one size side by side (\(widths))")
 }
 for k in ["theme", "appearance"] { store.removeObject(forKey: k) }
+// Each tab is as high as what stands in it: nothing cut off, the same margin below as above.
+let room = Int(SettingsTab.general.contentSize.height), answers: [SpaceBarCheck.Answer?] = [nil, .ours, .another, .unknown]
+let heights = answers.map { Int(general(SettingsModel(), SpaceBarCheck(answer: $0, checkedAt: Date())).fittingSize.height) }
+check(CommandLineTool.isBundled && heights.allSatisfy { $0 == room }, "General has its height with every answer about the space bar (\(heights), \(room))")
+let about = Int(NSHostingView(rootView: AboutView()).fittingSize.height)
+check(about == Int(SettingsTab.about.contentSize.height), "About has its height (\(about), \(Int(SettingsTab.about.contentSize.height)))")
+check(!SafariExtension.isBundled(in: nil) && !SafariExtension.isBundled(in: FileManager.default.temporaryDirectory), "a build without the Safari extension has no row about it")
 
 // No script runs in the sample, also without its content policy.
 func find(_ v: NSView) -> WKWebView? { (v as? WKWebView) ?? v.subviews.lazy.compactMap(find).first }
@@ -171,9 +176,11 @@ let window = SettingsWindowController()
 for (height, name) in [(500.0, "small"), (2000.0, "large")] {
     let screen = NSRect(x: 0, y: 40, width: 1000, height: height)
     window.fit(in: screen)
+    var places = Set<String>()
     for (index, tab) in SettingsTab.shown.enumerated() {
         window.tabs.selectedTabViewItemIndex = index
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        places.insert("\(Int(window.window!.frame.minX)) \(Int(window.window!.frame.maxY))")
         let frame = window.window!.frame, content = window.window!.contentLayoutRect.height
         check(frame.height <= height && frame.minY >= screen.minY, "\(tab.title) stands on a \(name) screen (\(Int(frame.height)) of \(Int(height)))")
         let inside = window.tabs.tabViewItems[index].viewController!.view
@@ -181,6 +188,7 @@ for (height, name) in [(500.0, "small"), (2000.0, "large")] {
         let all = scroller(inside)?.documentView?.frame.height ?? 0
         check(all == tab.contentSize.height && (content < all) == (frame.height == height), "\(tab.title), \(name): what does not fit scrolls (\(Int(content)) of \(Int(all)))")
     }
+    check(places.count == 1, "the window keeps its place when the tab changes, \(name) screen (\(places))")
 }
 check(window.window?.isVisible == false, "the window was never shown")
 
@@ -223,7 +231,7 @@ SD.register({
   }
 });
 JS
-swiftc -Onone -D DEBUG -o "${WORK}/check" "${WORK}/main.swift" "${APP}/SettingsWindow.swift" "${APP}/Onboarding.swift" \
+swiftc -Onone -D DEBUG -o "${WORK}/check" "${WORK}/main.swift" "${APP}/SettingsWindow.swift" "${APP}/PreviewHelp.swift" \
     "${ROOT}/integrations/safari/shared/SpacedownSettings.swift" >"${WORK}/build.log" 2>&1 || {
     grep -E 'error' "${WORK}/build.log" || cat "${WORK}/build.log"
     echo "FAIL: the test does not compile"

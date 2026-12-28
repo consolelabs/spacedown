@@ -51,7 +51,7 @@ check("4 the space above an h2 is at least three times the space below", (() => 
   return above >= 3 * below && below > 0 && em(value(magazine("h2"), "margin-top")) >= 3 * below;
 })());
 check("5 headings are balanced, text fills its lines, only a cell of a table has no lonely last word", value(css(sheet, "h1, h2, h3, h4, h5, h6"), "text-wrap") === "balance" &&
-  sheet.concat(themes).filter((r) => /text-wrap/.test(r[1])).map((r) => r[0]).join() === "h1, h2, h3, h4, h5, h6,td" && value(css(sheet, "td"), "text-wrap") === "pretty");
+  sheet.concat(themes).filter((r) => /text-wrap/.test(r[1])).map((r) => r[0]).join() === "td,h1, h2, h3, h4, h5, h6" && value(css(sheet, "td"), "text-wrap") === "pretty");
 // A bar that is always shown takes its room on the right only.
 const EDGES = "scrollbar-gutter: stable both-edges", FROM_EDGE = "html:is(.sd-has-toc:not(.sd-toc-collapsed), :has(#sd-present:checked))";
 check("the left side gives as much room as the scroll bar takes on the right, on screen only", css(sheet, "html", "@media screen").includes(EDGES) &&
