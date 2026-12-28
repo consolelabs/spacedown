@@ -110,9 +110,9 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   async function sign() {
     const t = await visit();
     await t.run("await give(file('a.md', a[0]))", LONG);
-    let r = await t.run(`const d = $(".sd-w-dots"), b = d.getBoundingClientRect(); return { o: getComputedStyle(d).opacity, right: innerWidth - b.right, top: b.top, tools: seen($(".sd-w-tools")),
+    let r = await t.run(`const d = $(".sd-w-dots"), b = d.getBoundingClientRect(); return { o: getComputedStyle(d).opacity, right: innerWidth - b.right, gutter: (innerWidth - document.documentElement.getBoundingClientRect().width) / 2, top: b.top, tools: seen($(".sd-w-tools")),
       x: b.x + b.width / 2, y: b.y + b.height / 2, last: parts().pop().compareDocumentPosition($(".sd-w-end")) & 4, end: words(".sd-w-end") }`);
-    check("5: at rest three dots, top right, half strength", r.o === "0.5" && r.right < 30 && r.top < 30 && !r.tools, r);
+    check("5: at rest three dots, top right, half strength", r.o === "0.5" && r.right - r.gutter < 30 && r.top < 30 && !r.tools, r);
     check("5: Open another file stands after the last line", r.last && r.end === "Open another file", r);
     const mouse = (x, y) => t.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     const press = async (key, code, text) => { for (const type of [text ? "keyDown" : "rawKeyDown", "keyUp"]) await t.call("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, ...(type === "keyDown" ? { text } : {}) }); };
@@ -142,7 +142,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     const t = await visit({ before: `; localStorage.look = "${look}";` });
     await t.run("await give(file('a.md', a[0]))", LONG + "\n\n" + "w".repeat(300) + "\n\n```\n" + "c".repeat(300) + "\n```\n\n$$" + "a+".repeat(200) + "b$$\n");
     const hits = [], sideways = [], place = [];
-    for (const w of [320, 390, 600, 759, 760, 860, 861, 900, 940, 1000, 1280]) {
+    for (const w of [320, 390, 600, 759, 760, 860, 861, 890, 891, 900, 940, 1000, 1280]) {
       await t.call("Emulation.setDeviceMetricsOverride", { width: w, height: 700, deviceScaleFactor: 1, mobile: false });
       const r = await t.run(`await until(() => innerWidth === ${w}); let hit = 0;
         const lines = [...document.querySelectorAll(".sd-slide :is(h1, h2, p, li, td, th)")];
@@ -157,10 +157,10 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
         scrollTo(0, 0); return { hit, lines: lines.length, side: document.documentElement.scrollWidth - innerWidth, fixed: getComputedStyle($(".sd-w-nav")).position === "fixed" }`);
       if (r.hit || r.lines < 100) hits.push([w, r.hit, r.lines]);
       if (r.side > 0) sideways.push([w, r.side]);
-      if (r.fixed !== w > 860) place.push(w);
+      if (r.fixed !== w > 890) place.push(w);
     }
     check(`6: the sign lies over no text, 320 to 1280 points, ${look}`, !hits.length, hits);
-    check(`6: up to 860 points it scrolls away, ${look}`, !place.length, place);
+    check(`6: up to 890 points it scrolls away, ${look}`, !place.length, place);
     check(`7: the page never scrolls sideways, ${look}`, !sideways.length, sideways);
     await t.done("widths " + look);
   }
@@ -176,7 +176,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("20, 21: a picture that is not there is a box with its name, one on the web with its address", r.boxes.length === 2 && /^bay\.png This picture lies beside your file\. Drop it here too\.$/.test(r.boxes[0]) && /example\.com/.test(r.boxes[1]) && r.add === 1, r.boxes);
     r = await t.run("press($('.sd-w-add')); $('.sd-w-add').focus(); $('.sd-w-add').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return clicks.join()");
     check("20: a click or Enter on the box chooses the picture", r === "ours,ours", r);
-    r = await t.run(`scrollTo(0, 500); await wait(50); const p = document.elementFromPoint(innerWidth / 2, 300).closest("p"), y = p.getBoundingClientRect().top;
+    r = await t.run(`scrollTo(0, 500); await wait(50); const p = [...document.querySelectorAll(".sd-slide p")].find((e) => e.getBoundingClientRect().bottom > 300), y = p.getBoundingClientRect().top;
       drop(new File([await dot()], "BAY.png", { type: "image/png" })); await until(() => $("img")?.naturalWidth); await settled();
       return { size: $("img")?.naturalWidth, moved: Math.round(p.getBoundingClientRect().top - y), on: p.isConnected, left: document.querySelectorAll(".sd-w-add").length }`);
     check("20: a dropped picture takes its place and the page does not move", r.size === 60 && Math.abs(r.moved) <= 2 && r.on && r.left === 0, r);

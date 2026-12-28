@@ -174,6 +174,12 @@ With `facts.name` the core puts each line of text in a link without an address, 
 - `test-look.js` holds the rules, one check each.
 - `opening.js` repeats the numbers of these sheets to guess the height of the window. Change both.
 
+### Air and equal sides (release 1.7)
+
+- Two more tokens of a theme: `--ql-item`, the room above and below a list item, and `--ql-number`, the room between a list number and its text. The text keeps its edge, so `changes.js` counts the same indent. Only WebKit needs that room, and only in the iA faces (Quattro, Paper); other browsers put a space there. On paper `ol` has a fixed indent, wide enough for the numbers. `--ql-words` is gone: no theme changes the space between words.
+- On a screen `html` keeps the width of a scroll bar free on both sides (`scrollbar-gutter`, before Safari 18.2 a padding). Not beside the open outline of the browser page, and not on a slide. A rule that counts from the edge of the window uses `100vw`: in WebKit it holds both strips, in Chrome neither, so there a wide table keeps its distance from the strip.
+- The app has one window with the tabs General, Reading, X-ray and About, made by `SettingsWindow.swift`. `Main.storyboard` holds the menu bar only. A start by a person, Settings and Welcome to Spacedown open General, About Spacedown opens About. A click on the Dock icon brings a window that is there back as it was, else it opens General. A start for the Service makes no window.
+
 ### Explained words and bars in tables (release 1.5)
 
 - `abbr.js` (order 50) puts `<abbr class="sd-ab" data-sd-m="meaning">` round the first use of an abbreviation in a paragraph. The meaning comes from the document only: "Words (W)", "W (words)", `<abbr title>` or a line `*[W]: words`. Letters that do not fit the words, or two meanings: no mark. The box is drawn by CSS from the attribute. In the page the first use in a section is a stop for the Tab key.
@@ -242,14 +248,14 @@ Paths are relative to `integrations/safari/quick-look/` (QL), `integrations/safa
 | Opening: window height, go on reading | QL `Resources/opening.js`, QL `test-opening.js` | `quicklook,reading` |
 | Explained words | QL `Resources/abbr.js`, QL `test-abbr.js` | `quicklook` |
 | Bars in tables | QL `Resources/bars.js`, QL `test-bars.js` | `quicklook` |
-| A2 Settings window | APP `SettingsWindow.swift`, QL `Resources/ql-settings.css` | `quicklook,bundle`, plus a build |
-| A1 + A1b onboarding | APP `Onboarding.swift`, APP `Resources/Sample.md` | `quicklook,bundle`, plus a build |
+| A2 The window of the app | APP `SettingsWindow.swift`, QL `Resources/ql-settings.css` | `quicklook,bundle`, plus a build |
+| A1 + A1b the sample and the help sheet | APP `PreviewHelp.swift`, APP `Resources/Sample.md` | `quicklook,bundle`, plus a build |
 
 The smoke suite runs a `test-<plug-in>.js` of the six Reading plug-ins as soon as the file exists.
 
 Build check for any Swift or bundle change: `NO_INSTALL=1 bash integrations/build-safari.sh`. It runs headless, leaves the installed app alone and prints the built app path.
 
-Each app node gets one Swift file, already in the Xcode project. Keep new types in that file: a second file means a `project.pbxproj` edit, which is frozen. `AppDelegate.applicationDidFinishLaunching` already calls `SettingsWindow.install()`, then `Onboarding.start()`, or `PlaceService.startedForIt()` when macOS starts the app for the Service "Copy with place" (APP `PlaceService.swift`). A menu item stands in `Main.storyboard`, and its action in `AppDelegate`, so that one test sees the whole menu bar. When a person opens the app during the Service, `applicationShouldHandleReopen` makes it a normal app before its window shows (`tests/app-menu-test.sh`). What is about the command line tool, or its page in the browser, shows only when the app holds the tool (`CommandLineTool.isBundled`): the App Store version does not.
+Each app node gets one Swift file, already in the Xcode project. Keep new types in that file: a second file means a `project.pbxproj` edit, which is frozen. `AppDelegate.applicationDidFinishLaunching` calls `SettingsWindow.start()`, or `PlaceService.startedForIt()` when macOS starts the app for the Service "Copy with place" (APP `PlaceService.swift`). A menu item stands in `Main.storyboard`, and its action in `AppDelegate`, so that one test sees the whole menu bar. When a person opens the app during the Service, `applicationShouldHandleReopen` makes it a normal app before its window shows (`tests/app-menu-test.sh`). What is about the command line tool, or its page in the browser, shows only when the app holds the tool (`CommandLineTool.isBundled`): the App Store version does not.
 
 ### Shared and frozen (contract PR only)
 

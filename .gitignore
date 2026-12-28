@@ -8,7 +8,6 @@
 !assets/*.html
 !integrations/extension/dropzone.html
 !integrations/safari/**/dropzone.html
-!integrations/safari/**/Main.html
 
 # Build copy of assets/vscode-preview-head.html made by build-safari.sh.
 integrations/safari/quick-look/Resources/md-style.html

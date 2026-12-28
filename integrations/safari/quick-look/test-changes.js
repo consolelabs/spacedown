@@ -111,6 +111,9 @@ console.log("passages (G1, G2, G8)");
   check("depth: lists and quotes around a passage are counted", (() => {
     const r = reader(), run = (w) => "x\n\ny\n\nz\n\n- a\n  1. b\n     - " + w + "\n\n> > " + w + "\n>\n> - " + w + "\n"; r.open(run("a1"), 0);
     return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["3.1-0", "0-2", "1-1"]); })());
+  check("a number of three digits or more pushes its bar out, of two digits not", (() => {
+    const r = reader(), run = (w) => "x\n\ny\n\nz\n\n99. a\n100. " + w + "\n101. c\n\nx2\n\n2024. " + w + "\n2025. d\n\ny2\n\n9. a\n10. " + w + "\n"; r.open(run("a1"), 0);
+    return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["1.3-0", "1.7-0", "1.1-0"]); })());
   check("an empty document, and one with no passage", same(after("", ""), []) && same(after("<div>a</div>", "<div>b</div>"), []));
 }
 
@@ -386,6 +389,7 @@ async function panelTest() {
       var one = { bars: [], tall: edges() };
       var slide = document.querySelector(".sd-slide"), column = slide.getBoundingClientRect().left + parseFloat(getComputedStyle(slide).paddingLeft);
       one.wide = Math.round(innerWidth - document.querySelector("table:has(>.sd-full)").getBoundingClientRect().width);
+      one.gutter = Math.round(innerWidth - document.documentElement.getBoundingClientRect().width);
       document.querySelectorAll("[data-sd-new]").forEach(function (el) {
         var host = el.tagName === "TR" ? el.children[0] : el, r = host.getBoundingClientRect(), s = getComputedStyle(host, "::before");
         // A table on the whole window has its bar beside the table.
@@ -409,7 +413,7 @@ async function panelTest() {
   for (const [theme, one] of Object.entries(log)) {
     check(theme + ": every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off",
       one.bars.length === 10 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6 && b.w === "3px" && b.h > 8 && b.h < b.of && !b.cut && b.word === '"New"'), JSON.stringify(one.bars));
-    check(theme + ": the wide table takes the whole window less 29 on each side", one.wide === 58, one.wide);
+    check(theme + ": the wide table takes the whole window less 29 on each side", [58, 58 + one.gutter].includes(one.wide), one.wide + " " + one.gutter); // Chrome keeps the room of a scroll bar out of 100vw
     check(theme + ": the marks move nothing, no edge and no height", one.tall === one.plain, one.tall + " and " + one.plain);
   }
 }

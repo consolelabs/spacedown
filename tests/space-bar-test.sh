@@ -127,10 +127,10 @@ func extensionDraws(until done: () -> Bool) {
 }
 
 check(SpaceBarCheck.samplePrefix == "spacedown-check-", "the name the extension knows the sample by")
-let model = SpaceBarModel(folder: folder), settings = pretend(), welcome = pretend()
+let model = SpaceBarModel(folder: folder), settings = pretend(), other = pretend()
 model.watch(settings)
-model.watch(welcome)
-welcome.shown = false
+model.watch(other)
+other.shown = false
 check(!waiting(model) && samples().isEmpty, "a window alone starts no check")
 tell(front)
 check(waiting(model) && samples().count == 1, "the app comes to the front: a check runs with one sample")
@@ -143,11 +143,11 @@ check(waiting(model) && model.check.answer == .ours, "to the front again: a new 
 tell(closes, settings)
 check(model.check.phase == .idle && samples().isEmpty && model.check.answer == .ours, "the window closes: the check ends, no file stays")
 
-welcome.shown = true
+other.shown = true
 tell(front)
-tell(closes, welcome)
+tell(closes, other)
 check(waiting(model), "one of two windows closes: the check goes on")
-welcome.shown = false
+other.shown = false
 tell(closes, settings)
 check(model.check.phase == .idle && samples().isEmpty, "the last one closes: it ends")
 
@@ -180,7 +180,7 @@ print(failures == 0 ? "space-bar-test: all \(passed) passed" : "space-bar-test: 
 exit(failures == 0 ? 0 : 1)
 SWIFT
 # -D DEBUG: the test build's own settings group, never the installed app's.
-swiftc -Onone -D DEBUG -o "${WORK}/check" "${WORK}/main.swift" "${APP}/SettingsWindow.swift" "${APP}/Onboarding.swift" \
+swiftc -Onone -D DEBUG -o "${WORK}/check" "${WORK}/main.swift" "${APP}/SettingsWindow.swift" "${APP}/PreviewHelp.swift" \
     "${ROOT}/integrations/safari/shared/SpacedownSettings.swift" >"${WORK}/build.log" 2>&1 || {
     grep -E 'error' "${WORK}/build.log" || cat "${WORK}/build.log"
     echo "FAIL: the test does not compile"

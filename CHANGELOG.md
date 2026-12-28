@@ -8,6 +8,23 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-28
+
+### Changed
+
+- Quattro has more air. Words stand apart as in any other font, and there is more room between the lines, the paragraphs and the items of a list. The other themes keep their spacing.
+- The left and right sides of a page are equal, also when your Mac always shows the scroll bar. The bar took its width from the right side only. The lines of a text now run to the right edge, so a last line can be one short word.
+- Spacedown has one window, with General, Reading, X-ray and About. It opens with the one thing to do next: select a `.md` file in Finder and press Space. The start window, the Welcome window and the separate Settings and About windows are gone, and everything in them has its place in the new one.
+- "No preview? See what to try" is always there in General, also when all is well.
+- General has one control for the appearance: System, Light or Dark. The list of filler words in X-ray shows all of its words.
+
+### Fixed
+
+- In Quattro and Paper the number of a list item no longer touches its text.
+- On paper and in a PDF the numbers of a list are whole. The first digit of a two digit number was cut off.
+- On a narrow browser page the line on top no longer runs into X-ray and Present.
+- The blue bar beside a new list item stays clear of a number with three digits or more.
+
 ## [1.6.0] - 2026-12-27
 
 ### Added
@@ -185,7 +202,8 @@ This version also brings everything under 1.2.0 below, which was not released on
 
 This release and every release before it are MIT licensed.
 
-[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/consolelabs/spacedown/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/consolelabs/spacedown/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/consolelabs/spacedown/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/consolelabs/spacedown/compare/v1.4.0...v1.4.1

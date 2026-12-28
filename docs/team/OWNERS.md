@@ -50,7 +50,6 @@ Every script, git hook and workflow has one owner, who keeps it working, reviews
 | `scripts/test-release-all.sh` | Test of `release-all.sh` | @tieubao |
 | `scripts/test-repo-guard.sh` | Test of `repo-guard.sh` and the frozen list | @tieubao |
 | `scripts/tests.sh` | Every test of this repo, the parts at the same time; `--app` builds the app and checks its size | @tieubao |
-| `scripts/window-shots.sh` | Screenshots of the app window page | @tieubao |
 | `scripts/launch.md` | Sample page of the light store screenshot | @tieubao |
 | `scripts/showcase.md` | Sample page of the dark store screenshot | @tieubao |
 

@@ -22,12 +22,12 @@
   var IA = [0.56, 0.45, 0.61, 0.575], SERIF = [0.484, 0.24, 0.68, 0.56], MONO = [0.6, 0.6, 0.6, 0.6],
     SANS = [0.485, 0.24, 0.66, 0.55];
   // Headings: size, line height, space above and below, in em of the heading.
-  var IA_HEADS = { h1: [1.5, 1.3, 0, 0.75], h2: [1.12, 1.4, 2.5, 0.5], h3: [1, 1.62, 1.9, 0.3] };
+  var IA_HEADS = { h1: [1.5, 1.3, 0, 0.75], h2: [1.12, 1.4, 2.5, 0.5], h3: [1, 1.7, 1.9, 0.3] };
   var PLAIN = { h1: [1.7, 1.25, 0, 0.8], h2: [1.35, 1.3, 2.5, 0.7], h3: [1.12, 1.35, 1.9, 0.4] };
   // Magazine: an h2 stands in the margin and only keeps its distance.
   var SIDE_HEADS = { h1: [2.1, 1.12, 0, 0.7], h2: [1, 0, 2.7, 0], h3: [1, 1.6, 1.8, 0.25] };
   var THEMES = {
-    ia: { face: IA, column: 36.5, line: 1.62, heads: IA_HEADS },
+    ia: { face: IA, column: 36.5, line: 1.7, heads: IA_HEADS, gap: 1.4, item: 0.45 },
     magazine: { face: SANS, column: 33, line: 1.6, heads: SIDE_HEADS, scale: 0.96, gap: 1, side: 10.4 },
     tm: { face: SERIF, column: 40, line: 1.65, heads: PLAIN },
     paper: { face: IA, column: 40, line: 1.6, heads: PLAIN },
@@ -225,6 +225,7 @@
   function pageHeight(html, cfg, pictures) {
     var theme = THEMES[cfg.theme] || THEMES.ia, em = cfg.textSize * (theme.scale || 1), face = theme.face;
     var below = (theme.gap || 1.15) * em; // under a paragraph, a list, a quote, code
+    var item = (theme.item || 0.32) * em; // above and below a list item
     var column = Math.min(theme.column * em, WINDOW - SIDES * em - (/<h2\b/.test(html) ? theme.side || 0 : 0) * em);
     var y = 4.2 * em, gap = 0, lines = null, caption = false, code = 0, boxed = [];
     var box = { name: "body", left: 0, size: em, line: theme.line }, boxes = [box];
@@ -339,8 +340,8 @@
         push(name, caption ? { size: 0.82 * em, line: 1.5, below: 1.558 * em } : { below: /sd-callout-head/.test(tag) ? 4 : box.name === "li" ? 0.5 * em : below });
         caption = false;
       } else if (name === "ul" || name === "ol") {
-        push(name, box.name === "li" ? { left: 1.5 * em, above: 0.32 * em, below: 0.32 * em } : { left: 1.5 * em, below: below });
-      } else if (name === "li") push(name, { above: 0.32 * em, below: 0.32 * em });
+        push(name, box.name === "li" ? { left: 1.5 * em, above: item, below: item } : { left: 1.5 * em, below: below });
+      } else if (name === "li") push(name, { above: item, below: item });
       else if (name === "blockquote") push(name, { left: 1.15 * em + 2, below: below });
       else if (name === "hr") { flush(); space(2.4 * em); solid(1); space(2.4 * em); }
       else if (/^(div|section|article|figure|figcaption|summary|center|details|dl|dt|dd)$/.test(name)) push(name, {});

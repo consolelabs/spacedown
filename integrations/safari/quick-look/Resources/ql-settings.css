@@ -13,7 +13,9 @@
 /* ---- Themes: tokens, one block per theme ---- */
 
 :root[data-sd-theme="ia"] {
-  --ql-words: -.045em;
+  --ql-leading: 1.7;
+  --ql-gap: 1.4em;
+  --ql-item: .45em;
   --sd-l-paper: #fcfcfc;  --sd-d-paper: #1a1a1a;
   --sd-l-ink: #1a1a1a;    --sd-d-ink: #cccccc;
   --sd-l-accent: #1a1a1a; --sd-d-accent: #cccccc;
@@ -35,6 +37,11 @@
   --sd-l-ink: #1f2124;    --sd-d-ink: #d4d6d9;
   --sd-l-accent: #2f5fd0; --sd-d-accent: #8fb0ff;
   --sd-l-code: #f5f6f7;   --sd-d-code: #212326;
+}
+
+/* In the iA faces WebKit sets the number of a list right against its text. Other browsers put a space there. */
+@supports (font: -apple-system-body) {
+  :root:is([data-sd-theme="ia"], [data-sd-theme="paper"]) { --ql-number: .3em; }
 }
 
 /* Thinking Machines: Georgia serif, near-black ink, a red accent. */

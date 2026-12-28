@@ -2,7 +2,7 @@
    browser (assets/sd-cli-render.js), for every theme. It comes after the base sheet
    (vscode-preview-head.html, shipped as md-style.html) and before ql-settings.css, which holds
    the colors, fonts and measures of each theme and the shape of Magazine. What a plug-in adds
-   comes last. The numbers here are those of Quattro (theme "ia").
+   comes last. A theme takes the numbers here where it names none of its own.
 
    The preview cannot load the iA fonts of the Mac, so scripts/build-ql-skin puts the four
    vendored files (assets/fonts/ia/, SIL OFL) in front of this sheet as data URIs. SKIN_CSS=FILE
@@ -26,9 +26,10 @@
   --ql-list: 1.5;            /* indent of a list, in letters */
   --ql-leading: 1.62;
   --ql-weight: 420;
-  --ql-words: 0;             /* space added between words */
   --ql-measure: 36.5rem;
   --ql-gap: 1.15em;          /* below a paragraph, a list, a quote, code */
+  --ql-item: .32em;          /* above and below a list item */
+  --ql-number: 0em;          /* from the number of a list to its text; the text keeps its edge */
   --ql-above: 4.2rem;        /* over the first line, where the tools float */
   --ql-below: 6rem;
   --ql-dash: "\2013";
@@ -67,12 +68,11 @@ body {
   max-width: var(--ql-measure);
   margin: 0 auto;
   padding: var(--ql-above) 2rem var(--ql-below);
-  word-spacing: var(--ql-words);
   text-rendering: optimizeLegibility;
   font-kerning: normal;
 }
 p, ul, ol, pre, blockquote { margin: 0 0 var(--ql-gap); }
-p, li, blockquote, td { text-wrap: pretty; }
+td { text-wrap: pretty; }  /* text fills its lines: balanced ones end early and the right side looks wider */
 a {
   color: var(--ql-accent);
   overflow-wrap: anywhere;
@@ -109,9 +109,10 @@ h4, h5, h6 { font-weight: 500; }
 /* ---- Lists: the sign stands in the margin of the item, wrapped lines share one edge ---- */
 
 ul { padding-left: calc(var(--ql-list) * 1em); }      /* changes.js counts with the same measure */
-ol { padding-left: calc(var(--ql-list) * 1.1em); }
-li { margin: .32em 0; }
-li > :is(ul, ol):is(*, :first-child) { margin: .32em 0; }
+ol { padding-left: calc(var(--ql-list) * 1.1em - var(--ql-number)); }
+ol > li { padding-left: var(--ql-number); }
+li { margin: var(--ql-item) 0; }
+li > :is(ul, ol):is(*, :first-child) { margin: var(--ql-item) 0; }
 li > p { margin-bottom: .5em; }
 li::marker { color: var(--ql-ink-soft); font-variant-numeric: tabular-nums; }
 .sd-slide ul { list-style: none; }
@@ -190,7 +191,7 @@ p:has(> :is(img, .sd-pic):only-child) + p:not(.sd-diagram, :has(> .sd-gone, > .s
 
 /* ---- Code: as wide as the text, no frame ---- */
 
-code, pre, kbd, samp { font-family: var(--ql-mono-font); word-spacing: 0; }
+code, pre, kbd, samp { font-family: var(--ql-mono-font); }
 :not(pre) > code { font-size: .88em; background-color: var(--ql-code-bg); border-radius: 4px; padding: .1em .32em; overflow-wrap: anywhere; }
 pre, pre.sourceCode {
   width: auto;
@@ -218,10 +219,18 @@ table.sd-data td:first-child { font-weight: 600; width: 32%; }
 
 /* ---- Screen only ---- */
 
-@media screen { html { hanging-punctuation: first; } }
+@media screen {
+  /* A scroll bar that is always shown takes its width from the right side: the left side gives as
+     much. Not beside the open outline of the browser page, and not on a slide: both use the window
+     from its edge. */
+  html { hanging-punctuation: first; scrollbar-gutter: stable both-edges; }
+  @supports not (scrollbar-gutter: stable both-edges) { html { padding-left: calc(100vw - 100%); } }  /* Safari before 18.2 */
+  html:is(.sd-has-toc:not(.sd-toc-collapsed), :has(#sd-present:checked)) { scrollbar-gutter: auto; padding-left: 0; }
+}
 @media screen and (max-width: 600px) {
   :root { --ql-scale: .95; --ql-list: 1.3; --ql-above: 3.4rem; --ql-below: 4.5rem; }
   body { padding-left: 22px; padding-right: 22px; }
+  body:has(> .sd-toolbar) > .sd-top { padding-top: 1.8rem; }   /* the browser page: below X-ray and Present */
   pre:not(.hljs) { padding: .95em 1em; font-size: .78em; }
   table:not(.sd-frontmatter) { font-size: .8em; }
   table :is(th, td):not(:last-child) { padding-right: .8em; }
@@ -235,6 +244,9 @@ table.sd-data td:first-child { font-weight: 600; width: 32%; }
   html, body { font-size: 10.5pt; min-height: 0; height: auto; }
   body { max-width: none; padding: 0; }
   p, li { orphans: 3; widows: 3; }
+  /* Nothing is printed left of the text: the numbers get the room for two digits, or for three. */
+  ol { padding-left: 2.4em; }
+  ol:has(> li:nth-child(100)) { padding-left: 3em; }
   pre, blockquote, tr, img, figure, table:not(:has(tbody tr:nth-child(9))) { break-inside: avoid; }
   p:has(> :is(img, .sd-pic):only-child) { break-after: avoid; }
   img { max-height: 120mm; }
