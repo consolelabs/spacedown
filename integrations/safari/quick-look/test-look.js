@@ -50,8 +50,25 @@ check("4 the space above an h2 is at least three times the space below", (() => 
   const [above, , below] = value(css(sheet, "h2"), "margin").split(" ").map(em);
   return above >= 3 * below && below > 0 && em(value(magazine("h2"), "margin-top")) >= 3 * below;
 })());
-check("5 headings are balanced, paragraphs have no lonely last word", value(css(sheet, "h1, h2, h3, h4, h5, h6"), "text-wrap") === "balance" &&
-  value(css(sheet, "p, li, blockquote, td"), "text-wrap") === "pretty");
+check("5 headings are balanced, text fills its lines, only a cell of a table has no lonely last word", value(css(sheet, "h1, h2, h3, h4, h5, h6"), "text-wrap") === "balance" &&
+  sheet.concat(themes).filter((r) => /text-wrap/.test(r[1])).map((r) => r[0]).join() === "h1, h2, h3, h4, h5, h6,td" && value(css(sheet, "td"), "text-wrap") === "pretty");
+// A bar that is always shown takes its room on the right only.
+const EDGES = "scrollbar-gutter: stable both-edges", FROM_EDGE = "html:is(.sd-has-toc:not(.sd-toc-collapsed), :has(#sd-present:checked))";
+check("the left side gives as much room as the scroll bar takes on the right, on screen only", css(sheet, "html", "@media screen").includes(EDGES) &&
+  value(css(sheet, "html", "@media screen @supports not (" + EDGES + ")"), "padding-left") === "calc(100vw - 100%)" &&
+  sheet.concat(themes).filter((r) => /scrollbar-gutter/.test(r[1])).every((r) => r[2] === "@media screen"));
+check("not beside the open outline of the browser page, and not on a slide", value(css(sheet, FROM_EDGE, "@media screen"), "scrollbar-gutter") === "auto" &&
+  value(css(sheet, FROM_EDGE, "@media screen"), "padding-left") === "0");
+// Quattro: airy. The other themes keep the numbers they had.
+const AIR = { "--ql-leading": "1.7", "--ql-gap": "1.4em", "--ql-item": ".45em", "--ql-number": ".3em" };
+check("Quattro: lines 1.7, paragraphs 1.4em, list items .45em apart, and no space taken from between the words",
+  Object.keys(AIR).every((n) => value(theme("ia"), n) === AIR[n]) && !/word-spacing/.test(reading + settings));
+check("the other themes keep their spacing", value(root, "--ql-gap") === "1.15em" && value(root, "--ql-item") === ".32em" && value(root, "--ql-number") === "0em" &&
+  [["magazine", "1.6", "1em"], ["tm", "1.65"], ["paper", "1.6"], ["read", "1.6"], ["mono", "1.6"]].every(([id, leading, gap]) => value(theme(id), "--ql-leading") === leading &&
+    value(theme(id), "--ql-gap") === gap && !/--ql-(item|number)/.test(theme(id))));
+check("the number of a list stands off its text, and the text keeps its edge", value(css(sheet, "ol"), "padding-left") === "calc(var(--ql-list) * 1.1em - var(--ql-number))" &&
+  value(css(sheet, "ol > li"), "padding-left") === "var(--ql-number)");
+check("list items stand apart by one measure, also in a list inside a list", ["li", "li > :is(ul, ol):is(*, :first-child)"].every((s) => value(css(sheet, s), "margin") === "var(--ql-item) 0"));
 check("6 an opening quote mark hangs outside, on screen only", /hanging-punctuation: first/.test(css(sheet, "html", "@media screen")) &&
   sheet.filter((r) => /hanging-punctuation/.test(r[1])).length === 1);
 check("7 the sign of a list stands outside its text", /position: absolute/.test(css(sheet, ".sd-slide ul > li:not(.task-list-item)::before")));
@@ -125,7 +142,6 @@ check("26 the keyboard reaches each switch, and it has a name", (all.chrome.matc
   all.chrome.match(/<input\b[^>]*>/g).every((i) => /class="sd-switch" aria-label="[^"]+"/.test(i) && !/hidden/.test(i)));
 check("26 a press of VoiceOver lands on the switch in focus, not on the page behind", /\.sd-switch:focus\{z-index:(\d+);pointer-events:auto\}/.test(all.css) &&
   +RegExp.$1 > +all.css.match(/\.sd-ql-toolbar\{[^}]*z-index:(\d+)/)[1]);
-check("code and drawings keep the full width of a space", /word-spacing:\s*0/.test(css(sheet, "code, pre, kbd, samp")) && /word-spacing:\s*var\(--ql-words\)/.test(css(sheet, "body")));
 check("28 with new passages the dots have the colour of the bars", /color:var\(--sd-dots,/.test(all.css.split(rest + "::after")[1]) && !/--sd-dots:/.test(all.css) &&
   /:root\{--sd-dots:var\(--sd-new\)\}/.test(file("Resources/changes.js")));
 check("in the browser the tools stay in sight, beside the toolbar of the page", !page(doc, { surface: "cli" }).css.includes(rest) &&

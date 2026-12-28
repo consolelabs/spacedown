@@ -13,7 +13,10 @@
 /* ---- Themes: tokens, one block per theme ---- */
 
 :root[data-sd-theme="ia"] {
-  --ql-words: -.045em;
+  --ql-leading: 1.7;
+  --ql-gap: 1.4em;
+  --ql-item: .45em;
+  --ql-number: .3em;
   --sd-l-paper: #fcfcfc;  --sd-d-paper: #1a1a1a;
   --sd-l-ink: #1a1a1a;    --sd-d-ink: #cccccc;
   --sd-l-accent: #1a1a1a; --sd-d-accent: #cccccc;
