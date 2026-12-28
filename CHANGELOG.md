@@ -20,7 +20,9 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ### Fixed
 
-- In Quattro the number of a list item no longer touches its text.
+- In Quattro and Paper the number of a list item no longer touches its text.
+- On paper and in a PDF the numbers of a list are whole. The first digit of a two digit number was cut off.
+- On a narrow browser page the line on top no longer runs into X-ray and Present.
 - The blue bar beside a new list item stays clear of a number with three digits or more.
 
 ## [1.6.0] - 2026-12-27
