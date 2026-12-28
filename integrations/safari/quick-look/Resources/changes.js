@@ -93,6 +93,8 @@
   //   n        which start tag of a passage element it is, to find it again in a live page
   //   at, end  the element; inside: after its start tag; own: where its own text ends
   //   lists, quotes  how many of them it stands in; a list with numbers counts 1.1, as it is wider
+  //   out            how much further out its bar goes, in tenths of a list: a number of three digits
+  //                  or more reaches the place of the bar. Counted in "lists" too.
   // A list item is one passage, with its first paragraph. A block further down in the item
   // (a paragraph, code, an inner list) is not part of it. All text in a table row is the row.
   // The label of a callout ("Note") belongs to the first passage of the callout.
@@ -189,9 +191,12 @@
         if (tag === "ul" || tag === "ol") lists += tag === "ol" ? 11 : 10;
         if (tag === "blockquote") quotes++;
         start(tag, -1, null);
+        if (tag === "ol") open[open.length - 1].next = parseInt(attr(attrs, "start"), 10) || 1;
         continue;
       }
       n++;
+      var list = tag === "li" && open[open.length - 1], out = 0;
+      if (list && list.next) out = Math.max(0, String(list.next++).length * 4 - 10);
       var passage = up;
       if (firstParagraph) {
         // The paragraph takes the place of its item. Text after it in the item is nobody's.
@@ -200,7 +205,7 @@
         up.tag = tag; up.attrs = attrs; up.n = n; up.at = at; up.inside = from;
       } else if (!up || item) {
         passage = { n: n, tag: tag, attrs: attrs, at: at, inside: from, own: 0, end: 0,
-          lists: lists / 10, quotes: quotes, text: "", label: "" };
+          lists: (lists + out) / 10, out: out, quotes: quotes, text: "", label: "" };
         if (label) { passage.label = label.text; label.text = ""; label = null; }
         else if (tag === "p" && /\sclass="sd-callout-head"/.test(attrs)) label = passage;
         all.push(passage);
@@ -418,7 +423,7 @@
           }
         }
         var trim = r.height > 0 ? 0.22 * parseFloat(win.getComputedStyle(x.root).fontSize) : 0;
-        return { top: top + trim - origin.top, height: bottom - top - 2 * trim, left: Math.max(1, left - 18) - origin.left };
+        return { top: top + trim - origin.top, height: bottom - top - 2 * trim, left: Math.max(1, left - 18 - x.out) - origin.left };
       });
       boxes.forEach(function (b, i) {
         var style = layer.children[i].style;
@@ -460,7 +465,8 @@
     });
     var found = review(html, recall(store, key), facts.now), changes = found.changes;
     remember(store, key, found.memory, facts.now);
-    var marked = found.fresh.map(function (p) { return { el: elements[p.n].el, root: elements[p.n].root, tag: p.tag }; });
+    var marked = found.fresh.map(function (p) { return { el: elements[p.n].el, root: elements[p.n].root, tag: p.tag,
+      out: p.out * 0.15 * parseFloat(doc.defaultView.getComputedStyle(elements[p.n].root).fontSize) }; });
     if (marked.length) {
       var first = marked[0].el;
       if (!first.id) first.id = freeId(html);

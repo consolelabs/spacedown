@@ -149,11 +149,16 @@ for (stored, count) in [("ia", 2), ("paper", 3)] {
 }
 for k in ["theme", "appearance"] { store.removeObject(forKey: k) }
 // Each tab is as high as what stands in it: nothing cut off, the same margin below as above.
+// The letters of another macOS may differ by a point or two.
 let room = Int(SettingsTab.general.contentSize.height), answers: [SpaceBarCheck.Answer?] = [nil, .ours, .another, .unknown]
 let heights = answers.map { Int(general(SettingsModel(), SpaceBarCheck(answer: $0, checkedAt: Date())).fittingSize.height) }
-check(CommandLineTool.isBundled && heights.allSatisfy { $0 == room }, "General has its height with every answer about the space bar (\(heights), \(room))")
-let about = Int(NSHostingView(rootView: AboutView()).fittingSize.height)
-check(about == Int(SettingsTab.about.contentSize.height), "About has its height (\(about), \(Int(SettingsTab.about.contentSize.height)))")
+check(CommandLineTool.isBundled && Set(heights).count == 1 && abs(heights[0] - room) <= 4, "General has its height with every answer about the space bar (\(heights), \(room))")
+let others: [(SettingsTab, NSView)] = [(.reading, NSHostingView(rootView: ReadingSettingsView(model: SettingsModel(), sample: sample))),
+    (.xray, NSHostingView(rootView: XraySettingsView(model: SettingsModel()))), (.about, NSHostingView(rootView: AboutView()))]
+for (tab, view) in others {
+    check(abs(view.fittingSize.height - tab.contentSize.height) <= 4, "\(tab.title) has its height (\(view.fittingSize.height), \(tab.contentSize.height))")
+}
+check(SettingsModel.parseFillers("very, of course,\nin order to , ,") == ["very", "of course", "in order to"], "filler words end at a comma or a new line")
 check(!SafariExtension.isBundled(in: nil) && !SafariExtension.isBundled(in: FileManager.default.temporaryDirectory), "a build without the Safari extension has no row about it")
 
 // No script runs in the sample, also without its content policy.

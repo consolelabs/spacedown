@@ -89,8 +89,8 @@ enum SettingsTab: String, CaseIterable {
     var contentSize: NSSize {
         switch self {
         case .general: return NSSize(width: 540, height: 575 + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
-        case .reading: return NSSize(width: 540, height: 720)
-        case .xray: return NSSize(width: 540, height: 368)
+        case .reading: return NSSize(width: 540, height: 713)
+        case .xray: return NSSize(width: 540, height: 361)
         case .about: return NSSize(width: 540, height: 381 + (CommandLineTool.isBundled ? 115 : 0))
         }
     }
@@ -117,7 +117,7 @@ final class SettingsWindowController: NSWindowController {
         for tab in SettingsTab.shown {
             // The frame keeps the height of the tab; on a small screen the window is lower and scrolls.
             let host = NSHostingController(rootView: ScrollView(.vertical) {
-                Self.makeView(for: tab, model: model).frame(width: tab.contentSize.width, height: tab.contentSize.height)
+                Self.makeView(for: tab, model: model).frame(width: tab.contentSize.width, height: tab.contentSize.height, alignment: .top)
             })
             host.title = tab.title
             host.preferredContentSize = tab.contentSize
@@ -615,7 +615,7 @@ final class SettingsModel: ObservableObject {
     }
 
     static func parseFillers(_ text: String) -> [String] {
-        text.split(separator: ",")
+        text.split { $0 == "," || $0.isNewline }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
     }
@@ -734,12 +734,13 @@ private struct Caption: View {
 /// A group of rows on a soft ground, as in System Settings. A line stands between two rows.
 private struct Card<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.045)))
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(scheme == .dark ? 0.07 : 0.045)))
     }
 }
 
@@ -803,7 +804,7 @@ struct GeneralSettingsView: View {
                 }
                 if CommandLineTool.isBundled {
                     Divider()
-                    CardRow(title: "Outline sidebar", detail: "On the page in your browser. Auto lets the window width decide.") {
+                    CardRow(title: "Outline sidebar", detail: "On the page in your browser.") {
                         Picker("Outline sidebar", selection: $model.outlineDefault) {
                             Text("Auto").tag("auto")
                             Text("Open").tag("open")
@@ -811,6 +812,8 @@ struct GeneralSettingsView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        .help("Auto lets the width of the window decide.")
+                        .accessibilityHint("Auto lets the width of the window decide.")
                     }
                 }
             }
@@ -1034,11 +1037,10 @@ struct ReadingSettingsView: View {
                 }
             }
 
-            Spacer(minLength: 0)
             RestoreBar { model.restoreDefaults(keys: SpacedownSettings.readingKeys) }
         }
-        .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 540, height: 742, alignment: .topLeading)
+        .padding(24)
+        .frame(width: 540, alignment: .topLeading)
     }
 
     /// The look of the person's own pages, at the default text size so that all of it fits.
@@ -1223,9 +1225,11 @@ struct XraySettingsView: View {
                 .padding(.leading, 20)
                 Toggle("Filler words", isOn: $model.xrayFillers)
                 VStack(alignment: .leading, spacing: 4) {
-                    TextField("very, really, just", text: $model.fillerText)
+                    TextField("very, really, just", text: $model.fillerText, axis: .vertical)
+                        .lineLimit(3, reservesSpace: true)
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 280)
+                        .frame(width: 300)
+                        .accessibilityLabel("Filler words")
                     Caption("Separate words and phrases with commas.")
                 }
                 .disabled(!model.xrayFillers)
@@ -1233,10 +1237,9 @@ struct XraySettingsView: View {
                 Toggle("Ticket and spec IDs", isOn: $model.xrayTicketIds)
             }
 
-            Spacer(minLength: 0)
             RestoreBar { model.restoreDefaults(keys: SettingsModel.xrayKeys) }
         }
-        .padding(EdgeInsets(top: 32, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 540, height: 400, alignment: .topLeading)
+        .padding(24)
+        .frame(width: 540, alignment: .topLeading)
     }
 }

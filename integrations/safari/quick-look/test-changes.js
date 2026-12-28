@@ -111,6 +111,9 @@ console.log("passages (G1, G2, G8)");
   check("depth: lists and quotes around a passage are counted", (() => {
     const r = reader(), run = (w) => "x\n\ny\n\nz\n\n- a\n  1. b\n     - " + w + "\n\n> > " + w + "\n>\n> - " + w + "\n"; r.open(run("a1"), 0);
     return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["3.1-0", "0-2", "1-1"]); })());
+  check("a number of three digits or more pushes its bar out, of two digits not", (() => {
+    const r = reader(), run = (w) => "x\n\ny\n\nz\n\n99. a\n100. " + w + "\n101. c\n\nx2\n\n2024. " + w + "\n2025. d\n\ny2\n\n9. a\n10. " + w + "\n"; r.open(run("a1"), 0);
+    return same([...r.open(run("b1"), 1).body.matchAll(/data-sd-new="([^"]*)"/g)].map((m) => m[1]), ["1.3-0", "1.7-0", "1.1-0"]); })());
   check("an empty document, and one with no passage", same(after("", ""), []) && same(after("<div>a</div>", "<div>b</div>"), []));
 }
 
