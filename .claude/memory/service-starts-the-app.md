@@ -1,6 +1,6 @@
 ---
 name: service-starts-the-app
-description: A macOS Service starts the whole app; without care its window flashes and it takes the focus. Read the start event, not launchIsDefault.
+description: A macOS Service starts the whole app; its window can flash and take the focus. Read the start event, not launchIsDefault.
 ---
 
 A click on our entry in the Services menu starts Spacedown when it is not running. A window of the storyboard is on the screen before `applicationWillFinishLaunching`, and the app gets active about 0.1 s after `applicationDidFinishLaunching`.
