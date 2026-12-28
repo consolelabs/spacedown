@@ -433,7 +433,8 @@ struct SpaceBarCard: View {
         }
         .padding(.vertical, 12)
         .sheet(isPresented: $helping, onDismiss: {
-            if sampleNext { model.openSample() }
+            // One turn later the window has the keyboard back; before that the preview opens behind it.
+            if sampleNext { DispatchQueue.main.async { model.openSample() } }
             sampleNext = false
         }, content: {
             PreviewHelpSheet { sample in
@@ -1207,7 +1208,7 @@ struct XraySettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             SettingRow("Default") {
                 Toggle("X-ray on by default", isOn: $model.xrayEnabled)
-                Caption("Opens each page with the marks showing. The toolbar switch still toggles them.")
+                Caption("Opens each page with the marks showing. The toolbar switch still toggles them.").padding(.leading, 20)
             }
 
             Divider()
@@ -1217,7 +1218,7 @@ struct XraySettingsView: View {
                 Toggle("Long sentences", isOn: $model.xrayLongSentences)
                 HStack(spacing: 8) {
                     Text("Longer than").foregroundColor(.secondary)
-                    Text("\(model.xraySentenceWords) words").monospacedDigit().frame(width: 76, alignment: .leading)
+                    Text("\(model.xraySentenceWords) words").monospacedDigit().frame(width: 58, alignment: .leading)
                     Stepper("Words in a long sentence", value: $model.xraySentenceWords, in: 8...80)
                         .labelsHidden()
                 }
