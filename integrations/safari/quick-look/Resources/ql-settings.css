@@ -16,7 +16,6 @@
   --ql-leading: 1.7;
   --ql-gap: 1.4em;
   --ql-item: .45em;
-  --ql-number: .3em;
   --sd-l-paper: #fcfcfc;  --sd-d-paper: #1a1a1a;
   --sd-l-ink: #1a1a1a;    --sd-d-ink: #cccccc;
   --sd-l-accent: #1a1a1a; --sd-d-accent: #cccccc;
@@ -40,6 +39,11 @@
   --sd-l-code: #f5f6f7;   --sd-d-code: #212326;
 }
 
+/* In the iA faces WebKit sets the number of a list right against its text. Other browsers put a space there. */
+@supports (font: -apple-system-body) {
+  :root:is([data-sd-theme="ia"], [data-sd-theme="paper"]) { --ql-number: .3em; }
+}
+
 /* Thinking Machines: Georgia serif, near-black ink, a red accent. */
 :root[data-sd-theme="tm"] {
   --ql-body-font: Georgia, "Iowan Old Style BT", "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
@@ -55,7 +59,6 @@
 :root[data-sd-theme="paper"] {
   --ql-leading: 1.6;
   --ql-measure: 40rem;
-  --ql-number: .3em;
   --sd-l-paper: #fbfaf7;  --sd-d-paper: #1f1e1c;
   --sd-l-ink: #242321;    --sd-d-ink: #e4e1da;
   --sd-l-accent: #2b5f91; --sd-d-accent: #7fb2e6;

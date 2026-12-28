@@ -230,6 +230,7 @@ table.sd-data td:first-child { font-weight: 600; width: 32%; }
 @media screen and (max-width: 600px) {
   :root { --ql-scale: .95; --ql-list: 1.3; --ql-above: 3.4rem; --ql-below: 4.5rem; }
   body { padding-left: 22px; padding-right: 22px; }
+  body:has(> .sd-toolbar) > .sd-top { padding-top: 1.8rem; }   /* the browser page: below X-ray and Present */
   pre:not(.hljs) { padding: .95em 1em; font-size: .78em; }
   table:not(.sd-frontmatter) { font-size: .8em; }
   table :is(th, td):not(:last-child) { padding-right: .8em; }
@@ -243,6 +244,9 @@ table.sd-data td:first-child { font-weight: 600; width: 32%; }
   html, body { font-size: 10.5pt; min-height: 0; height: auto; }
   body { max-width: none; padding: 0; }
   p, li { orphans: 3; widows: 3; }
+  /* Nothing is printed left of the text: the numbers get the room for two digits, or for three. */
+  ol { padding-left: 2.4em; }
+  ol:has(> li:nth-child(100)) { padding-left: 3em; }
   pre, blockquote, tr, img, figure, table:not(:has(tbody tr:nth-child(9))) { break-inside: avoid; }
   p:has(> :is(img, .sd-pic):only-child) { break-after: avoid; }
   img { max-height: 120mm; }

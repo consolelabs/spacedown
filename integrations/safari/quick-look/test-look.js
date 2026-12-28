@@ -60,14 +60,18 @@ check("the left side gives as much room as the scroll bar takes on the right, on
 check("not beside the open outline of the browser page, and not on a slide", value(css(sheet, FROM_EDGE, "@media screen"), "scrollbar-gutter") === "auto" &&
   value(css(sheet, FROM_EDGE, "@media screen"), "padding-left") === "0");
 // Quattro: airy. The other themes keep the numbers they had.
-const AIR = { "--ql-leading": "1.7", "--ql-gap": "1.4em", "--ql-item": ".45em", "--ql-number": ".3em" };
+const AIR = { "--ql-leading": "1.7", "--ql-gap": "1.4em", "--ql-item": ".45em" };
 check("Quattro: lines 1.7, paragraphs 1.4em, list items .45em apart, and no space taken from between the words",
   Object.keys(AIR).every((n) => value(theme("ia"), n) === AIR[n]) && !/word-spacing/.test(reading + settings));
 check("the other themes keep their spacing", value(root, "--ql-gap") === "1.15em" && value(root, "--ql-item") === ".32em" && value(root, "--ql-number") === "0em" &&
   [["magazine", "1.6", "1em"], ["tm", "1.65"], ["paper", "1.6"], ["read", "1.6"], ["mono", "1.6"]].every(([id, leading, gap]) => value(theme(id), "--ql-leading") === leading &&
-    value(theme(id), "--ql-gap") === gap && !/--ql-item/.test(theme(id)) && value(theme(id), "--ql-number") === (id === "paper" ? ".3em" : undefined)));
+    value(theme(id), "--ql-gap") === gap && !/--ql-(item|number)/.test(theme(id))));
 check("the number of a list stands off its text, and the text keeps its edge", value(css(sheet, "ol"), "padding-left") === "calc(var(--ql-list) * 1.1em - var(--ql-number))" &&
   value(css(sheet, "ol > li"), "padding-left") === "var(--ql-number)");
+check("in WebKit the iA faces need that room, in other browsers a space stands there",
+  value(css(themes, ':root:is([data-sd-theme="ia"], [data-sd-theme="paper"])', "@supports (font: -apple-system-body)"), "--ql-number") === ".3em");
+check("on paper the numbers of a list have room for two digits, or three", value(css(sheet, "ol", PRINT), "padding-left") === "2.4em" &&
+  value(css(sheet, "ol:has(> li:nth-child(100))", PRINT), "padding-left") === "3em");
 check("list items stand apart by one measure, also in a list inside a list", ["li", "li > :is(ul, ol):is(*, :first-child)"].every((s) => value(css(sheet, s), "margin") === "var(--ql-item) 0"));
 check("6 an opening quote mark hangs outside, on screen only", /hanging-punctuation: first/.test(css(sheet, "html", "@media screen")) &&
   sheet.filter((r) => /hanging-punctuation/.test(r[1])).length === 1);
