@@ -1,6 +1,6 @@
 ---
 name: ui-change
-description: Change what Spacedown shows: the Quick Look panel, the CLI page, a theme, a font, the reading chrome, the settings window or onboarding. Use for any edit to rendered output or to a screen. Covers the render tests, layout checks, screenshots under docs/verification/<slug>/ and the live panel check in a VM or a clean macOS user.
+description: Change what Spacedown shows: the Quick Look panel, the CLI page, a theme, a font, the reading chrome, the window of the app. Use for any edit to rendered output or to a screen. Covers the render tests, layout checks, screenshots under docs/verification/<slug>/ and the live panel check in a VM or a clean macOS user.
 ---
 
 # Change the UI

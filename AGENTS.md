@@ -27,7 +27,7 @@ Run each command from the repo root.
 | Every test, the parts at the same time | `bash scripts/tests.sh` (`--quick` while you iterate, `--list` names the parts, `--part <name>` runs one) | `scripts/check.sh` runs it |
 | Smoke suite | `bash tests/smoke.sh` (`--list` names the sections, `--only cli,docx` runs some) | every change; CI runs it |
 | Unit tests outside smoke | `bash tests/katex-one-test.sh`, `bash tests/size-budget-test.sh`, `node tests/hljs-bundle-test.js`, `bash tests/safari-agent-test.sh` | KaTeX, size budget, highlight.js or Safari helper install changes; CI runs them |
-| Settings window | `bash tests/space-bar-test.sh`, `bash tests/reading-tab-test.sh` | changes to `SettingsWindow.swift` or `Onboarding.swift` |
+| The window of the app | `bash tests/space-bar-test.sh`, `bash tests/reading-tab-test.sh`, `bash tests/app-menu-test.sh` | changes to `SettingsWindow.swift` or `PreviewHelp.swift` |
 | One render test | `node integrations/safari/quick-look/test-render.js` (also `test-contract.js`, `test-sanitize.js`, `test-boxdraw.js`, `test-xray.js`, `test-present.js`) | while you iterate on the render core |
 | App build and size budget | `bash scripts/tests.sh --app` (or `NO_INSTALL=1 integrations/build-safari.sh` for the build alone) | Swift, Xcode project or Quick Look resource changes; the pull request check runs it |
 | Pull request check | `bash scripts/mac-check.sh <number>` (`--dry-run` posts nothing) | maintainers, once the head of a pull request from this repo is final: `CI summary` asks for its status ([docs/dev/testing.md](docs/dev/testing.md#merge-checks)) |

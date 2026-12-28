@@ -70,7 +70,6 @@ These are separate scripts, not called by `release.sh`. Each of `asc_setup.py`, 
 | `scripts/mas-altool.sh validate\|upload <pkg>` | Validates or uploads the signed store package with `altool` |
 | `scripts/store-shots.sh` | Renders the two App Store screenshots from the real Quick Look preview through headless Brave (`scripts/launch.md` light, `scripts/showcase.md` dark) |
 | `scripts/readme-shots.sh` | Renders the test fixture through the Quick Look pipeline and screenshots it into `docs/images/` |
-| `scripts/window-shots.sh` | Screenshots the app window page, light and dark, at the sizes the app sets |
 | `scripts/qlwrap.js` | Wraps a Quick Look render body the way the extension does; used by the two shot scripts |
 
 ## If it stops

@@ -41,7 +41,7 @@ Files that end in `.mdx`, `.mdown` and `.mkd` open too. In an `.mdx` file nothin
 - A click on a picture makes it as large as the window.
 - **X-ray** marks dashes, filler words and long sentences. **Present** makes a slide of each `##` part.
 
-Two looks to choose from: **Quattro**, set in the fonts of iA Writer, and **Magazine**, with a large title and the headings in the margin. The look, the text size and a switch for most of these are in the Settings of the app.
+Two looks to choose from: **Quattro**, set in the fonts of iA Writer, and **Magazine**, with a large title and the headings in the margin. The look, the text size and a switch for most of these are in the window of the app.
 
 ## Say which line you mean
 
@@ -55,7 +55,7 @@ export-timeout.md, line 9
 
 On the page in your browser a button under the selection does the same. The folder of the file is never in the text. File and line are there in documents up to 200,000 characters. In a longer one you get the words alone from the preview, and the words with the file from the browser page.
 
-**Not in the menu?** The Settings of the app open the place in System Settings that turns it on.
+**Not in the menu?** General, in the window of the app, opens the place in System Settings that turns it on.
 
 ## Install
 
@@ -65,13 +65,13 @@ brew install --cask consolelabs/tap/spacedown
 
 Or open the `.dmg` from the [latest release](https://github.com/consolelabs/spacedown/releases/latest) and drag Spacedown to Applications.
 
-1. Open Spacedown once.
+1. Open Spacedown once. Its window says whether the space bar uses it.
 2. Select a `.md` file in Finder.
 3. Press space.
 
 **After an update by hand,** open the app once. Until then the space bar does not use Spacedown.
 
-**Still plain text?** Turn on Spacedown in System Settings > General > Login Items & Extensions > Quick Look.
+**Still plain text?** Open Spacedown and click "No preview? See what to try". Most often one switch is off: turn on Spacedown in System Settings > General > Login Items & Extensions > Quick Look.
 
 ## A command, and eyes for your agent
 
