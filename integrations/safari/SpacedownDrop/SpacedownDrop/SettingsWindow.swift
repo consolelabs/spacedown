@@ -116,6 +116,8 @@ final class SettingsWindowController: NSWindowController {
 
     private let model = SettingsModel()
     let tabs = NSTabViewController()
+    /// On its place until it closes. A window of a hidden app is not visible, but it is not closed.
+    private var placed = false
 
     init() {
         tabs.tabStyle = .toolbar
@@ -142,6 +144,7 @@ final class SettingsWindowController: NSWindowController {
         for name in [NSWindow.didChangeScreenNotification, NSApplication.didChangeScreenParametersNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: name, object: nil)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(windowClosed), name: NSWindow.willCloseNotification, object: window)
 
         let env = ProcessInfo.processInfo.environment
         switch env["SPACEDOWN_SETTINGS_APPEARANCE"] {
@@ -163,19 +166,26 @@ final class SettingsWindowController: NSWindowController {
     }
 
     func present(tab: SettingsTab) {
-        let opening = window?.isVisible != true && window?.isMiniaturized != true
+        let opening = !placed
         if let index = SettingsTab.shown.firstIndex(of: tab) { tabs.selectedTabViewItemIndex = index }
         model.reload(opening: opening)
         NSApp.activate(ignoringOtherApps: true)
-        if opening {
-            fit(in: visibleFrame)
-            window?.center()
-            fit(in: visibleFrame)
-        }
+        place(in: visibleFrame)
         window?.makeKeyAndOrderFront(nil)
         if opening { window?.makeFirstResponder(nil) }
         SpaceBarModel.shared.run()
     }
+
+    /// In the middle of the screen when it opens, after that where the person has put it.
+    func place(in visible: NSRect) {
+        guard !placed else { return }
+        placed = true
+        fit(in: visible)
+        window?.center()
+        fit(in: visible)
+    }
+
+    @objc private func windowClosed() { placed = false }
 
     private var visibleFrame: NSRect {
         (window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 720)

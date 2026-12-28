@@ -197,6 +197,15 @@ for (height, name) in [(500.0, "small"), (2000.0, "large")] {
     }
     check(places.count == 1, "the window keeps its place when the tab changes, \(name) screen (\(places))")
 }
+// Not on the screen, as with a hidden app: the place the person gave it stays until the window closes.
+let desk = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 720), corner = NSPoint(x: 7, y: 9)
+window.place(in: desk)
+window.window!.setFrameOrigin(corner)
+window.place(in: desk)
+check(window.window!.frame.origin == corner, "a window that is not closed stays where it is (\(window.window!.frame.origin))")
+NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: window.window)
+window.place(in: desk)
+check(window.window!.frame.origin != corner, "after closing it opens in the middle again")
 check(window.window?.isVisible == false, "the window was never shown")
 
 // A plug-in that prints what it gets: the sample hands every row and the facts to the core.

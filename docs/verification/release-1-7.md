@@ -105,3 +105,33 @@ Three checks of the browser tests were rewritten, because they held on to a poin
 - macOS 13 to 26 and an Intel Mac. The padding for Safari before 18.2 was only tried on macOS 27.
 - A small screen: `tests/reading-tab-test.sh` places the window on one of 500 points, nobody looked at it.
 - The control "General as high as with two pages" does not cover the long name "Thinking Machines serif". It was only looked at.
+
+## After the review: the menu bar with the sheet open, the window in the Dock, the app hidden
+
+Seen in the test machine, with the real app:
+
+| What | Seen |
+|---|---|
+| The help sheet is open, then About in the menu bar | About shows, the sheet goes with General |
+| Then Settings | General with the sheet, which closes with Escape as before |
+| The window in the Dock, then Settings or About | it comes back on the right tab, in its place |
+| The app hidden with Cmd H, then Settings or About | the right tab, but the window jumped back to the middle of the screen |
+
+The jump is mended: a hidden window is not visible, and that counted as closed. Now only a window that was closed gets its place anew. Seen after it: moved to 200, 300, the window stays there with Cmd H and About, with the Dock and About, with a Dock click, and when the tab changes.
+
+```
+Command: bash tests/reading-tab-test.sh
+Exit: 0
+Output: ok: a window that is not closed stays where it is ((7.0, 9.0))
+        ok: after closing it opens in the middle again
+        reading-tab-test: all 105 passed
+Verdict: PASS
+```
+
+```
+Command: bash tests/reading-tab-test.sh, in a copy without `guard !placed` in `place(in:)`
+Exit: 1
+Output: FAIL: a window that is not closed stays where it is ((558.0, 217.0))
+        reading-tab-test: 104 passed, 1 FAILED
+Verdict: RED, as expected
+```
