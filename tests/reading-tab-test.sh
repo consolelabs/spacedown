@@ -146,17 +146,19 @@ for (stored, count) in [("ia", 2), ("paper", 3)] {
     let view = general(model, SpaceBarCheck()), all = every(view)
     let widths = all.compactMap { ($0 as? WKWebView).map { Int($0.convert($0.bounds, to: view).width.rounded()) } }
     check(widths.count == count && Set(widths) == [count == 2 ? 225 : 146], "\(stored): \(count) pages of one size side by side (\(widths))")
+    let high = general(model, SpaceBarCheck(answer: .ours, checkedAt: Date())).fittingSize, full = SettingsTab.general.contentSize(pages: model.themePages)
+    check(high.width == full.width && abs(high.height - full.height) <= 4, "\(stored): General has its size (\(high), \(full))")
 }
 for k in ["theme", "appearance"] { store.removeObject(forKey: k) }
 // Each tab is as high as what stands in it: nothing cut off, the same margin below as above.
 // The letters of another macOS may differ by a point or two.
-let room = Int(SettingsTab.general.contentSize.height), answers: [SpaceBarCheck.Answer?] = [nil, .ours, .another, .unknown]
+let room = Int(SettingsTab.general.contentSize().height), answers: [SpaceBarCheck.Answer?] = [nil, .ours, .another, .unknown]
 let heights = answers.map { Int(general(SettingsModel(), SpaceBarCheck(answer: $0, checkedAt: Date())).fittingSize.height) }
 check(CommandLineTool.isBundled && Set(heights).count == 1 && abs(heights[0] - room) <= 4, "General has its height with every answer about the space bar (\(heights), \(room))")
 let others: [(SettingsTab, NSView)] = [(.reading, NSHostingView(rootView: ReadingSettingsView(model: SettingsModel(), sample: sample))),
     (.xray, NSHostingView(rootView: XraySettingsView(model: SettingsModel()))), (.about, NSHostingView(rootView: AboutView()))]
 for (tab, view) in others {
-    check(abs(view.fittingSize.height - tab.contentSize.height) <= 4, "\(tab.title) has its height (\(view.fittingSize.height), \(tab.contentSize.height))")
+    check(abs(view.fittingSize.height - tab.contentSize().height) <= 4, "\(tab.title) has its height (\(view.fittingSize.height), \(tab.contentSize().height))")
 }
 check(SettingsModel.parseFillers("very, of course,\nin order to , ,") == ["very", "of course", "in order to"], "filler words end at a comma or a new line")
 check(!SafariExtension.isBundled(in: nil) && !SafariExtension.isBundled(in: FileManager.default.temporaryDirectory), "a build without the Safari extension has no row about it")
@@ -191,7 +193,7 @@ for (height, name) in [(500.0, "small"), (2000.0, "large")] {
         let inside = window.tabs.tabViewItems[index].viewController!.view
         func scroller(_ v: NSView) -> NSScrollView? { (v as? NSScrollView) ?? v.subviews.lazy.compactMap(scroller).first }
         let all = scroller(inside)?.documentView?.frame.height ?? 0
-        check(all == tab.contentSize.height && (content < all) == (frame.height == height), "\(tab.title), \(name): what does not fit scrolls (\(Int(content)) of \(Int(all)))")
+        check(all == tab.contentSize().height && (content < all) == (frame.height == height), "\(tab.title), \(name): what does not fit scrolls (\(Int(content)) of \(Int(all)))")
     }
     check(places.count == 1, "the window keeps its place when the tab changes, \(name) screen (\(places))")
 }

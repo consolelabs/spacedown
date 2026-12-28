@@ -65,7 +65,7 @@ check("Quattro: lines 1.7, paragraphs 1.4em, list items .45em apart, and no spac
   Object.keys(AIR).every((n) => value(theme("ia"), n) === AIR[n]) && !/word-spacing/.test(reading + settings));
 check("the other themes keep their spacing", value(root, "--ql-gap") === "1.15em" && value(root, "--ql-item") === ".32em" && value(root, "--ql-number") === "0em" &&
   [["magazine", "1.6", "1em"], ["tm", "1.65"], ["paper", "1.6"], ["read", "1.6"], ["mono", "1.6"]].every(([id, leading, gap]) => value(theme(id), "--ql-leading") === leading &&
-    value(theme(id), "--ql-gap") === gap && !/--ql-(item|number)/.test(theme(id))));
+    value(theme(id), "--ql-gap") === gap && !/--ql-item/.test(theme(id)) && value(theme(id), "--ql-number") === (id === "paper" ? ".3em" : undefined)));
 check("the number of a list stands off its text, and the text keeps its edge", value(css(sheet, "ol"), "padding-left") === "calc(var(--ql-list) * 1.1em - var(--ql-number))" &&
   value(css(sheet, "ol > li"), "padding-left") === "var(--ql-number)");
 check("list items stand apart by one measure, also in a list inside a list", ["li", "li > :is(ul, ol):is(*, :first-child)"].every((s) => value(css(sheet, s), "margin") === "var(--ql-item) 0"));

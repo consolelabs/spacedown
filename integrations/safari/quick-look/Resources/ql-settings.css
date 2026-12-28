@@ -55,6 +55,7 @@
 :root[data-sd-theme="paper"] {
   --ql-leading: 1.6;
   --ql-measure: 40rem;
+  --ql-number: .3em;
   --sd-l-paper: #fbfaf7;  --sd-d-paper: #1f1e1c;
   --sd-l-ink: #242321;    --sd-d-ink: #e4e1da;
   --sd-l-accent: #2b5f91; --sd-d-accent: #7fb2e6;

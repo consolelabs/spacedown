@@ -85,10 +85,11 @@ enum SettingsTab: String, CaseIterable {
         }
     }
 
-    /// Fixed content size per tab: NSTabViewController resizes the window to it.
-    var contentSize: NSSize {
+    /// Fixed content size per tab: NSTabViewController resizes the window to it. An older theme in
+    /// use makes three smaller theme pages of two, so General is lower then.
+    func contentSize(pages: Int = 2) -> NSSize {
         switch self {
-        case .general: return NSSize(width: 540, height: 575 + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
+        case .general: return NSSize(width: 540, height: 575 - (pages > 2 ? 57 : 0) + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
         case .reading: return NSSize(width: 540, height: 713)
         case .xray: return NSSize(width: 540, height: 361)
         case .about: return NSSize(width: 540, height: 381 + (CommandLineTool.isBundled ? 115 : 0))
@@ -97,6 +98,17 @@ enum SettingsTab: String, CaseIterable {
 
     /// The tabs release 1 shows. Release 2 appends Inbox and License here.
     static var shown: [SettingsTab] { [.general, .reading, .xray, .about] }
+}
+
+private struct TabPage: View {
+    let tab: SettingsTab
+    @ObservedObject var model: SettingsModel
+    let content: AnyView
+
+    var body: some View {
+        let size = tab.contentSize(pages: model.themePages)
+        content.frame(width: size.width, height: size.height, alignment: .top)
+    }
 }
 
 final class SettingsWindowController: NSWindowController {
@@ -117,10 +129,10 @@ final class SettingsWindowController: NSWindowController {
         for tab in SettingsTab.shown {
             // The frame keeps the height of the tab; on a small screen the window is lower and scrolls.
             let host = NSHostingController(rootView: ScrollView(.vertical) {
-                Self.makeView(for: tab, model: model).frame(width: tab.contentSize.width, height: tab.contentSize.height, alignment: .top)
+                TabPage(tab: tab, model: model, content: Self.makeView(for: tab, model: model))
             })
             host.title = tab.title
-            host.preferredContentSize = tab.contentSize
+            host.preferredContentSize = tab.contentSize(pages: model.themePages)
             let item = NSTabViewItem(viewController: host)
             item.label = tab.title
             item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: tab.title)
@@ -181,7 +193,7 @@ final class SettingsWindowController: NSWindowController {
         let room = max(240, visible.height - chrome)
         var tallest: CGFloat = 0
         for (tab, item) in zip(SettingsTab.shown, tabs.tabViewItems) {
-            let size = NSSize(width: tab.contentSize.width, height: min(tab.contentSize.height, room))
+            let full = tab.contentSize(pages: model.themePages), size = NSSize(width: full.width, height: min(full.height, room))
             item.viewController?.preferredContentSize = size
             tallest = max(tallest, size.height + chrome)
         }
@@ -542,6 +554,7 @@ final class SettingsModel: ObservableObject {
     @Published var xrayTicketIds: Bool { didSet { save("xrayTicketIds", xrayTicketIds) } }
     /// The theme found when the window opened. An older one stays on offer while the person tries the others.
     @Published private(set) var themeAtOpen: String
+    var themePages: Int { ThemeOption.shown(with: themeAtOpen).count }
     /// The rows of the Reading tab, by contract name.
     @Published private(set) var reading: [String: Bool]
 
@@ -942,7 +955,7 @@ struct ThemeChoice: View {
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
                                 .overlay(RoundedRectangle(cornerRadius: 9.5).inset(by: -1.5)
                                     .stroke(Color.accentColor, lineWidth: picked ? 3 : 0))
-                            Text(option.name).fontWeight(picked ? .semibold : .regular).fixedSize()
+                            Text(option.name).fontWeight(picked ? .semibold : .regular).fixedSize().frame(width: width)
                         }
                         .contentShape(Rectangle())
                         .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 13).inset(by: -7))
