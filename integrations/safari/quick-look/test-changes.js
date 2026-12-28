@@ -389,6 +389,7 @@ async function panelTest() {
       var one = { bars: [], tall: edges() };
       var slide = document.querySelector(".sd-slide"), column = slide.getBoundingClientRect().left + parseFloat(getComputedStyle(slide).paddingLeft);
       one.wide = Math.round(innerWidth - document.querySelector("table:has(>.sd-full)").getBoundingClientRect().width);
+      one.gutter = Math.round(innerWidth - document.documentElement.getBoundingClientRect().width);
       document.querySelectorAll("[data-sd-new]").forEach(function (el) {
         var host = el.tagName === "TR" ? el.children[0] : el, r = host.getBoundingClientRect(), s = getComputedStyle(host, "::before");
         // A table on the whole window has its bar beside the table.
@@ -412,7 +413,7 @@ async function panelTest() {
   for (const [theme, one] of Object.entries(log)) {
     check(theme + ": every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off",
       one.bars.length === 10 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6 && b.w === "3px" && b.h > 8 && b.h < b.of && !b.cut && b.word === '"New"'), JSON.stringify(one.bars));
-    check(theme + ": the wide table takes the whole window less 29 on each side", one.wide === 58, one.wide);
+    check(theme + ": the wide table takes the whole window less 29 on each side", [58, 58 + one.gutter].includes(one.wide), one.wide + " " + one.gutter); // Chrome keeps the room of a scroll bar out of 100vw
     check(theme + ": the marks move nothing, no edge and no height", one.tall === one.plain, one.tall + " and " + one.plain);
   }
 }

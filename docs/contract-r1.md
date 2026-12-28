@@ -177,7 +177,7 @@ With `facts.name` the core puts each line of text in a link without an address, 
 ### Air and equal sides (release 1.7)
 
 - Two more tokens of a theme: `--ql-item`, the room above and below a list item, and `--ql-number`, the room between a list number and its text. The text keeps its edge, so `changes.js` counts the same indent. Only WebKit needs that room, and only in the iA faces (Quattro, Paper); other browsers put a space there. On paper `ol` has a fixed indent, wide enough for the numbers. `--ql-words` is gone: no theme changes the space between words.
-- On a screen `html` keeps the width of a scroll bar free on both sides (`scrollbar-gutter`, before Safari 18.2 a padding). Not beside the open outline of the browser page, and not on a slide. A rule that counts from the edge of the window uses `100vw`, which holds both.
+- On a screen `html` keeps the width of a scroll bar free on both sides (`scrollbar-gutter`, before Safari 18.2 a padding). Not beside the open outline of the browser page, and not on a slide. A rule that counts from the edge of the window uses `100vw`: in WebKit it holds both strips, in Chrome neither, so there a wide table keeps its distance from the strip.
 - The app has one window with the tabs General, Reading, X-ray and About, made by `SettingsWindow.swift`. `Main.storyboard` holds the menu bar only. A start by a person, Settings and Welcome to Spacedown open General, About Spacedown opens About. A click on the Dock icon brings a window that is there back as it was, else it opens General. A start for the Service makes no window.
 
 ### Explained words and bars in tables (release 1.5)

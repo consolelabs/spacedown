@@ -41,7 +41,7 @@
 .sd-w-nav[data-open] { background: color-mix(in srgb, var(--ql-ink) 5%, var(--ql-paper)); }
 .sd-w-nav[data-open] .sd-w-tools { display: flex; }
 .sd-w-nav[data-open] .sd-w-dots { display: none; }
-@media (max-width: 860px) { .sd-w-nav { position: absolute; } }
+@media (max-width: 890px) { .sd-w-nav { position: absolute; } } /* 860 for the text, and the room of a scroll bar on both sides */
 @media (max-width: 600px) { .sd-w-nav[data-open] { height: 44px; } .sd-w-nav[data-open] button { padding-block: 13px; } }
 
 .sd-w-end { margin-top: 5rem; color: var(--sd-w-soft); font-size: .86em; }
