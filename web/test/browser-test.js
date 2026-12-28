@@ -110,7 +110,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   async function sign() {
     const t = await visit();
     await t.run("await give(file('a.md', a[0]))", LONG);
-    let r = await t.run(`const d = $(".sd-w-dots"), b = d.getBoundingClientRect(); return { o: getComputedStyle(d).opacity, right: innerWidth - b.right, gutter: innerWidth - document.documentElement.clientWidth, top: b.top, tools: seen($(".sd-w-tools")),
+    let r = await t.run(`const d = $(".sd-w-dots"), b = d.getBoundingClientRect(); return { o: getComputedStyle(d).opacity, right: innerWidth - b.right, gutter: (innerWidth - document.documentElement.getBoundingClientRect().width) / 2, top: b.top, tools: seen($(".sd-w-tools")),
       x: b.x + b.width / 2, y: b.y + b.height / 2, last: parts().pop().compareDocumentPosition($(".sd-w-end")) & 4, end: words(".sd-w-end") }`);
     check("5: at rest three dots, top right, half strength", r.o === "0.5" && r.right - r.gutter < 30 && r.top < 30 && !r.tools, r);
     check("5: Open another file stands after the last line", r.last && r.end === "Open another file", r);
