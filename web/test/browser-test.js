@@ -118,7 +118,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     const press = async (key, code, text) => { for (const type of [text ? "keyDown" : "rawKeyDown", "keyUp"]) await t.call("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, ...(type === "keyDown" ? { text } : {}) }); };
     const state = () => t.run("return [seen($('.sd-w-tools')), $('.sd-w-dots').getAttribute('aria-expanded'), words('.sd-w-tools')].join()");
     await mouse(r.x, r.y);
-    check("5: the pointer opens Aa, Aa, Open another", (await state()) === "true,true,Aa Aa Open another", await state());
+    check("5: the pointer opens Aa, Aa, Aa, Open another", (await state()) === "true,true,Aa Aa Aa Open another", await state());
     await mouse(500, 400);
     check("5: the pointer away closes it", /^false,false/.test(await state()), await state());
     await t.run("$('.sd-w-dots').focus()"); await press("Enter", 13, "\r");
@@ -130,7 +130,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.run("$('.sd-w-dots').click()"); await t.click(500, 400);
     check("5: a tap elsewhere closes it", /^false/.test(await state()), await state());
     r = JSON.stringify(await t.run("return [...document.querySelectorAll('.sd-w-look')].map((b) => [b.ariaLabel, b.getAttribute('aria-pressed'), getComputedStyle(b).opacity])"));
-    check("12: Quattro is on, both looks have their names", r === '[["Quattro","true","1"],["Magazine","false","0.4"]]', r);
+    check("12: Quattro is on, the three looks have their names", r === '[["Quattro","true","1"],["Magazine","false","0.4"],["E-ink","false","0.4"]]', r);
     r = await t.run("return $('.sd-ql-toolbar, .sd-top, .sd-ol, .sd-xr, .sd-xr-toggle, .sd-present-btn, .sd-bar, .sd-ab, .sd-line-changed')?.outerHTML");
     check("9: the tools of the Mac preview are off", !r, r);
     await t.call("Emulation.setEmulatedMedia", { media: "print" });
@@ -280,6 +280,22 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     r = await again.run("await until(() => window.firstLook); return [window.firstLook, getComputedStyle(document.body).fontFamily]");
     check("13: it is in force before the first paint", r[0] === "magazine", r);
     check("15: Magazine loads no font and names the faces of the system", !/fonts\//.test(again.asked()) && /^-apple-system.*Segoe UI.*Roboto/.test(r[1]), [r[1], again.asked()]);
+    // E-ink: its paper and ink, its selection, nothing that moves, and Aa three times in one row on a phone.
+    await again.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+    const inks = `$(".sd-w-look[data-to=eink]").click(); await settled();
+      const nav = $(".sd-w-nav"); nav.setAttribute("data-open", "");
+      const css = getComputedStyle(document.body), chosen = getComputedStyle(document.querySelector(".sd-slide p"), "::selection"), box = nav.getBoundingClientRect(), row = [...nav.querySelectorAll(".sd-w-tools button")].map((b) => b.getBoundingClientRect());
+      const out = [css.backgroundColor, css.color, chosen.backgroundColor, chosen.color, getComputedStyle($(".sd-w-drop")).transitionProperty, css.fontFamily.split(",")[0],
+        row.every((b) => Math.abs(b.top + b.bottom - row[0].top - row[0].bottom) <= 2), row.every((b, i) => !i || b.left >= row[i - 1].right), box.left >= 0 && box.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth].join("; ");
+      nav.removeAttribute("data-open"); return out`;
+    // Before the row opens: its first Aa is set in Quattro.
+    await again.run(`$(".sd-w-look[data-to=eink]").click(); await settled()`);
+    check("E-ink loads no font of ours for the text", !/fonts\//.test(again.asked()), again.asked());
+    r = [await again.run(inks)];
+    await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    r.push(await again.run(inks));
+    check("E-ink on a phone: its colours and selection, nothing moves, one row", r[0] === "rgb(232, 233, 228); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(240, 240, 234); none; Georgia; true; true; true; true" &&
+      r[1] === "rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; Georgia; true; true; true; true", r);
     await again.done("Magazine"); await t.done("looks");
     t = await visit();
     await t.run("await give(file('v.md', '# Plain\\n\\nWords.'))");

@@ -20,6 +20,7 @@ const SHELL = `<nav class="sd-w-nav" aria-label="Look and page">
   <span class="sd-w-tools">
     <button class="sd-w-look" type="button" data-to="ia" aria-label="Quattro">Aa</button>
     <button class="sd-w-look" type="button" data-to="magazine" aria-label="Magazine">Aa</button>
+    <button class="sd-w-look" type="button" data-to="eink" aria-label="E-ink">Aa</button>
     <button type="button" data-do="save">Save as .md</button>
     <button type="button" data-do="back">Original</button>
   </span>

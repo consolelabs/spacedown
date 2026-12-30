@@ -5,7 +5,7 @@
 // only. The site below is not touched, so going back is taking ours away.
 self.spacedown = (function () {
   "use strict";
-  var LOOKS = ["ia", "magazine"];
+  var LOOKS = ["ia", "magazine", "eink"];
   var STYLE = SPACEDOWN_STYLE;      // style.js, written by the build
   var now = null;                   // the open page
   var faces = new Map();            // file of a font -> the promise of a FontFace

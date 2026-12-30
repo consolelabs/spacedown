@@ -41,7 +41,7 @@ Files that end in `.mdx`, `.mdown` and `.mkd` open too. In an `.mdx` file nothin
 - A click on a picture makes it as large as the window.
 - **X-ray** marks dashes, filler words and long sentences. **Present** makes a slide of each `##` part.
 
-Two looks to choose from: **Quattro**, set in the fonts of iA Writer, and **Magazine**, with a large title and the headings in the margin. The look, the text size and a switch for most of these are in the window of the app.
+Three looks to choose from: **Quattro**, set in the fonts of iA Writer, **Magazine**, with a large title and the headings in the margin, and **E-ink**, a serif in ink on matte grey, without any colour. The look, the text size and a switch for most of these are in the window of the app.
 
 ## Say which line you mean
 

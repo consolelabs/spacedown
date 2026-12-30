@@ -2,7 +2,7 @@
    the browser. It reads the attributes on <html> (data-sd-theme, data-sd-appearance,
    data-sd-outline). Injected after ql-reading.css. Contract: docs/contract-r1.md.
 
-   - data-sd-theme: ia (Quattro, the default), magazine, and four older ones that stay valid:
+   - data-sd-theme: ia (Quattro, the default), magazine, eink, and four older ones that stay valid:
      tm, paper, read, mono. A theme is a set of tokens, so every rule in ql-reading.css follows
      it. Colors come as a light and a dark value (--sd-l-*, --sd-d-*); the blocks below pick one.
    - data-sd-appearance: system (no rule: the page follows the Mac), light, dark. A forced
@@ -37,6 +37,27 @@
   --sd-l-ink: #1f2124;    --sd-d-ink: #d4d6d9;
   --sd-l-accent: #2f5fd0; --sd-d-accent: #8fb0ff;
   --sd-l-code: #f5f6f7;   --sd-d-code: #212326;
+}
+
+/* E-ink: print on matte grey. A serif that has every letter of Vietnamese (Iowan Old Style lacks the
+   horned ones), ink and stone, no colour, nothing that moves (shape below). Nothing to load. */
+:root[data-sd-theme="eink"] {
+  --ql-body-font: Georgia, "Palatino Linotype", Palatino, "Times New Roman", serif;
+  --ql-leading: 1.68;
+  --ql-weight: 400;
+  --ql-measure: 38rem;
+  --ql-gap: 1.2em;
+  --ql-item: .38em;
+  --sd-l-paper: #e8e9e4;  --sd-d-paper: #191917;
+  --sd-l-ink: #111111;    --sd-d-ink: #d8d7d0;
+  --sd-l-accent: #111111; --sd-d-accent: #d8d7d0;
+  --sd-l-code: #dfe0da;   --sd-d-code: #232320;
+  --ql-ink-soft: #55554f;
+  --ql-rule: rgba(17, 17, 17, .24);
+  --ql-head-rule: #2d2e29;
+  --ql-raised: #f3f4ef;      /* a callout, and what floats over the page */
+  --ql-mark: #c9c9c2;
+  --ql-bar: #cfd0ca;
 }
 
 /* In the iA faces WebKit sets the number of a list right against its text. Other browsers put a space there. */
@@ -232,6 +253,102 @@
   --hl-added: #22863a; --hl-added-bg: #f0fff4; --hl-gone: #b31d28; --hl-gone-bg: #ffeef0;
 }
 :root[data-sd-appearance="light"] img { filter: none; }
+
+/* ---- E-ink: the shape. Ink, one hairline and one step of grey do what colour does elsewhere ---- */
+
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-sd-theme="eink"]:not([data-sd-appearance="light"]) {
+    --ql-ink-soft: #9e9d95; --ql-rule: rgba(216, 215, 208, .22); --ql-head-rule: #8f8e86;
+    --ql-raised: #22221f; --ql-mark: #3a3a35; --ql-bar: #35352f;
+  }
+}
+@media screen {
+  :root[data-sd-theme="eink"][data-sd-appearance="dark"] {
+    --ql-ink-soft: #9e9d95; --ql-rule: rgba(216, 215, 208, .22); --ql-head-rule: #8f8e86;
+    --ql-raised: #22221f; --ql-mark: #3a3a35; --ql-bar: #35352f;
+  }
+}
+@media print {
+  :root[data-sd-theme="eink"] { --ql-raised: #fff; --ql-rule: #bbb; --ql-head-rule: #333; }
+}
+/* Every colour of the base sheet, of the code and of the plug-ins, which come later: hence :root twice. */
+:root:root[data-sd-theme="eink"] {
+  --hl-word: var(--ql-ink); --hl-title: var(--ql-ink); --hl-string: var(--ql-ink); --hl-built: var(--ql-ink); --hl-name: var(--ql-ink);
+  --hl-value: var(--ql-ink-soft); --hl-comment: var(--ql-ink-soft); --hl-bullet: var(--ql-ink-soft);
+  --hl-added: var(--ql-ink); --hl-added-bg: var(--ql-mark); --hl-gone: var(--ql-ink-soft); --hl-gone-bg: transparent;
+  --sd-link: var(--ql-ink); --sd-neg: var(--ql-ink); --sd-pos: var(--ql-ink); --sd-copy-done: var(--ql-ink);
+  --sd-chrome-accent: var(--ql-ink); --sd-chrome-bg: var(--ql-code-bg); --sd-toolbar-bg: var(--ql-paper); --sd-toolbar-bg-opaque: var(--ql-paper);
+  --sd-chrome-ink: var(--ql-ink); --sd-chrome-ink-muted: var(--ql-ink-soft); --sd-chrome-ink-strong: var(--ql-ink);
+  --sd-chrome-border: var(--ql-rule); --sd-chrome-rule: var(--ql-rule);
+  --sd-bar-fill: var(--ql-bar);
+  --sd-new: var(--ql-ink);
+  --sd-ab-line: var(--ql-ink-soft); --sd-ab-paper: var(--ql-raised); --sd-ab-ink: var(--ql-ink); --sd-ab-edge: var(--ql-head-rule);
+  --sd-ol-ground: var(--ql-raised); --sd-ol-ink: var(--ql-ink); --sd-ol-hover: var(--ql-mark); --sd-ol-shadow: 0 0 0 1px var(--ql-head-rule);
+  --sd-xr-ink: var(--ql-ink); --sd-xr-longline: var(--ql-ink);
+  --sd-xr-dash: #b4b4ac; --sd-xr-long: #d3d4cd; --sd-xr-ticket: #dfe0da; --sd-xr-filler: #c9c9c2;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:root[data-sd-theme="eink"]:not([data-sd-appearance="light"]) { --sd-xr-dash: #55554f; --sd-xr-long: #35352f; --sd-xr-ticket: #232320; --sd-xr-filler: #44443e; }
+}
+@media screen {
+  :root:root[data-sd-theme="eink"][data-sd-appearance="dark"] { --sd-xr-dash: #55554f; --sd-xr-long: #35352f; --sd-xr-ticket: #232320; --sd-xr-filler: #44443e; }
+}
+:root:root[data-sd-theme="eink"] :is(.sd-gone, .sd-undrawn) { --sd-soft: var(--ql-ink-soft); --sd-hair: var(--ql-rule); }
+
+:root[data-sd-theme="eink"] h1 { font-size: 1.85em; line-height: 1.2; letter-spacing: -.015em; margin-bottom: .8em; padding-bottom: .38em; border-bottom: 1px solid var(--ql-head-rule); }
+:root[data-sd-theme="eink"] h2 { font-size: 1.26em; line-height: 1.32; margin: 2.3em 0 .7em; padding-bottom: .26em; border-bottom: 1px solid var(--ql-rule); }
+:root[data-sd-theme="eink"] h3 { font-size: 1.06em; }
+:root[data-sd-theme="eink"] :is(h4, h5, h6) { font-style: italic; font-weight: 400; color: var(--ql-ink-soft); }
+:root[data-sd-theme="eink"] hr { border-top-color: var(--ql-head-rule); }
+:root[data-sd-theme="eink"] a { text-decoration-color: var(--ql-ink-soft); }
+/* The two lines of a quote and a callout differ in width; the text of both starts where changes.js counts. */
+:root[data-sd-theme="eink"] blockquote { border-left: 1px solid var(--ql-head-rule); padding-left: calc(1.15em + 1px); font-style: italic; }
+:root[data-sd-theme="eink"] blockquote :is(em, i, cite) { font-style: normal; }
+:root[data-sd-theme="eink"] blockquote.sd-callout { border: 1px solid var(--ql-rule); border-left: 3px solid var(--ql-ink); padding: .85em 1.15em .9em calc(1.15em - 1px); background: var(--ql-raised); font-style: normal; }
+:root[data-sd-theme="eink"] .sd-callout em { font-style: italic; }
+:root[data-sd-theme="eink"] .sd-callout-head { color: var(--ql-ink); font-size: .74em; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; margin-bottom: .45em; }
+:root[data-sd-theme="eink"] :is(pre, pre.sourceCode) { border: 1px solid var(--ql-rule); border-radius: 2px; }
+:root[data-sd-theme="eink"] :not(pre) > code { border-radius: 2px; }
+:root[data-sd-theme="eink"] :is(.hljs-keyword, .hljs-doctag, .hljs-type, .hljs-selector-tag, .hljs-name, .hljs-title, .hljs-addition) { font-weight: 700; }
+:root[data-sd-theme="eink"] :is(.hljs-comment, .hljs-quote) { font-style: italic; }
+:root[data-sd-theme="eink"] .hljs-deletion { text-decoration: line-through; text-decoration-thickness: 1px; }
+:root[data-sd-theme="eink"] td.sd-bar::before { border-radius: 0; }
+/* The shadow of a box that floats is a line. */
+:root[data-sd-theme="eink"] .sd-ab::after { box-shadow: none; border-radius: 2px; }
+:root[data-sd-theme="eink"] .sd-place button { box-shadow: none; }
+
+/* Pictures as a press prints them: grey, in a hairline that takes no room. A diagram has the paper
+   of the page and a set for dark, so it keeps its contrast. !important: diagrams.js and the large
+   view of reading.js take every filter off. */
+:root[data-sd-theme="eink"] img { filter: grayscale(1) contrast(1.06) !important; }
+:root[data-sd-theme="eink"] .sd-diagram img { filter: grayscale(1) !important; }
+:root[data-sd-theme="eink"] :is(p > img:only-child, p > .sd-pic:only-child > img, .sd-draw) { border-radius: 0; outline: 1px solid var(--ql-rule); outline-offset: -1px; }
+/* The frame of a diagram is as wide as the column, or as the diagram where that is wider. */
+:root[data-sd-theme="eink"] .sd-draw { box-sizing: border-box; width: max(100%, var(--sd-w)); margin-left: calc(50% - max(100%, var(--sd-w)) / 2); padding: 10px 0; }
+:root[data-sd-theme="eink"] .sd-diagram label:not(:has(> input:checked)) img { width: var(--sd-w); margin: 0 auto; }
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-sd-theme="eink"]:not([data-sd-appearance="light"]) img { filter: grayscale(1) brightness(.84) !important; }
+  :root[data-sd-theme="eink"]:not([data-sd-appearance="light"]) .sd-diagram img { filter: grayscale(1) !important; }
+}
+@media screen {
+  :root[data-sd-theme="eink"][data-sd-appearance="dark"] img { filter: grayscale(1) brightness(.84) !important; }
+  :root[data-sd-theme="eink"][data-sd-appearance="dark"] .sd-diagram img { filter: grayscale(1) !important; }
+}
+
+/* Selected text is ink turned over. Not quite solid: WebKit mixes a solid colour with white. */
+:root[data-sd-theme="eink"] ::selection { background: rgba(27, 27, 27, .99); color: #f0f0ea; }
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-sd-theme="eink"]:not([data-sd-appearance="light"]) ::selection { background: rgba(216, 215, 208, .99); color: #191917; }
+}
+@media screen {
+  :root[data-sd-theme="eink"][data-sd-appearance="dark"] ::selection { background: rgba(216, 215, 208, .99); color: #191917; }
+}
+
+/* Nothing moves. The box of an abbreviation keeps the animation that puts it below its line near
+   the upper edge (abbr.js), without the fade. */
+:root[data-sd-theme="eink"], :root[data-sd-theme="eink"] *, :root[data-sd-theme="eink"] *::before,
+:root[data-sd-theme="eink"] :not(.sd-ab)::after { transition: none !important; animation: none !important; }
+:root[data-sd-theme="eink"] .sd-ab::after { animation-duration: 0s !important; animation-duration: 0s, auto !important; }
 
 /* ---- Outline: first paint of the browser-chrome outline sidebar ---- */
 /* nav#TOC and html.sd-has-toc come from reading-chrome-head.html. Before the page

@@ -624,12 +624,12 @@ function run(argv) {
   if (fonts) head.push(fonts);
   var mode = page.config.theme;
   // The look of the page is that of the preview. A theme file of the reader stands in its place.
-  var custom = opt.themeOverride && /^(ia|magazine|tm|paper)$/.test(mode);
+  var custom = opt.themeOverride && /^(ia|magazine|eink|tm|paper)$/.test(mode);
   var look = readText(custom ? opt.themeOverride : RES + "/ql-reading.css");
   if (look === null) log("style sheet not found: " + (custom ? opt.themeOverride : RES + "/ql-reading.css"));
   else {
     // In the app the sheet has the iA fonts in it (scripts/build-ql-skin); a checkout adds them here.
-    var fontFace = /@font-face\s*\{[^}]*data:font[^}]*\}\s*/g, wantsFonts = opt.embedFonts && (custom ? /iA Writer/.test(look) : /^(ia|paper)$/.test(mode));
+    var fontFace = /@font-face\s*\{[^}]*data:font[^}]*\}\s*/g, wantsFonts = opt.embedFonts && (custom ? /iA Writer/.test(look) : /^(ia|eink|paper)$/.test(mode));
     var inside = !wantsFonts || /data:font/.test(look);
     if (!wantsFonts) look = look.replace(fontFace, "");
     head.push(style((inside ? "" : iaFaces() + "\n") + look));
