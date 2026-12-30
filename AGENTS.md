@@ -33,6 +33,7 @@ Run each command from the repo root.
 | Pull request check | `bash scripts/mac-check.sh <number>` (`--dry-run` posts nothing) | maintainers, once the head of a pull request from this repo is final: `CI summary` asks for its status ([docs/dev/testing.md](docs/dev/testing.md#merge-checks)) |
 | Install and look | `integrations/build-safari.sh`, then press space on a `.md` file in Finder | any change to what the Quick Look panel shows; never in CI, and never on a daily-use Mac: use a macOS VM or a clean macOS user ([`ui-change`](.claude/skills/ui-change/SKILL.md)) |
 | Web page | `node web/build.js` writes it, `bash scripts/tests.sh --part web` tests it ([web/README.md](web/README.md)) | changes to `web/`, the render core or its stylesheets |
+| Website | `node site/build.js` writes it, `bash scripts/tests.sh --part site` tests it ([site/README.md](site/README.md)) | changes to `site/`, and to what the web page row names: `/read/` is part of it |
 | Browser extension | `node web/extension/build.js` writes it, `bash scripts/tests.sh --part extension` tests it ([web/extension/README.md](web/extension/README.md)) | changes to `web/`, the render core or its stylesheets |
 | Workflow lint | `actionlint` | `.github/workflows/` changes; CI runs it |
 

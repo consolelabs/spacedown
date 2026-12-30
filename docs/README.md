@@ -45,6 +45,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | [contract-r1.md](contract-r1.md) | The release 1 contract: the render core's hooks and settings, which files are frozen, which part owns which section |
 | [../web/README.md](../web/README.md) | The page that opens a Markdown file in the browser: parts, build, safety, header block |
 | [../web/extension/README.md](../web/extension/README.md) | The browser extension: one press turns a Markdown file or an article into a page. Why it works that way, the two walls, build and tests |
+| [../site/README.md](../site/README.md) | The website: where each word and picture stands, build, test, what serves it today |
 | [verification/README.md](verification/README.md) | How to write a proof file |
 | [../assets/REFRESH.md](../assets/REFRESH.md) | Where the vendored stylesheet and highlight.js come from and how to refresh them |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Licenses of bundled third-party code and fonts |

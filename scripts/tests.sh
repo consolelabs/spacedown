@@ -31,7 +31,7 @@ full_parts() {
     done
     unit_parts
 }
-unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs place-lines place-service app-menu web extension; }
+unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs place-lines place-service app-menu web extension site; }
 static_parts() { printf '%s\n' repo-guard syntax ci-summary mac-check release-all kit-hook check-list actionlint; }
 
 run_smoke() { # run_smoke <section>: the section must reach its last line, not only exit 0
@@ -93,6 +93,7 @@ part() {
     app-menu) /bin/bash tests/app-menu-test.sh ;;
     web) node web/test/build-test.js && node web/test/browser-test.js ;;
     extension) node web/extension/test/build-test.js && node web/extension/test/browser-test.js ;;
+    site) node site/test/build-test.js ;;
     render-core)
         for t in $RENDER_CORE; do node "integrations/safari/quick-look/$t.js" || { echo "$t failed"; rc=1; }; done
         return "$rc"

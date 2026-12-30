@@ -29,14 +29,14 @@ else
 fi
 
 # Every test file has a line in tests.sh, so a new one cannot be forgotten.
-for f in tests/*-test.sh tests/*-test.js scripts/test-*.sh integrations/safari/quick-look/test-*.js web/test/*-test.js web/extension/test/*-test.js; do
+for f in tests/*-test.sh tests/*-test.js scripts/test-*.sh integrations/safari/quick-look/test-*.js web/test/*-test.js web/extension/test/*-test.js site/test/*-test.js; do
     case "$f" in
     tests/mcp-test.js) where=tests/smoke.sh ;;           # a section of the smoke suite
     tests/intel-slice-test.sh) where=.github/workflows/ci.yml ;; # needs an Intel Mac and a built app
     integrations/*/test-panel-network.js) where=tests/smoke.sh ;; # starts a browser
     *) where=scripts/tests.sh ;;
     esac
-    case "$f" in web/*) name="${f%.*}" ;; *) name="$(basename "${f%.*}")" ;; esac # two folders, the same names
+    case "$f" in web/* | site/*) name="${f%.*}" ;; *) name="$(basename "${f%.*}")" ;; esac # three folders, the same names
     if grep -Eq -- "$name(\.| |\")" "$where"; then ok "$where runs $f"; else bad "$where does not run $f"; fi
 done
 
