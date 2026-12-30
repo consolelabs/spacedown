@@ -371,24 +371,11 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.close();
   }
 
-  // One hostile file: what ran, what is still in the page, and whether our controls still work.
-  const LOOK = `await give(file(a[0], a[1])); document.querySelectorAll("details").forEach((d) => { d.open = !d.open; }); await wait(700);
-    const left = parts().flatMap((p) => [p, ...p.querySelectorAll("*")]).filter((e) => /^(script|iframe|object|embed|meta|base|form|link|video|audio)$/.test(e.localName) || [...e.attributes].some((x) => /^on/.test(x.name) ||
-      (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && x.value.split(/\\s+/).some((w) => /^(sd-w-(?!(mouse|touch|add|plain)$)|sd-present$)/i.test(w))))).map((e) => e.outerHTML.slice(0, 90));
-    const ran = window.__pwned || "", d = $(".sd-w-strip").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = top === $(".sd-w-strip") || $(".sd-w-strip").contains(top);
-    $(".sd-w-strip").click(); const opens = seen($(".sd-w-nav"));
-    clicks.length = 0; $(".sd-w-end button").click(); own.find((e) => e.classList.contains("sd-w-nav")).querySelector('[data-do="choose"]').click();
-    const loose = strangers().some((e) => e.nodeType === 3), ours = clicks.join() === "ours,ours" ? "" : "clicked " + clicks;
-    await give(file("next.md", "# Still here"));
-    const next = strangers().length === 1 && /^Still here$/.test(parts()[0].innerText.trim()), title = document.title;
-    history.back(); await until(() => view() === "empty");
-    const back = strangers().length === 0 && /^Drop a Markdown file, and read\\.\\s+Or choose one\\.$/.test(document.body.innerText.trim());
-    return { ran, left, works: free && opens && !loose && !ours && next && back && title === "Still here", why: JSON.stringify({ free, opens, loose, ours, next, back, title }) }`;
   async function attacks(walls) {
     const jobs = hostile.files(site.other), sum = { ran: [], left: [], broken: [], leaks: 0 }, from = site.leaks.length;
     await Promise.all(Array.from({ length: 5 }, async () => {
       for (let f; (f = jobs.shift());) {
-        const t = await visit({ walls }), r = await t.run(LOOK, f.name, f.text).catch((e) => ({ ran: "", left: [], works: false, why: e.message }));
+        const t = await visit({ walls }), r = await t.run(hostile.LOOK, f.name, f.text).catch((e) => ({ ran: "", left: [], works: false, why: e.message }));
         if (r.ran) sum.ran.push(f.name + " " + r.ran);
         if (r.left.length) sum.left.push(f.name + " " + r.left[0]);
         if (!r.works) sum.broken.push(f.name + " " + (r.why || ""));

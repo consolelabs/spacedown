@@ -1,7 +1,7 @@
 // time-core.js: does the core read a document in steady time? For the tests. The preview runs scripts
 // without a compiler, and node hides what is slow there, so this uses the script engine of macOS
-// with its compiler off. It counts processor time and never the clock on the wall: with twenty busy
-// programs beside it, the clock said 7 to 28 times for a text that takes 5 to 6 times the work.
+// with its compiler off. It counts processor time and never the clock on the wall: beside other
+// programs that come and go, the clock said 0.4 to 21 times for a text that takes 5 to 6 times the work.
 // Without that engine: node, and 2 seconds.
 //   timesPlain(src, name) -> how many times the work of ordinary text of that length, or Infinity: stopped, or an error
 //   work() -> milliseconds of processor time this process has used, for what node itself runs
