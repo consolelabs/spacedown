@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
-const { loadCore } = require("./load-core");
+const { loadCore } = require("./load-core"), { work } = require("./time-core");
 
 const ROOT = path.join(__dirname, "..", "..", "..");
 let fail = 0;
@@ -225,9 +225,9 @@ console.log("memory (G10)");
   check("a quote without an end hides no passage after it, and an xmp is not in the page", same(now.marks, ["Four"]) && !/<xmp|<p>a<\/p>/.test(now.body), JSON.stringify(now.marks));
   // Before, the first took over 20 times as long.
   [["quotes", '<p a="'], ["end tags", "<blockquote>", "</p>"], ["tables", "<table>"]].forEach(([name, tag, end = ""]) => {
-    const n = Math.ceil(1e5 / (tag + end).length), src = tag.repeat(n) + end.repeat(n), from = Date.now();
+    const n = Math.ceil(1e5 / (tag + end).length), src = tag.repeat(n) + end.repeat(n), from = work();
     SD.plugin("changes").transform(src, SD.config({}), { facts: { now: T0, memory: null } });
-    const ms = Date.now() - from;
+    const ms = Math.round(work() - from);
     check("many " + name + " without a partner take one pass (" + ms + " ms)", ms < 500);
   });
 }

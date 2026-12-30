@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const { loadCore } = require("./load-core");
+const { loadCore } = require("./load-core"), { work } = require("./time-core");
 
 let fail = 0;
 function check(name, cond) {
@@ -74,9 +74,9 @@ check("the plug-in adds nothing to the page", (() => {
 })());
 check("a large document is quick to guess", (() => {
   const own = SD.plugin("opening"), html = SD.render(some(1800)).body + "<a <b ".repeat(20000);
-  const start = Date.now();
+  const start = work();
   own.height(html, SD.config(), { facts: {}, pictures: () => ({}) });
-  return Date.now() - start < 100;
+  return work() - start < 100;
 })());
 
 // ---- The place in the browser page, with a small stand-in for the browser ----
