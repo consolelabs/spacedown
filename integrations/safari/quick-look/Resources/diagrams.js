@@ -21,7 +21,8 @@
   // ink of each theme, light then dark, from ql-settings.css. test-diagrams.js compares them.
   var COLOURS = {
     ia: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"], magazine: ["#ffffff", "#1f2124", "#17181a", "#d4d6d9"],
-    eink: ["#e8e9e4", "#111111", "#191917", "#d8d7d0"],
+    // E-ink draws on the ground of a code block, and its boxes have the paper (INKS).
+    "eink-paper": ["#e9e5db", "#111111", "#232320", "#d8d7d0"], eink: ["#dfe0da", "#111111", "#232320", "#d8d7d0"],
     tm: ["#ffffff", "#282828", "#1b1a19", "#e6e2dc"], paper: ["#fbfaf7", "#242321", "#1f1e1c", "#e4e1da"],
     read: ["#fcfcfc", "#1f1f1f", "#1a1a1a", "#d6d6d6"], mono: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"]
   };
@@ -29,6 +30,13 @@
     { muted: "#63636a", line: "#5a5a60", surface: "#f1f1f3", "surface-alt": "#e6e6e9", border: "#b4b4ba", accent: "#5a5a60" },
     { muted: "#9b9ba3", line: "#a9a9b0", surface: "#2b2b2e", "surface-alt": "#38383b", border: "#5f5f65", accent: "#a9a9b0" }
   ];
+  function inks(paper) {
+    return [
+      { muted: "#55554f", line: "#2d2e29", surface: paper, "surface-alt": "#d0cfc8", border: "#2d2e29", accent: "#2d2e29" },
+      { muted: "#9e9d95", line: "#a9a8a0", surface: "#191917", "surface-alt": "#3a3a35", border: "#8f8e86", accent: "#a9a8a0" }
+    ];
+  }
+  var INKS = { "eink-paper": inks("#f2efe7"), eink: inks("#e8e9e4") };
   // The parts of a chart. No blue: that is the colour of a new passage.
   var SERIES = ["#8a8a90", "#b08a4f", "#6f9a78", "#b5746a", "#8d7a98", "#a3a35a", "#7a6a5c", "#c2a27c"];
   // E-ink prints them grey: eight greys, no two alike side by side.
@@ -36,10 +44,10 @@
   var FONTS = "--pele-font:-apple-system,system-ui,sans-serif;--pele-font-mono:ui-monospace,Menlo,monospace";
 
   function style(cfg, dark) {
-    var set = COLOURS[cfg.theme] || COLOURS.ia, grey = GREYS[dark ? 1 : 0];
+    var set = COLOURS[cfg.theme] || COLOURS.ia, ink = INKS[cfg.theme], grey = (ink || GREYS)[dark ? 1 : 0];
     var out = "--pele-bg:" + set[dark ? 2 : 0] + ";--pele-fg:" + set[dark ? 3 : 1];
     for (var name in grey) out += ";--pele-" + name + ":" + grey[name];
-    (cfg.theme === "eink" ? GREY_SERIES : SERIES).forEach(function (c, i) { out += ";--pele-series-" + (i + 1) + ":" + c; });
+    (ink ? GREY_SERIES : SERIES).forEach(function (c, i) { out += ";--pele-series-" + (i + 1) + ":" + c; });
     return "<style>svg{" + out + ";" + FONTS + "}</style>";
   }
 

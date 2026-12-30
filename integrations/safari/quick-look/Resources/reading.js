@@ -151,9 +151,9 @@
     // 2024-2026, 555-123-4567, and a minus sign with its number
     "|\\b\\d+(?:[-\u2013]\\d+)+|[-+\u2212]\\d[\\d.,]*", "gi");
 
-  // Width of a text in letters of the usual width. The Quattro face of ia and paper has four widths.
+  // Width of a text in letters of the usual width. The Quattro face has four widths.
   function widthOf(text, theme) {
-    if (theme !== "ia" && theme !== "paper") return text.length;
+    if (["ia", "eink-paper", "eink", "paper"].indexOf(theme) < 0) return text.length;
     for (var sum = 0, i = 0; i < text.length; i++) sum += WIDTHS.get(text.charAt(i)) || 1;
     return sum;
   }
