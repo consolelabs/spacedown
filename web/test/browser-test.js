@@ -312,17 +312,18 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
       const open1 = seen($(".sd-w-nav")), box = $(".sd-w-nav").getBoundingClientRect();
       const btns = [...$(".sd-w-nav").querySelectorAll("button")].map((b) => b.getBoundingClientRect());
       const oneRow = btns.every((b) => Math.abs(b.top + b.bottom - btns[0].top - btns[0].bottom) <= 2) && btns.every((b, i) => !i || b.left >= btns[i - 1].right - 0.5) && box.left >= 0 && box.right <= innerWidth;
-      await wait(200);
-      scrollTo(0, 600); await wait(150);
+      await wait(220);
+      scrollTo({ top: 600, behavior: "instant" });
+      await until(() => !seen($(".sd-w-nav")) && !/^0%/.test(words(".sd-w-strip")), 5000);
       const hiddenOnScroll = !seen($(".sd-w-nav")), stripAtScroll = words(".sd-w-strip");
-      $(".sd-w-strip").click(); $(".sd-w-size[data-do=larger]").click(); await wait(50);
+      $(".sd-w-strip").click(); $(".sd-w-size[data-do=larger]").click(); await until(() => document.documentElement.dataset.sdSize === "20", 3000);
       const sz1 = parseFloat(getComputedStyle(p).fontSize), keptSize = localStorage.size, dataSize = document.documentElement.dataset.sdSize;
-      $(".sd-w-size[data-do=smaller]").click(); await wait(50);
+      $(".sd-w-size[data-do=smaller]").click(); await until(() => document.documentElement.dataset.sdSize === "18", 3000);
       const sz2 = parseFloat(getComputedStyle(p).fontSize);
       $(".sd-w-appear").click(); await settled(); const ap1 = document.documentElement.dataset.sdAppearance, bg1 = getComputedStyle(document.body).backgroundColor;
       $(".sd-w-appear").click(); await settled(); const ap2 = document.documentElement.dataset.sdAppearance, bg2 = getComputedStyle(document.body).backgroundColor;
-      $(".sd-w-toc-btn").click(); await wait(50); const tocOpen = seen($(".sd-w-toc")), tocCount = document.querySelectorAll(".sd-w-toc-item").length;
-      document.querySelectorAll(".sd-w-toc-item")[5].click(); await wait(80);
+      $(".sd-w-toc-btn").click(); await until(() => seen($(".sd-w-toc")), 3000); const tocOpen = seen($(".sd-w-toc")), tocCount = document.querySelectorAll(".sd-w-toc-item").length;
+      document.querySelectorAll(".sd-w-toc-item")[5].click(); await until(() => !seen($(".sd-w-toc")) && /Part 5/.test(words(".sd-w-strip")), 5000);
       const tocClosed = !seen($(".sd-w-toc")) && !seen($(".sd-w-nav")), stripAfterJump = words(".sd-w-strip");
       return { afterText, open1, oneRow, hiddenOnScroll, stripAtScroll, sz0, sz1, sz2, keptSize, dataSize, ap1, ap2, bg1, bg2, tocOpen, tocCount, tocClosed, stripAfterJump };`);
     check("Option C: 390px 1-row capsule, auto-hide on scroll, A-/A+, appearance, TOC and scroll-spy",
