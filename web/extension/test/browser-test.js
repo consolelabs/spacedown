@@ -256,6 +256,7 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   assert(Math.abs(moved) <= 2, `${first} moved by ${moved}`);
   await p.click("[data-to=eink]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'eink'"); await wait(700);
   assert.strictEqual(await p.ours("const s = getComputedStyle(root.querySelector('body')); return [s.backgroundColor, s.color].join()"), "rgb(232, 233, 228),rgb(17, 17, 17)");
+  assert.strictEqual(await p.ours("return getComputedStyle(root.querySelector('dialog')).scrollbarColor"), "rgb(142, 142, 135) rgb(232, 233, 228)", "the strip of the scroll bar is not paper");
   await p.click("[data-to=magazine]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'magazine'"); await wait(700);
   await p.click("[data-do=save]");
   const file = await b.saved("Three days on the island.md") || "";

@@ -4,6 +4,8 @@
   --sd-w-soft: color-mix(in srgb, var(--ql-ink) 66%, var(--ql-paper));
   --sd-w-hair: color-mix(in srgb, var(--ql-ink) 16%, var(--ql-paper));
 }
+/* Bars that always show stand on a white strip. On the grey paper it would be the brightest thing. */
+:root[data-sd-theme="eink"] { scrollbar-color: #8e8e87 var(--ql-paper); }
 [hidden],
 [data-view="empty"] body > :not(.sd-w-empty),
 [data-view="say"] body > :not(.sd-w-say),

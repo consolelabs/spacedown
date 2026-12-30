@@ -10,6 +10,7 @@ dialog {
   color-scheme: light dark;
 }
 dialog::backdrop { display: none; }
+dialog:has([data-sd-theme="eink"]) { scrollbar-color: #8e8e87 var(--ql-paper); }
 .sd-root { display: block; min-height: 100%; --sd-rem: 1em; }
 .sd-root > body { display: block; }
 .sd-w-end { display: none; }
