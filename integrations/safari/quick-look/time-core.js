@@ -13,20 +13,20 @@ const RES = path.join(__dirname, "Resources");
 const ROUNDS = 5, LONG = 4e5;
 
 const SCRIPT = `
-var res = arguments[0] + "/", src = read(arguments[1]), name = arguments[2];
+var res = arguments[0] + "/", src = read(arguments[1]), name = arguments[2], shows = +arguments[3];
 read(res + "load-order.txt").split("\\n").forEach(function (f) { if (/\\.js$/.test(f.trim())) load(res + f.trim()); });
 function show(text) { SD.render(text, {}, { now: 1, name: name }); }
 show("Some words.\\n\\n".repeat(200));
-if (src) show(src);
+while (shows--) show(src);
 if (SD.errors.length) throw new Error(SD.errors[0]);`;
 const LINE = "We walk to the harbor in the **morning** and look at the boats.\n\n";
 
 exports.work = function () { const used = process.cpuUsage(); return (used.user + used.system) / 1000; };
 
 // The seconds of the processor for one run on the text of that file. A run that needs over 30 is stopped.
-function seconds(dir, file, name) {
+function seconds(dir, file, name, shows) {
   const run = cp.spawnSync("/bin/bash", ["-c", 'ulimit -t 30; TIMEFORMAT="%3U %3S"; time "$@" >/dev/null 2>&1', "time-core",
-    JSC, "--useJIT=false", path.join(dir, "run.js"), "--", RES, path.join(dir, file), name], { encoding: "utf8", env: Object.assign({}, process.env, { LC_ALL: "C" }) });
+    JSC, "--useJIT=false", path.join(dir, "run.js"), "--", RES, path.join(dir, file), name, String(shows)], { encoding: "utf8", env: Object.assign({}, process.env, { LC_ALL: "C" }) });
   const used = run.stderr.trim().split("\n").pop().split(" ").map(Number);
   return run.status === 0 ? used[0] + used[1] : Infinity;
 }
@@ -34,19 +34,20 @@ function seconds(dir, file, name) {
 exports.timesPlain = function (src, name) {
   if (fs.existsSync(JSC)) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "time-core-")), least = { none: Infinity, plain: Infinity, it: Infinity };
-    // The ordinary text is long, because a few milliseconds more or less would move the answer.
-    const plain = LINE.repeat(Math.ceil(Math.max(src.length, LONG) / LINE.length));
+    // The ordinary text is as long as the text itself, or a fault that grows with the lines would slow a
+    // longer one more and look small. It is shown a few times, because milliseconds would move the answer.
+    const plain = LINE.repeat(Math.ceil(src.length / LINE.length)), shows = { none: 0, plain: Math.ceil(LONG / src.length), it: 1 };
     try {
       fs.writeFileSync(path.join(dir, "run.js"), SCRIPT);
       Object.entries({ none: "", plain, it: src }).forEach(([file, text]) => fs.writeFileSync(path.join(dir, file), text));
       // A busy machine or a slow core only ever adds, so the least of a few runs is the closest. The
       // three take turns. A text that is slow by itself is slow in each round.
       for (let i = 0; i < ROUNDS; i++) for (const file in least) {
-        const took = seconds(dir, file, name);
+        const took = seconds(dir, file, name, shows[file]);
         if (took === Infinity) return Infinity;
         least[file] = Math.min(least[file], took);
       }
-      return Math.round((least.it - least.none) / (least.plain - least.none) * plain.length / src.length * 10) / 10;
+      return Math.round((least.it - least.none) / (least.plain - least.none) * shows.plain * 10) / 10;
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
   const own = loadCore();

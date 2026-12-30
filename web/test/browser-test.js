@@ -28,7 +28,7 @@ const HELP = `
   window.seen = (e) => !!e && e.checkVisibility() && getComputedStyle(e).opacity !== "0";
   window.words = (s) => $(s).innerText.replace(/\\s+/g, " ").trim();
   // Counts its turns and not the time: a hosted Mac stands still for 17 s at once, and that is one turn.
-  window.until = async (test, ms = 30000) => { for (let turns = ms / 15; !test() && turns > 0; turns--) await wait(15); return !!test(); };
+  window.longest = 30000; window.until = async (test, ms = longest) => { for (let turns = ms / 15; !test() && turns > 0; turns--) await wait(15); return !!test(); };
   // The engine has answered every question, and what it gave is laid out.
   window.jobs = 0;
   { const post = Worker.prototype.postMessage, end = Worker.prototype.terminate;
@@ -373,8 +373,9 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   }
 
   // The page gives up after 20 s on the clock (22 tests that). A machine that stands still uses them up
-  // and the document never comes, so here until() alone decides when an engine hangs.
-  const patient = "; { const set = window.setTimeout; window.setTimeout = (f, ms) => ms === 20000 ? 0 : set(f, ms); }";
+  // and the document never comes. Here 1,000 turns of until() are the limit, 17 to 19 s on a free machine:
+  // a file that keeps the engine busy for the 20 s of the page is broken.
+  const patient = "; longest = 15000; { const set = window.setTimeout; window.setTimeout = (f, ms) => ms === 20000 ? 0 : set(f, ms); }";
   async function attacks(walls) {
     const jobs = hostile.files(site.other), sum = { ran: [], left: [], broken: [], leaks: 0 }, from = site.leaks.length;
     await Promise.all(Array.from({ length: 5 }, async () => {
