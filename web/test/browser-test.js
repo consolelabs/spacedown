@@ -329,6 +329,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     check("Option C: 390px 1-row capsule, auto-hide on scroll, A-/A+, appearance, TOC and scroll-spy",
       !r.afterText && r.open1 && r.oneRow && r.hiddenOnScroll && r.sz1 > r.sz0 && r.sz2 === r.sz0 && r.keptSize === "20" && r.dataSize === "20" &&
       r.ap1 === "light" && r.ap2 === "dark" && r.bg1 !== r.bg2 && r.tocOpen && r.tocCount >= 60 && r.tocClosed && /Part 5/.test(r.stripAfterJump) && /%/.test(r.stripAtScroll), r);
+    await require("./toc-check.js").web(t, check);
     await t.done("optionC");
   }
 

@@ -373,9 +373,11 @@ self.spacedown = (function () {
       failed: function (d, why) {
         say(doc.name + ({ slow: " takes very long to open.", large: " is too large to show." }[why] || " cannot be opened now."), "");
       },
-      kept: function () {
+      kept: function (changed) {
         open.openedAtScroll = dialog.scrollTop;
         open.openedTime = performance.now();
+        if (changed) refreshDoc();
+        else updateProgress();
       }
     });
     setLook(prefs.look);
@@ -441,7 +443,8 @@ self.spacedown = (function () {
         if (Math.abs(dialog.scrollTop - open.openedAtScroll) > 12) tools(false);
       }
     }, { passive: true });
-    addEventListener("resize", scheduleProgress, { passive: true });
+    open.onResize = scheduleProgress;
+    addEventListener("resize", open.onResize, { passive: true });
     root.addEventListener("pointerdown", function (e) { open.downX = e.clientX; open.downY = e.clientY; }, true);
     root.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
@@ -526,6 +529,8 @@ self.spacedown = (function () {
     if (!open) return;
     now = null;
     clearTimeout(open.flashTimer);
+    removeEventListener("resize", open.onResize);
+    if (open.progressFrame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(open.progressFrame);
     open.page.close();
     open.watch.disconnect();
     document.removeEventListener("toggle", open.above, true);
@@ -550,9 +555,13 @@ self.spacedown = (function () {
   function shut() { return self.origin === "null" && location.protocol !== "file:"; }
   function copyText(text, notify) {
     if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      navigator.clipboard.writeText(text).then(function () { if (notify) notify("Copied .md"); }, function () {});
+      navigator.clipboard.writeText(text).then(
+        function () { if (notify) notify("Copied .md"); },
+        function () { if (notify) notify("Cannot save .md"); }
+      );
       return true;
     }
+    if (notify) notify("Cannot save .md");
     return false;
   }
   function save(file, notify) {

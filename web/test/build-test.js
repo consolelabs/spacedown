@@ -62,6 +62,10 @@ check("app.js defines 4 looks, 14-24px size, appearance, 230 wpm, TOC, and guard
   /behavior: isEink\(\) \? "instant" : "auto"/.test(appJs) &&
   /e\.key === "j"/.test(appJs) && /e\.key === "k"/.test(appJs) && /e\.key === "t"/.test(appJs) && /e\.key === "\["/.test(appJs) && /e\.key === "o"/.test(appJs) && /e\.key === "Escape"/.test(appJs) &&
   /isEditable\(e\.target\)/.test(appJs));
+check("app.js uses textContent and never innerHTML for TOC or strip",
+  !/\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/.test(appJs) &&
+  /b\.textContent = item\.text/.test(appJs) &&
+  /secEl\.textContent = tocHeadings\[idx\]\.text/.test(appJs));
 check("shell.css styles size 14..24px, safe-area strip, Quattro E-ink buttons, and no --ql-raised",
   !/Georgia/.test(shellCss) && !/--ql-raised/.test(shellCss) &&
   /\[data-to="eink-paper"\][^}]*Spacedown Quattro/.test(shellCss) &&
@@ -141,5 +145,31 @@ check("links to the web keep noopener, and only look/appearance/size/caches are 
   `app=${appStorage} sw=${swStorage}`);
 check("the page itself drops what may never be there", /querySelectorAll\("script, style, meta, base, link, form, iframe, frame, frameset, object, embed/.test(docJs));
 
-console.log(bad ? `web build: ${bad} of ${n} FAILED` : `web build: all ${n} passed (first visit ${Math.round(first / 1000)} KB, ${without} dangers with the cleaning off, 0 with it)`);
-process.exitCode = bad ? 1 : 0;
+(async () => {
+  const runSw = async (scope, navs) => {
+    const store = new Map(), h = {}, res = (body) => ({ ok: true, body, clone: () => res(body) });
+    let online = true, body = "";
+    const self = { location: new URL(scope), registration: { scope }, URL, addEventListener: (k, f) => { h[k] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} },
+      caches: { open: async () => ({ put: async (k, v) => { store.set(k, v); } }), match: async (k) => store.get(typeof k === "string" ? k : k.url), keys: async () => [], delete: async () => true },
+      fetch: async () => { if (!online) throw new Error("offline"); return res(body); } };
+    vm.runInContext(swJs, vm.createContext(Object.assign(self, { self })));
+    return navs(async (url, text, isOnline = true) => {
+      online = isOnline; body = text || ""; let p = null;
+      h.fetch({ request: { method: "GET", url, mode: "navigate" }, respondWith: (x) => { p = x; } });
+      const ans = p ? { hit: true, body: (await p)?.body } : { hit: false, body: null };
+      await new Promise((r) => setImmediate(r)); return ans;
+    });
+  };
+  const r1 = await runSw("https://spacedown.app/read/", async (nav) => {
+    await nav("https://spacedown.app/read/", "READER"); const lic = await nav("https://spacedown.app/read/licenses.txt", "LICENSES");
+    const off1 = await nav("https://spacedown.app/read/", "", false); await nav("https://spacedown.app/read/index.html", "READER2");
+    return [lic.hit, off1.body, (await nav("https://spacedown.app/read/", "", false)).body].join();
+  });
+  const r2 = await runSw("https://spacedown.app/", async (nav) => {
+    await nav("https://spacedown.app/", "ROOT"); const lic = await nav("https://spacedown.app/licenses.txt", "LICENSES");
+    return [lic.hit, (await nav("https://spacedown.app/", "", false)).body].join();
+  });
+  check("sw.js caches only scope root navigations and never overwrites ./ with licenses.txt", r1 === "false,READER,READER2" && r2 === "false,ROOT", `${r1}|${r2}`);
+  console.log(bad ? `web build: ${bad} of ${n} FAILED` : `web build: all ${n} passed (first visit ${Math.round(first / 1000)} KB, ${without} dangers with the cleaning off, 0 with it)`);
+  process.exitCode = bad ? 1 : 0;
+})();

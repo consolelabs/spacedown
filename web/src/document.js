@@ -92,7 +92,10 @@ window.SpacedownDocument = function (end, host) {
   function show(page, doc, stay) {
     var fresh = build(page, doc), heading;
     if (stay && doc === standing && sameShape(fresh.blocks)) {
-      return keepPlace(function () { sheet.replaceSync(fresh.css); exchange(fresh.blocks); });
+      var changed = false;
+      keepPlace(function () { sheet.replaceSync(fresh.css); changed = exchange(fresh.blocks); }, true);
+      if (host.kept) host.kept(changed);
+      return;
     }
     clear();
     blocks = fresh.blocks; standing = doc;
@@ -114,12 +117,14 @@ window.SpacedownDocument = function (end, host) {
     return fresh.length === blocks.length && fresh.every(function (b, i) { return b.childElementCount === blocks[i].childElementCount; });
   }
   function exchange(fresh) {
+    var changed = false;
     fresh.forEach(function (b, i) {
       [].slice.call(b.children).forEach(function (child, k) {
         var old = blocks[i].children[k];
-        if (!old.isEqualNode(child)) old.replaceWith(child);
+        if (!old.isEqualNode(child)) { old.replaceWith(child); changed = true; }
       });
     });
+    return changed;
   }
 
   function build(page, doc) {
@@ -238,7 +243,7 @@ window.SpacedownDocument = function (end, host) {
 
   // ---- Place ----
   // The passage at the top of the window stays there while the page around it changes.
-  function keepPlace(change) {
+  function keepPlace(change, quiet) {
     var held = null, y, block, child;
     for (y = 4; !held && scroller.scrollTop > 40 && y < innerHeight; y += 12) {
       held = root.elementFromPoint(innerWidth / 2, y);
@@ -252,7 +257,7 @@ window.SpacedownDocument = function (end, host) {
     change();
     if (!held.isConnected) { held = blocks[block].children[child]; }
     if (held) scroller.scrollTop += held.getBoundingClientRect().top - y;
-    if (host.kept) host.kept();
+    if (!quiet && host.kept) host.kept(false);
   }
 
   return {

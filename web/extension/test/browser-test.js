@@ -272,6 +272,7 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   await again.close();
   await b.background("chrome.storage.local.clear()");
 });
+require("../../test/toc-check.js").ext(test, assert, LINE);
 test("a page that keeps Defuddle to itself: one sentence", async (b, s) => {
   const p = await b.open(s.url + "/exports"); await p.press();
   assert.match(await b.said(/cannot|No article/), /^Spacedown cannot read this page/);

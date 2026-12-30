@@ -122,3 +122,48 @@ node web/extension/test/browser-test.js
 
 - Real iPhone/iPad Safari Web Extension device verification (font loading in closed shadow DOM, `navigator.share` sheet, safe-area inset sizing) happens in the next iOS packaging step.
 - Real touch hardware swipe feel and standalone iOS home-screen PWA install flow were not exercised on a physical iPhone.
+
+## PR #151 review fixes (Notes 1, 2, 5, 6, 7)
+
+Fixed dead TOC entries after look or appearance exchanges on both `scroll > 40px` and `scroll <= 40px` paths (`document.js` `kept(changed)`, `app.js`, `page.js`), restricted `sw.js` navigation caching to the scope root and `index.html`, added a static TOC/strip `innerHTML` check (`web/test/build-test.js`), added `"Cannot save .md"` feedback on iOS when share and clipboard both fail or are absent (`page.js`), and removed the `window` `resize` listener plus pending rAF on reader teardown (`page.js`). New Note 1 browser checks live in `web/test/toc-check.js` so `browser-test.js` files stay under the 40 KB engine-copy cap.
+
+### Green run
+
+```
+Command: node web/test/build-test.js
+Exit: 0
+Output: web build: all 62 passed (first visit 224 KB, 47 dangers with the cleaning off, 0 with it)
+Verdict: PASS
+Command: node web/extension/test/build-test.js
+Exit: 0
+Output: extension build: 14 passed
+Verdict: PASS
+Command: node web/extension/build.js --safari /tmp/sd-safari-review
+Exit: 0
+Output: min_chrome: false bg: {"scripts":["engine.js","worker.js","background.js"],"persistent":false} imports: false
+Verdict: PASS
+Command: bash scripts/tests.sh --static
+Exit: 0
+Output: tests: 8 parts, 0 failed
+Verdict: PASS
+Command: node web/test/browser-test.js (inside spacedown1 VM)
+Exit: 0
+Output: web page: all 84 passed
+Verdict: PASS
+Command: node web/extension/test/browser-test.js (inside spacedown1 VM)
+Exit: 0
+Output: extension browser: 23 passed, 0 failed, 66 s
+Verdict: PASS
+```
+
+### Negative control
+
+```
+Note 1 (in ~/s17/negctl inside spacedown1): if (changed) refreshDoc(); -> if (false) refreshDoc(); in web/src/app.js
+Exit: 1 | Output: FAIL  Option C: TOC entries stay live after look and appearance switches: {"topStrip":true,"after5":{"y":0,"strip":false,"active":true},"after0":{"y":2000,"strip":false,"active":true}} | web page: 1 of 84 FAILED | Verdict: RED, as expected
+Note 2 (in /tmp scratch copy): remove url.pathname !== scopePath guard in web/src/sw.js
+Exit: 1 | Output: FAIL  sw.js caches only scope root navigations and never overwrites ./ with licenses.txt: true,LICENSES,READER2|true,LICENSES | web build: 1 of 62 FAILED | Verdict: RED, as expected
+Note 5 (in /tmp scratch copy): b.textContent = item.text; -> b.innerHTML = item.text; in web/src/app.js
+Exit: 1 | Output: FAIL  app.js uses textContent and never innerHTML for TOC or strip | web build: 1 of 62 FAILED | Verdict: RED, as expected
+Restored /tmp scratch copy: node web/test/build-test.js -> Exit: 0 | web build: all 62 passed
+```
