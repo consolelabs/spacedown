@@ -15,3 +15,4 @@ Each line is one lesson that cost time once. Read the note before you do the wor
 - [A covered window stands still](covered-window-stands-still.md): a tab left open by a browser test hides the next window, and its timers come seconds late; close every tab, and let no page wait for a timer alone.
 - [A press before the first paint is refused](press-before-paint.md): Chrome lets an extension in only once the tab shows the page, and never makes up for it; ask for a new press, and wait for the paint in tests.
 - [The room of a scroll bar stays](scroll-bar-room-stays.md): `scrollbar-gutter` holds with hidden bars and Chrome leaves it out of `100vw`; run the browser tests with the bar set to Always too.
+- [Comparing with the live site](compare-with-live-site.md): the edge keeps old headers, `email_off` comments go, and pictures scale anew at each shot; none of it is a fault of the build.

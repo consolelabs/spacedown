@@ -91,6 +91,8 @@ filter true true "documentation only, run by hand" EVENT=workflow_dispatch
 echo b >"$R/README.md" && g commit -q -am readme
 filter true true "README.md is not documentation: a test reads it"
 filter true false "code in a pull request from this repo" OWN_PR=true
+mkdir "$R/site" && echo a >"$R/site/pages.js" && g add -A && g commit -q -m site
+filter true true "site/ is not documentation: it has a build and a test"
 g mv bin/spacedown docs/old/spacedown && g commit -q -m move
 filter true true "code moved into docs/"
 

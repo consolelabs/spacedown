@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// build-test.js: the built website: every live address is there, no address leads nowhere, the
+// headers, the mail field and the share pictures. No browser.
+const fs = require("fs"), os = require("os"), path = require("path"), crypto = require("crypto");
+const { build } = require("../build.js"), { headersFor } = require("../../web/test/serve.js");
+
+let n = 0, bad = 0;
+function check(name, ok, note) { n++; if (!ok) bad++; if (!ok || process.env.VERBOSE) console.log(`${ok ? "ok  " : "FAIL"}  ${name}${ok || note === undefined ? "" : ": " + note}`); }
+
+const root = path.join(__dirname, "..", ".."), out = fs.mkdtempSync(path.join(os.tmpdir(), "sd-site-"));
+process.on("exit", () => fs.rmSync(out, { recursive: true, force: true }));
+fs.writeFileSync(path.join(out, "old.html"), "from an older build");
+build(out);
+const files = fs.readdirSync(out, { recursive: true }).filter((f) => fs.statSync(path.join(out, f)).isFile());
+const read = (f) => fs.readFileSync(path.join(out, f), "utf8"), all = (s, re) => [...s.matchAll(re)].map((m) => m[1]);
+// The file behind an address of the site. Cloudflare serves 404.html for an address that is not there.
+const fileOf = (address) => { const f = decodeURIComponent(address.replace(/[?#].*/, "")).slice(1); return f === "" || f.endsWith("/") ? f + "index.html" : f; };
+
+// ---- Every address the live site answered on 2026-12-30. People, the apps and the App Store hold
+// links to them: add a line for a new page, and take one off only with a maintainer's yes ----
+const LIVE = `/ /support/ /contribute/ /privacy/ /read/ /404.html /robots.txt /sitemap.xml /site.css
+  /img/appstore.svg /img/blurred.webp /img/favicon.png /img/finder.webp /img/hacker-bar.webp /img/hidden-bar.webp /img/mini-host.webp
+  /img/og.jpg /img/panel-magazine.webp /img/preview.webp /img/read.jpg /img/spacedown.webp
+  /read/app.js /read/document.js /read/engine.js /read/icon.png /read/licenses.txt /read/manifest.webmanifest /read/page.css
+  /read/pele.js /read/shell.css /read/sw.js /read/touch-icon.png /read/worker.js`.split(/\s+/);
+for (const a of LIVE) check(`${a} is in the build`, files.includes(fileOf(a)));
+const fonts = (dir) => files.filter((f) => f.startsWith(dir) && f.endsWith(".woff2")).length;
+check("/read/ has its 12 text fonts and 20 math fonts", fonts("read/fonts/") === 12 && fonts("read/katex/") === 20, `${fonts("read/fonts/")} and ${fonts("read/katex/")}`);
+check("nothing of an older build stays", !files.includes("old.html"));
+
+// ---- Links, from the pages, the app and the App Store listing ----
+const pages = files.filter((f) => f.endsWith(".html") && !f.startsWith("read/"));
+const leads = (address) => files.includes(fileOf(address)) && (!address.includes("#") || read(fileOf(address)).includes(` id="${address.split("#")[1]}"`));
+for (const f of pages) {
+  const own = `/${f.replace(/index\.html$/, "")}`, lost = all(read(f), /\s(?:href|src|action)="([^"]*)"/g).filter((u) => !/^(https:|mailto:)/.test(u)).filter((u) => !leads(u.startsWith("#") ? own + u : u));
+  check(`${f}: every link, picture and #place is there`, lost.length === 0, lost.join(" "));
+}
+for (const f of ["docs/app-store/metadata.json", "integrations/safari/SpacedownDrop/SpacedownDrop/PreviewHelp.swift", "README.md"]) {
+  const named = all(fs.readFileSync(path.join(root, f), "utf8"), /https:\/\/spacedown\.console\.so([^\s"'`)\]>]*)/g);
+  check(`${f}: every address of the site it names is in the build`, named.every((u) => leads(u || "/")), named.join(" "));
+}
+
+// ---- Headers: one value each, no script and no other host outside /read/ ----
+const rules = read("_headers"), STRICT = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action https://letters.console.so";
+for (const f of files.filter((f) => f !== "_headers")) {
+  const got = headersFor(rules, `/${f.replace(/index\.html$/, "")}`), policy = got["content-security-policy"], inRead = f.startsWith("read/");
+  const right = inRead ? /^default-src 'none'; script-src 'self'/.test(policy) && !/letters|unsafe/.test(policy) : policy === STRICT;
+  if (!right || got["x-content-type-options"] !== "nosniff" || got["referrer-policy"] !== (inRead ? "no-referrer" : "strict-origin-when-cross-origin")) check(`${f}: its headers`, false, JSON.stringify(got));
+}
+check("pictures are kept for a day", headersFor(rules, "/img/og.jpg")["cache-control"] === "public, max-age=86400");
+for (const f of pages) {
+  const html = read(f);
+  check(`${f}: no script, no inline style, nothing from another host`, !/<script|<style|\sstyle\s*=|\son\w+\s*=|javascript:/i.test(html) && all(html, /(?:\ssrc|<link rel="(?:icon|stylesheet)" href)="([^"]*)"/g).every((u) => /^\/(?!\/)/.test(u)));
+  check(`${f}: Cloudflare leaves the mail links alone`, !/mailto:|\w@\w/.test(html.replace(/<!--email_off-->.*?<!--\/email_off-->/g, "")));
+}
+check("site.css loads nothing", !/@import|url\(|https?:/i.test(read("site.css")));
+
+// ---- The mail field: only on the home page, and the list knows this site by its host name ----
+const home = read("index.html");
+check("only the home page has a form", pages.filter((f) => read(f).includes("<form")).join() === "index.html");
+check("the mail field sends what the list expects", home.includes('<form class="card tell" method="post" action="https://letters.console.so/join">') && home.includes('<input type="hidden" name="site" value="spacedown.console.so">') &&
+  home.includes('<input name="leave_empty" tabindex="-1" autocomplete="off">') && /<input id="tell-mail" type="email" name="mail" [^>]*required><button>/.test(home));
+const privacy = read("privacy/index.html");
+check("the privacy page tells about the mail list", /<h2>The mail list<\/h2>.*https:\/\/letters\.console\.so\/privacy/.test(privacy));
+check("the privacy page has the sentence the Chrome Web Store asks for", privacy.includes("follows the Chrome Web Store User Data Policy, including the Limited Use requirements."));
+
+// ---- What search engines and other sites show ----
+const ORIGIN = "https://spacedown.console.so";
+for (const f of [...pages, "read/index.html"]) {
+  const html = read(f), jpg = f.startsWith("read/") ? "img/read.jpg" : "img/og.jpg", bytes = fs.readFileSync(path.join(out, jpg));
+  const mark = crypto.createHash("md5").update(bytes).digest("hex").slice(0, 8);
+  check(`${f}: one picture to share, with the mark of its content, under the 600 KB of WhatsApp`, all(html, /<meta property="og:image" content="([^"]*)">/g).join() === `${ORIGIN}/${jpg}?v=${mark}` && bytes.length < 600000);
+  check(`${f}: its own address`, all(html, /<meta property="og:url" content="([^"]*)">/g).join() === `${ORIGIN}/${f.replace(/(index)?\.html$/, "")}`);
+}
+check("every page has a title of its own", new Set(pages.map((f) => all(read(f), /<title>(.+?)<\/title>/g)[0])).size === pages.length);
+check("the sitemap lists every page but the 404", all(read("sitemap.xml"), /<loc>([^<]+)<\/loc>/g).sort().join() === pages.filter((f) => f !== "404.html").map((f) => all(read(f), /<link rel="canonical" href="([^"]+)">/g)[0]).sort().join());
+
+console.log(bad ? `site build: ${bad} of ${n} failed` : `site build: all ${n} passed`);
+process.exit(bad ? 1 : 0);

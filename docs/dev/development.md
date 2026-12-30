@@ -67,7 +67,7 @@ web/                              the page that opens a Markdown file in the bro
   extension/                      the browser extension built on it: one press turns the tab into a page (web/extension/README.md)
 scripts/                          build helpers, release, screenshots, store listing
 tests/                            smoke.sh, unit tests, fixtures (fixture/, fixtures/)
-site/                             the landing page
+site/                             the website: words, look, pictures, and the build that joins it with web/ (site/README.md)
 docs/                             this documentation (index: docs/README.md)
 ```
 

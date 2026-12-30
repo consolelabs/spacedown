@@ -28,6 +28,7 @@ bash scripts/tests.sh --app      # the app build and its size budget
 | Menu bar | `bash tests/app-menu-test.sh` | Every menu of the app with its order, shortcuts and actions, no title that says SpacedownDrop, nothing left of the windows before 1.7, which tab each start and menu item opens, and no window without Dock icon and menu bar, also when a person opens the app during the Service. Opens no window, leaves the clipboard alone | yes |
 | Web page | `node web/test/build-test.js`, `node web/test/browser-test.js` | The built folder of `web/`: policy, addresses, licenses, size and twelve hostile files; then the page itself in a headless Chrome, rule by rule, with the hostile files under every set of walls. The second one needs a browser and skips without | yes |
 | Browser extension | `node web/extension/test/build-test.js`, `node web/extension/test/browser-test.js` | The built folder of `web/extension/`: three permissions and no site, the engine as background script, Defuddle with its hash. Then the extension in a headless browser with an empty profile: raw files, articles, saving, paper, going back, lost presses, and hostile files and articles with each wall down. The second one needs a browser and skips without | yes |
+| Website | `node site/test/build-test.js` | The built folder of `site/`: every live address is there, every link of the pages, the app and the App Store listing leads somewhere, headers, mail field, share pictures. No browser | yes |
 | highlight.js | `node tests/hljs-bundle-test.js` | The custom highlight.js build knows every language the preview promises and stays small | yes |
 | Render core | `node integrations/safari/quick-look/test-render.js` (and `test-contract.js`, `test-boxdraw.js`, `test-xray.js`, `test-present.js`, `test-look.js`, `test-reading-off.js`, `test-speed.js`, `test-marks.js`, `test-mdx.js`, `test-diagrams.js`, `test-abbr.js`, `test-bars.js`) | One part of the render core, fast; the smoke suite runs all of them | through smoke |
 | Preview host | `bash integrations/safari/quick-look/test-host.sh` | The two hosts of the core without a panel: the Swift side of the preview (facts, picture states, window height, what it remembers) and the facts of the browser page (needs `swiftc`, skips without) | through smoke |
@@ -90,7 +91,7 @@ Who runs the Mac checks (`scripts/ci-summary.sh` decides, `scripts/test-ci-summa
  main after a merge, by hand ──────► the hosted Mac jobs, with the Intel one
 ```
 
-Documentation here is `docs/`, `site/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `LICENSE` and the issue and PR templates. `README.md` is not: the MCP test reads it.
+Documentation here is `docs/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `LICENSE` and the issue and PR templates. `README.md` is not: the MCP test reads it. Neither is `site/`: it has a build and a test.
 
 The status counts only on the exact head of the PR, only from a person who may write to this repo, and only the newest one. A push needs a new run. The head must contain the newest `main`; the script stops otherwise. `CI summary` is red until it is there; `mac-check.sh` starts it again.
 

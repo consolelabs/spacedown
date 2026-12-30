@@ -28,8 +28,8 @@ xcuserdata/
 # Python bytecode.
 __pycache__/
 
-# The landing site pages are source, not render output.
-!site/*.html
+# The website: its source is tracked, its build is not.
+site/dist/
 
 # Agent worktrees and personal agent settings.
 .claude/worktrees/
