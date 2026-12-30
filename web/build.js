@@ -115,7 +115,7 @@ function build(out, at = "/read/", { marks = true } = {}) {
 
   write("engine.js", engine());
   write("pele.js", read(CORE + "pele.global.js"));
-  for (const [file, icon] of [["icon.png", "favicon-32.png"], ["touch-icon.png", "apple-touch-icon.png"]]) fs.copyFileSync(path.join(ROOT, "site/assets", icon), path.join(dir, file));
+  for (const [file, icon] of [["icon.png", "extension/icons/icon_32.png"], ["touch-icon.png", "src/touch-icon.png"]]) fs.copyFileSync(path.join(__dirname, icon), path.join(dir, file));
   write("page.css", pageCss());
   for (const file of ["app.js", "document.js", "worker.js", "shell.css", "manifest.webmanifest"]) write(file, read("web/src/" + file));
   write("index.html", read("web/src/index.html").replace("<!-- styles -->", '<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="shell.css">'));

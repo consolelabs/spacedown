@@ -1,6 +1,6 @@
 // serve.js: the built page on this machine, with the headers the live site will give it.
 //
-//   node web/test/serve.js <out> [port]     look at the page yourself
+//   node web/test/serve.js <out> [port]     look at the page yourself, or at the whole website: site/dist
 //
 // The address says which walls stand, so a test can take one down without a switch in the page:
 //   /read/        all of them        /raw/read/    the cleaning is off
@@ -10,7 +10,7 @@
 // A second port plays "another host". Every request it gets is a leak.
 const fs = require("fs"), http = require("http"), path = require("path");
 
-const TYPES = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript; charset=utf-8", txt: "text/plain; charset=utf-8", woff2: "font/woff2", png: "image/png", webmanifest: "application/manifest+json" };
+const TYPES = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript; charset=utf-8", txt: "text/plain; charset=utf-8", woff2: "font/woff2", png: "image/png", jpg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", xml: "application/xml", webmanifest: "application/manifest+json" };
 // The live site forbids scripts on every page with this block, and /read/ comes after it.
 const SITE = `/*
   Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'
@@ -38,13 +38,14 @@ function headersFor(text, address) {
 }
 
 async function serve(out, port) {
-  const rules = SITE + fs.readFileSync(path.join(out, "_headers"), "utf8");
+  // The build of the whole website (site/build.js) brings that block, and more than /read/.
+  const own = fs.readFileSync(path.join(out, "_headers"), "utf8"), whole = own.startsWith("/*\n"), rules = whole ? own : SITE + own;
   const asked = [], leaks = [];
   const listen = (answer, at) => new Promise((ok) => { const s = http.createServer(answer).listen(at || 0, "127.0.0.1", () => ok(s)); });
   const site = await listen((q, a) => {
     const [, walls, visitor, address] = /^(?:\/(raw|bare|none|small))?(?:\/(\d+))?(\/.*)$/.exec(q.url.replace(/[?#].*/, "")) || [0, 0, 0, "/"], file = path.join(out, address.endsWith("/") ? address + "index.html" : address);
     asked.push({ id: visitor, url: address });
-    if (!file.startsWith(path.join(out, "read")) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { a.writeHead(404); return a.end(); }
+    if (!file.startsWith(path.join(out, whole ? "" : "read")) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { a.writeHead(404); return a.end(); }
     const headers = { ...headersFor(rules, address), "content-type": TYPES[path.extname(file).slice(1)] || "application/octet-stream",
       "cache-control": /\.(js|css)$/.test(address) ? "public, max-age=14400, must-revalidate" : "no-store" }; // as the live site: its zone keeps scripts for 4 hours
     if (walls === "bare" || walls === "none") delete headers["content-security-policy"];

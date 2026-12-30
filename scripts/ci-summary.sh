@@ -37,8 +37,8 @@ if [ "${1-}" = --changed ]; then
         code=true
     else
         while IFS= read -r f; do
-            case "$f" in # README.md is not here: the MCP test reads it
-            "" | docs/* | site/* | AGENTS.md | CLAUDE.md | CONTRIBUTING.md | LICENSE | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) ;;
+            case "$f" in # not here: README.md, the MCP test reads it, and site/, it has a build and a test
+            "" | docs/* | AGENTS.md | CLAUDE.md | CONTRIBUTING.md | LICENSE | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) ;;
             *) code=true ;;
             esac
         done <<<"$files"
