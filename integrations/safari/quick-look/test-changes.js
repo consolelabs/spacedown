@@ -408,7 +408,7 @@ async function panelTest() {
   const log = await browse(browser, dir, "panel.html"), narrow = await browse(browser, dir, "panel.html", 500);
   cleanUp(dir);
   check("in a narrow window each bar is 18 out too", !!narrow && Object.values(narrow).every((one) => one.bars.length === 10 && one.bars.every((b) => Math.abs(b.out + 18) < 0.6)), narrow && JSON.stringify(narrow.ia.bars.map((b) => [b.tag, b.out, b.cut])));
-  check("the browser measured seven themes", !!log && Object.keys(log).length === 7);
+  check("the browser measured eight themes", !!log && Object.keys(log).length === 8);
   if (!log) return;
   for (const [theme, one] of Object.entries(log)) {
     check(theme + ": every bar is 3 wide, 18 out from the text column or a full table at any depth, as high as its passage, not cut off",
