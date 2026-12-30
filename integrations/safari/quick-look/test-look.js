@@ -159,6 +159,8 @@ check("E-ink: nothing moves, and only there", ["", " *", " *::before", " :not(.s
   value(eink(" .sd-ab::after"), "animation-duration") === "0s !important" && themes.filter((r) => /transition: none|animation/.test(r[1])).every((r) => r[0].includes(EINK)));
 check("E-ink: pictures and diagrams are grey in every view", [" img", " .sd-diagram img"].every((s) => /filter: grayscale\(1\)[^;]*!important/.test(eink(s)) &&
   /filter: grayscale\(1\)[^;]*!important/.test(eink(AUTO + s, DARK)) && !/invert/.test(settings)));
+check("E-ink: the frame of a diagram is as wide as the column at least, the picture keeps its own width", /width: max\(100%, var\(--sd-w\)\); margin-left: calc\(50% - max\(100%, var\(--sd-w\)\) \/ 2\)/.test(eink(" .sd-draw")) &&
+  eink(" .sd-diagram label:not(:has(> input:checked)) img") === "width: var(--sd-w); margin: 0 auto;");
 check("E-ink: the first face has every letter of Vietnamese", /^Georgia,/.test(value(theme("eink"), "--ql-body-font")) && !/Iowan/.test(value(theme("eink"), "--ql-body-font")));
 check("E-ink: the text of a quote and of a callout starts where changes.js counts, 1.15em and 2px", eink(" blockquote").includes("border-left: 1px solid var(--ql-head-rule); padding-left: calc(1.15em + 1px)") &&
   /border-left: 3px solid var\(--ql-ink\); padding: .85em 1.15em .9em calc\(1.15em - 1px\)/.test(eink(" blockquote.sd-callout")));
