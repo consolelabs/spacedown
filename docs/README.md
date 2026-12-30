@@ -9,7 +9,7 @@ The root [README.md](../README.md) is the product page: what the app shows and h
 | [dev/](dev/) | Contributors and agents | How to build, test and release |
 | [decisions/](decisions/) | Maintainers and contributors | Decision records (ADRs): what was decided, why, and what was ruled out. Numbered, one per decision |
 | [implementation-notes/](implementation-notes/) | Maintainers | Per-change notes: only what differed from the brief |
-| [verification/](verification/) | Anyone tracing a change | Proof files, one per PR. Dated records: add, never rewrite |
+| [verification/](verification/) | Anyone tracing a change | How to write a proof, and the old proof files. New proofs stand in the PR text |
 | [implementation-notes/](implementation-notes/) | Maintainers and contributors | Per change: the decisions the brief did not make, tradeoffs, open questions |
 | [product/](product/) | Users | The guide to the command line tool |
 | [team/](team/) | Maintainers | How to release, and who owns each script |
