@@ -290,12 +290,12 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
       nav.removeAttribute("data-open"); return out`;
     // Before the row opens: its first Aa is set in Quattro.
     await again.run(`$(".sd-w-look[data-to=eink]").click(); await settled()`);
-    check("E-ink loads no font of ours for the text", !/fonts\//.test(again.asked()), again.asked());
+    check("E-ink loads Quattro for the text", /fonts\/quattro-latin/.test(again.asked()), again.asked());
     r = [await again.run(inks)];
     await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
     r.push(await again.run(inks));
-    check("E-ink on a phone: its colours and selection, nothing moves, one row", r[0] === "rgb(232, 233, 228); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(240, 240, 234); none; Georgia; true; true; true; true" &&
-      r[1] === "rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; Georgia; true; true; true; true", r);
+    check("E-ink on a phone: its colours and selection, nothing moves, one row", r[0] === "rgb(232, 233, 228); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(240, 240, 234); none; \"Spacedown Quattro\"; true; true; true; true" &&
+      r[1] === "rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; \"Spacedown Quattro\"; true; true; true; true", r);
     await again.done("Magazine"); await t.done("looks");
     t = await visit();
     await t.run("await give(file('v.md', '# Plain\\n\\nWords.'))");

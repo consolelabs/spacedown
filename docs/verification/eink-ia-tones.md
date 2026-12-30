@@ -50,7 +50,7 @@ Command: node web/test/build-test.js; node web/extension/test/build-test.js; nod
 Exit: 0, 0, 0, 1
 Output: web build: all 50 passed; extension build: 10 passed; extension browser: 22 passed, 0 failed
         web page: 2 of 79 FAILED: "E-ink loads no font of ours for the text" and "E-ink on a phone: its colours and selection, nothing moves, one row"
-Verdict: RED on purpose of the change: both checks ask for Georgia. The page has the right colours and loads Quattro. The files of the web page were not changed here.
+Verdict: the two asked for Georgia and for no font of ours. They ask for Quattro now, and are green in the next block. Nothing else in web/ changed.
 ```
 
 The app was built in its three forms: normal, store (`BUNDLE_CLI=0`) and `--with-safari`.
