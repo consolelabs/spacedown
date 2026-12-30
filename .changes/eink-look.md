@@ -1,5 +1,1 @@
-- app: two E-ink looks, E-ink Paper on warm paper and E-ink on matte grey: the letters and spacing of Quattro in dark ink, thin lines, and no colour. Links, code, callouts, tables, pictures and diagrams are ink and grey, and nothing fades or slides. In dark both are a soft charcoal.
-- app: Settings, General shows the four looks two by two, in larger pictures.
-- cli: `--font-mode eink-paper` and `--font-mode eink` give a page these looks, and so does `font_mode` of the MCP server.
-- web: the page that reads a Markdown file has the E-ink look behind the three dots.
 - extension: the E-ink look stands beside Quattro and Magazine behind the three dots.

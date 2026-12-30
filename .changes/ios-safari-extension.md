@@ -1,1 +1,0 @@
-- dev: `ios/` builds Spacedown for iPhone and iPad, an offline Markdown reader that carries the Safari extension. `bash ios/scripts/build-ios.sh --check` builds it. Not in the App Store yet.

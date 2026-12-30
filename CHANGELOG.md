@@ -8,6 +8,22 @@ Spacedown is AGPL-3.0-only after v1.1.0. Version 1.1.0 and every release before 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
+### Added
+
+- Two E-ink looks: E-ink Paper on warm paper, and E-ink on matte grey. They have the letters and the spacing of Quattro in dark ink, thin lines and no colour. Links, code, callouts, tables, pictures and diagrams are ink and grey, and nothing fades or slides. In dark both are a soft charcoal.
+- `spacedown --font-mode eink-paper` and `--font-mode eink` give a page these looks, and so does `font_mode` in the MCP server.
+- The page that reads a file in your browser, [spacedown.console.so/read](https://spacedown.console.so/read/), has all four looks and new controls for a phone: a thin strip at the bottom with your place, the time left and the section, and one button for the look, the text size, light or dark, the outline and Open. It also works offline after the first visit, and it has keys: `j`, `k`, `t`, `[`, `o` and Escape.
+
+### Changed
+
+- Settings, General, shows the four looks two by two, in larger pictures.
+
+### Fixed
+
+- The controls of the page in your browser no longer scroll away on a narrow window.
+
 ## [1.7.0] - 2026-12-28
 
 ### Changed
@@ -202,7 +218,8 @@ This version also brings everything under 1.2.0 below, which was not released on
 
 This release and every release before it are MIT licensed.
 
-[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/consolelabs/spacedown/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/consolelabs/spacedown/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/consolelabs/spacedown/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/consolelabs/spacedown/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/consolelabs/spacedown/compare/v1.4.1...v1.5.0
