@@ -45,6 +45,13 @@ jobs:
       - name: Install Wrangler
         run: npm ci --prefix site/deploy --ignore-scripts --no-audit --no-fund
 
+      - name: Name the live version, for the way back
+        id: live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node site/deploy/live.js
+
       # The upload replaces the live version in one step at its end. When it fails, the live pages stay.
       - name: Upload
         env:
@@ -52,6 +59,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
         run: site/deploy/node_modules/.bin/wrangler pages deploy site/dist --project-name spacedown --branch main
+
+      # Asked after a red upload too, because the exit code of Wrangler does not settle it: it can be 0
+      # although the upload failed. What this step says decides about the way back (site/README.md).
+      - name: Is the new version live?
+        if: ${{ !cancelled() && steps.live.outputs.before != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BEFORE: ${{ steps.live.outputs.before }}
+        run: node site/deploy/live.js "$BEFORE" "$GITHUB_SHA"
 
       # Red here means the new version is live and something is wrong with it: site/README.md, "The way back".
       - name: Check every live address and its headers
