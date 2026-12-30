@@ -33,6 +33,8 @@ gh workflow run site-deploy.yml --ref main
 
 To look at a build before that, a maintainer uploads it by hand with `--branch <any name but main>`. That makes a preview at `https://<name>.spacedown.pages.dev`, which tells search engines to stay away. `node site/check.js <its address>` checks it the same way.
 
+`site/deploy/` holds the version of Wrangler and a lockfile for all it brings: that code runs next to the key. For a newer one, change the version in `package.json`, run `npm install --prefix site/deploy --package-lock-only --ignore-scripts`, read what changed, and upload a preview with it first.
+
 ### The way back
 
 When the new version is live and wrong, go back to the one before. It takes seconds and needs no build:
