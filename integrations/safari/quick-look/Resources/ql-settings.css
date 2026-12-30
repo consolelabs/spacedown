@@ -325,6 +325,7 @@
    view of reading.js take every filter off. */
 :root[data-sd-theme^="eink"] img { filter: grayscale(1) contrast(1.06) !important; }
 :root[data-sd-theme^="eink"] .sd-diagram img { filter: grayscale(1) !important; }
+:root[data-sd-theme="eink-paper"] .sd-diagram img { filter: grayscale(1) sepia(.1) brightness(.985) !important; }  /* its boxes are warm paper */
 :root[data-sd-theme^="eink"] :is(p > img:only-child, p > .sd-pic:only-child > img, .sd-draw) { border-radius: 0; outline: 1px solid var(--ql-rule); outline-offset: -1px; }
 /* The frame of a diagram is as wide as the column, or as the diagram where that is wider. */
 :root[data-sd-theme^="eink"] .sd-draw { box-sizing: border-box; width: max(100%, var(--sd-w)); margin-left: calc(50% - max(100%, var(--sd-w)) / 2); padding: 10px 0; background: var(--ql-code-bg); }
