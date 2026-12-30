@@ -53,6 +53,13 @@ Output: web build: all 50 passed; extension build: 10 passed; extension browser:
 Verdict: the two asked for Georgia and for no font of ours. They ask for Quattro now, and are green in the next block. Nothing else in web/ changed.
 ```
 
+```
+Command: node web/test/browser-test.js, after the change of the two checks
+Exit: 0
+Output: web page: all 79 passed
+Verdict: PASS
+```
+
 The app was built in its three forms: normal, store (`BUNDLE_CLI=0`) and `--with-safari`.
 
 ```
