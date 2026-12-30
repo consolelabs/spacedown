@@ -1,0 +1,65 @@
+# The iOS app: a Markdown reader that carries the Safari extension of web/extension/.
+# scripts/build-ios.sh writes Spacedown.xcodeproj from this file; the project is not in git.
+name: Spacedown
+options:
+  bundleIdPrefix: dfoundation
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    DEVELOPMENT_TEAM: W777S7V8TN
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: NO
+    # The build phases run node on web/, which lies outside this folder.
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Spacedown:
+    type: application
+    platform: iOS
+    sources: [Spacedown]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dfoundation.spacedown
+        INFOPLIST_FILE: Spacedown/Info.plist
+        PROVISIONING_PROFILE_SPECIFIER: $(APP_PROFILE) # empty, but for --archive
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: SpacedownSafariExtension
+    postBuildScripts:
+      - name: Build the offline reader into the app
+        script: '/bin/bash "$SRCROOT/scripts/build-ios.sh" --embed reader-web'
+        basedOnDependencyAnalysis: false
+  SpacedownSafariExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SpacedownSafariExtension
+      - Spacedown/PrivacyInfo.xcprivacy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dfoundation.spacedown.safari-extension
+        INFOPLIST_FILE: SpacedownSafariExtension/Info.plist
+        PROVISIONING_PROFILE_SPECIFIER: $(EXT_PROFILE)
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: SafariServices.framework
+    postBuildScripts:
+      - name: Build the Safari extension into the bundle
+        script: '/bin/bash "$SRCROOT/scripts/build-ios.sh" --embed safari-extension'
+        basedOnDependencyAnalysis: false
+schemes:
+  Spacedown:
+    build:
+      targets:
+        Spacedown: all
+    archive:
+      config: Release

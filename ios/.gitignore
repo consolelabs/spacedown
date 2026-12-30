@@ -1,0 +1,5 @@
+# Everything here is written by scripts/build-ios.sh.
+Spacedown.xcodeproj/
+Generated/
+build/
+Spacedown/Assets.xcassets/AppIcon.appiconset/*.png
