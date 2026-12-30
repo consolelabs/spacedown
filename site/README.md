@@ -35,7 +35,7 @@ gh workflow run site-deploy.yml --ref main
 
 To look at a build before the merge, a maintainer uploads it by hand with `--branch <any name but main>`. That makes a preview at `https://<name>.spacedown.pages.dev`, which tells search engines to stay away. `node site/check.js <its address>` checks it the same way.
 
-`site/deploy/` holds the version of Wrangler and a lockfile for all it brings: that code runs next to the key. For a newer one, change the version in `package.json`, run `npm install --prefix site/deploy --package-lock-only --ignore-scripts`, read what changed, and upload a preview with it first.
+`site/deploy/` holds the version of Wrangler and a lockfile for all it brings: that code runs next to the key. For a newer one, change the version in `package.json`, run `npm install --prefix site/deploy --package-lock-only --ignore-scripts`, read what changed, and upload a preview with it first. A pull request that changes this folder also gets a check that installs and starts it without the key (`site-deploy-check.yml`).
 
 ### The way back
 
@@ -46,7 +46,7 @@ Read the summary of the run first. It says what is live.
 | "nothing went live" | Nothing to take back. The live pages are the ones from before |
 | "Live now", and "Check every live address" or "Upload" is red | The new version is live. Read what is wrong with it, and go back if visitors suffer from it |
 | "something else deployed too" | Find out who, before you do more |
-| "Cloudflare did not say what is live", or none of these | Look in Cloudflare whether the newest production deployment has the commit of this run. If not, nothing went live |
+| "Cloudflare did not say what is live", or none of these | Look in Cloudflare whether the newest production deployment has the commit this run built, the newest on `main` at its start. If not, nothing went live |
 
 Going back takes seconds and needs no build:
 
@@ -55,7 +55,9 @@ Going back takes seconds and needs no build:
 3. Open its menu and choose "Rollback to this deployment".
 4. Look at `/`, `/support/`, `/privacy/` and `/read/`.
 
-Cloudflare keeps the last 100 deployments, and a preview cannot be a target. Then fix `main` and deploy again: the next deploy replaces the version you went back to. A browser that has `/read/` offline gets the older version at its next visit with internet.
+**Then take the bad change out of `main` first, before any other merge:** every deploy builds the newest `main`, so the next merge in `site/` or `web/` puts the bad version live again.
+
+Cloudflare keeps the last 100 deployments, and a preview cannot be a target. A browser that has `/read/` offline gets the older version at its next visit with internet.
 
 ## What to know before a change
 
