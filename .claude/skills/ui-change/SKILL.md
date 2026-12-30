@@ -1,6 +1,6 @@
 ---
 name: ui-change
-description: Change what Spacedown shows: the Quick Look panel, the CLI page, a theme, a font, the reading chrome, the window of the app. Use for any edit to rendered output or to a screen. Covers the render tests, layout checks, screenshots under docs/verification/<slug>/ and the live panel check in a VM or a clean macOS user.
+description: Change what Spacedown shows: the Quick Look panel, the CLI page, a theme, a font, the reading chrome, the window of the app. Use for any edit to rendered output or to a screen. Covers the render tests, layout checks, screenshots in the PR text and the live panel check in a VM or a clean macOS user.
 ---
 
 # Change the UI
@@ -33,8 +33,8 @@ It renders at 390, 768, 1470 and 1728 px, prints one line per width, writes a sc
 
 ## 4. Screenshots go in the PR
 
-- Make a folder `docs/verification/<slug>/`, where `<slug>` is the name of your proof file. Name files `<what>-before.png` and `<what>-after.png`. Take the before on `origin/main`.
-- Link each image from the proof file by a relative path, and show the before and after in the PR body (the PR template's Demo section).
+- Name files `<what>-before.png` and `<what>-after.png`. Take the before on `origin/main`.
+- Show the before and after in the PR text (the PR template's Demo section). No picture stays in the repo: `docs/verification/README.md`, "Pictures", has the steps.
 - Keep images small (`pngquant` or a crop). Never commit `build/` or a rendered `.html`.
 - A CLI screenshot can come from `spacedown <file.md> --shot out.png --offline`. A panel screenshot has to come from step 5.
 
@@ -48,12 +48,12 @@ qlmanage -p <file.md>                 # or press space on the file in Finder
 
 - `integrations/build-safari.sh` without `NO_INSTALL=1` installs `Spacedown.app` into `~/Applications` and registers the extension on that account. Run it in a macOS VM or a clean macOS user account created for the test. A throwaway account is enough; delete it after.
 - On your own Mac use `NO_INSTALL=1 integrations/build-safari.sh`: it builds and signs ad hoc and installs nothing.
-- Say in the proof file where you ran it (a VM, a clean user) and the macOS version. If you could not run it, say that in the PR Bookkeeping and do not claim the panel looks right.
+- Say in the proof where you ran it (a VM, a clean user) and the macOS version. If you could not run it, say that in the PR Bookkeeping and do not claim the panel looks right.
 
 ## 6. Finish
 
-Follow `ship-pr` for the proof file, `bash scripts/check.sh`, the PR and CI. The proof file holds a `Command:` / `Exit:` / `Output:` / `Verdict:` block for each test you ran, a negative control (break the rule you changed, show the render test go red, restore), and the screenshots by link.
+Follow `ship-pr` for the proof, `bash scripts/check.sh`, the PR and CI. The proof holds a `Command:` / `Exit:` / `Output:` / `Verdict:` block for each test you ran, a negative control (break the rule you changed, show the render test go red, restore), and the screenshots by link.
 
 ## Done when
 
-The render tests and `bash scripts/check.sh` exit 0, `scripts/layout-check` exits 0 for your fixture, before and after screenshots sit under `docs/verification/<slug>/` and are linked from the proof file, and the live panel was checked in a VM or a clean macOS user (or the PR says it was not).
+The render tests and `bash scripts/check.sh` exit 0, `scripts/layout-check` exits 0 for your fixture, before and after screenshots show in the PR text and not in the repo, and the live panel was checked in a VM or a clean macOS user (or the PR says it was not).
