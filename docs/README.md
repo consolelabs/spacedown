@@ -63,6 +63,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | File | What it is |
 |---|---|
 | `../.github/workflows/ci.yml` | CI: tests and the app build for forks and `main`, the workflow lint, and the `CI summary` check a merge needs |
+| `../.github/workflows/site-deploy.yml` | The deploy of the website, by hand from `main` ([../site/README.md](../site/README.md)) |
 | `../.github/workflows/repokit.yml` | The `pr-checks` job on every PR: title, proof, issue link, owners, leaks ([dev/testing.md](dev/testing.md#merge-checks)) |
 | [team/OWNERS.md](team/OWNERS.md) | Who owns each script, git hook and workflow (`scripts/check-owners.sh`) |
 | `../kit.toml`, `../.repokit/` | Settings of Repokit, where the harness of this repo comes from, and its record of the files it wrote |

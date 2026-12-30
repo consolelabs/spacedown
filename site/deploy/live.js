@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// live.js: which version of the website is live at Cloudflare. Reads only. For site-deploy.yml.
+//
+//   node site/deploy/live.js                      names it, for the way back
+//   node site/deploy/live.js <version> <commit>   fails unless a newer one than <version>, made from <commit>, is live
+//
+// The second one is there because Wrangler can end with exit 0 although its upload failed.
+// Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Prints neither.
+const fs = require("fs");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const nameOf = (live) => live.id.slice(0, 8);
+// What stands against the new version being live, or nothing.
+function against(live, before, commit) {
+  if (nameOf(live) === before) return `nothing went live: ${before} is still the live version, so there is nothing to take back`;
+  const from = live.deployment_trigger?.metadata?.commit_hash || "none";
+  return from === commit ? "" : `${nameOf(live)} is live, made from commit ${from.slice(0, 8)} and not from ${commit.slice(0, 8)}: something else deployed too`;
+}
+
+async function liveVersion() {
+  const { CLOUDFLARE_API_TOKEN: key, CLOUDFLARE_ACCOUNT_ID: account } = process.env;
+  const answer = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/spacedown`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) });
+  const live = (await answer.json()).result?.canonical_deployment;
+  if (!live) throw new Error(`Cloudflare names no live version (status ${answer.status})`);
+  return live;
+}
+
+module.exports = { against, nameOf };
+
+if (require.main === module) (async () => {
+  const [before, commit] = process.argv.slice(2);
+  const tell = (line) => { console.log(line); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n\n"); };
+  if (!before) {
+    const name = nameOf(await liveVersion());
+    tell(`Live before this run: ${name}. The way back leads to this version: https://${name}.spacedown.pages.dev`);
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `before=${name}\n`);
+    return;
+  }
+  if (!commit) throw new Error("usage: live.js [<version> <commit>]");
+  let live, wrong;
+  for (let i = 0; i < 6; i++) {
+    if (i) await wait(5000);
+    live = await liveVersion();
+    wrong = against(live, before, commit);
+    if (!wrong) return tell(`Live now: ${nameOf(live)}, made from ${commit.slice(0, 8)}`);
+  }
+  tell("FAIL: " + wrong);
+  process.exit(1);
+})().catch((e) => { console.error("live.js: " + e.message); process.exit(1); });

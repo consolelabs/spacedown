@@ -2,7 +2,7 @@
 
 The pages of [spacedown.console.so](https://spacedown.console.so): home, `/support/`, `/contribute/`, `/privacy/`, the page for a wrong address, and `/read/`.
 
-**Nothing is served from here yet.** Until the move is done, the live site comes from another place, and a change here does not show there. A maintainer says when that changes.
+**Nothing is served from here yet.** Until the move is done, the live site comes from another place, and a change here does not show there. The deploy below is ready and has not run. A maintainer says when that changes.
 
 ```
  pages.js   the words ─────────┐
@@ -20,6 +20,40 @@ bash scripts/tests.sh --part site
 ```
 
 The build needs node and nothing else.
+
+## Deploy
+
+A maintainer starts it, from `main` only. A merge deploys nothing.
+
+```bash
+gh workflow run site-deploy.yml --ref main
+```
+
+`.github/workflows/site-deploy.yml` tests and builds the site, uploads it to the Cloudflare Pages project `spacedown`, makes sure that this version went live, then runs `site/check.js`: every address and its headers have to be what this build says. Cloudflare switches to a new version in one step when the upload is complete, so a failed upload leaves the live pages as they are. The key is in the GitHub environment `production`, which only `main` can use, and it can edit Pages and nothing else.
+
+To look at a build before that, a maintainer uploads it by hand with `--branch <any name but main>`. That makes a preview at `https://<name>.spacedown.pages.dev`, which tells search engines to stay away. `node site/check.js <its address>` checks it the same way.
+
+`site/deploy/` holds the version of Wrangler and a lockfile for all it brings: that code runs next to the key. For a newer one, change the version in `package.json`, run `npm install --prefix site/deploy --package-lock-only --ignore-scripts`, read what changed, and upload a preview with it first.
+
+### The way back
+
+Read the summary of the run first. It says what is live.
+
+| The run says | What to do |
+|---|---|
+| "nothing went live" | Nothing to take back. The live pages are the ones from before |
+| "Live now", and "Check every live address" or "Upload" is red | The new version is live. Read what is wrong with it, and go back if visitors suffer from it |
+| "something else deployed too" | Find out who, before you do more |
+| none of these | Look in Cloudflare whether the newest production deployment has the commit of this run. If not, nothing went live |
+
+Going back takes seconds and needs no build:
+
+1. Take the version from "Live before this run". After several bad runs in a row, take it from the first of them: the later ones name a bad version.
+2. Cloudflare dashboard, Workers & Pages, `spacedown`, Deployments. Find that version in the list of production deployments: its name is the first part of the address. Do not go by the place in the list.
+3. Open its menu and choose "Rollback to this deployment".
+4. Look at `/`, `/support/`, `/privacy/` and `/read/`.
+
+Cloudflare keeps the last 100 deployments, and a preview cannot be a target. Then fix `main` and deploy again: the next deploy replaces the version you went back to. A browser that has `/read/` offline gets the older version at its next visit with internet.
 
 ## What to know before a change
 
