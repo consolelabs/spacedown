@@ -3,7 +3,7 @@
 const ORIGIN = 'https://spacedown.console.so';
 const SOURCE = 'https://github.com/consolelabs/spacedown';
 const DOWNLOAD = `${SOURCE}/releases/latest`;
-const MAIL = 'support@console.so';
+const MAIL = 'support@console.so'; // private-data: allow our public support address
 // The page of web/, which opens a file in the browser.
 const READ = '/read/';
 // A phone cannot install a Mac app, so there the main button opens that page, and a line below writes a mail with the link.
