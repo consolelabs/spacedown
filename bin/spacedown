@@ -65,7 +65,7 @@ spacedown: render markdown (with LaTeX via KaTeX) to HTML; optionally open in br
 Usage:
   spacedown docx <file> [-o out.docx]
   spacedown <file> [--out PATH] [--no-open] [--watch] [--title STR]
-                    [--font-mode ia|magazine|eink|tm|paper|read|mono] [--standalone | --no-standalone]
+                    [--font-mode ia|magazine|eink-paper|eink|tm|paper|read|mono] [--standalone | --no-standalone]
                     [--shot PNG [--shot-width N] [--shot-height N] [--offline]]
                     [--lint-json FILE] [--help] [--version]
   spacedown mcp
@@ -107,8 +107,9 @@ Flags:
                     Not with a <dir>.
   --font-mode MODE  ia (default): Quattro, set in the free iA Writer
                     Quattro and Mono fonts. magazine: the system font,
-                    section headings in the margin. eink: ink on matte
-                    grey, a serif, no colour. tm: serif reading look ported
+                    section headings in the margin. eink-paper and
+                    eink: Quattro as ink on warm paper or on matte grey,
+                    no colour. tm: serif reading look ported
                     from thinkingmachines.ai. paper: warm paper theme in the
                     iA Writer fonts. mono: full editor fidelity (mirrored
                     monospace everywhere). read: proportional serif prose for
@@ -118,7 +119,8 @@ Flags:
 
 Env:
   SPACEDOWN_THEME_CSS=FILE  a plain CSS theme that replaces the CSS of the active
-                    ia, magazine, eink, tm or paper mode (assets/ia-theme.css is one).
+                    ia, magazine, eink-paper, eink, tm or paper mode
+                    (assets/ia-theme.css is one).
                     read and mono are unaffected.
   SPACEDOWN_EMBED_IMAGES=0  keep image paths as written. By default a local image
                     (relative or absolute path, up to 5 MB) is embedded as a data: URI
@@ -313,12 +315,12 @@ SHOT_W=1300
 SHOT_H=1100
 OFFLINE=0
 LINT_JSON=""
-# Body font mode: "ia" (default), "magazine", "eink", "tm" and "paper" = reading themes; "mono" = full editor
+# Body font mode: "ia" (default), "magazine", "eink-paper", "eink", "tm" and "paper" = reading themes; "mono" = full editor
 # fidelity (mirrored mono everywhere); "read" = proportional serif. Override default via
 # $SPACEDOWN_FONT_MODE. It becomes the core's `theme` setting; the app's stored theme is not read.
 FONT_MODE="${SPACEDOWN_FONT_MODE:-ia}"
-FONT_MODE_RE='^(ia|magazine|eink|tm|paper|read|mono)$'
-FONT_MODE_MSG="--font-mode must be 'ia', 'magazine', 'eink', 'tm', 'paper', 'read', or 'mono'"
+FONT_MODE_RE='^(ia|magazine|eink-paper|eink|tm|paper|read|mono)$'
+FONT_MODE_MSG="--font-mode must be 'ia', 'magazine', 'eink-paper', 'eink', 'tm', 'paper', 'read', or 'mono'"
 
 if [[ $# -eq 0 ]]; then
   usage >&2

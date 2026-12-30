@@ -86,10 +86,10 @@ enum SettingsTab: String, CaseIterable {
     }
 
     /// Fixed content size per tab: NSTabViewController resizes the window to it. An older theme in
-    /// use makes four smaller theme pages of three, so General is lower then.
-    func contentSize(pages: Int = 3) -> NSSize {
+    /// use has a row of its own below the four pages, so General is higher then.
+    func contentSize(pages: Int = 4) -> NSSize {
         switch self {
-        case .general: return NSSize(width: 540, height: 518 - (pages > 3 ? 13 : 0) + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
+        case .general: return NSSize(width: 540, height: 715 + (pages > 4 ? 62 : 0) + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
         case .reading: return NSSize(width: 540, height: 713)
         case .xray: return NSSize(width: 540, height: 361)
         case .about: return NSSize(width: 540, height: 381 + (CommandLineTool.isBundled ? 115 : 0))
@@ -702,6 +702,7 @@ struct ThemeOption: Identifiable {
     static let all = [
         ThemeOption(id: "ia", name: "Quattro"),
         ThemeOption(id: "magazine", name: "Magazine"),
+        ThemeOption(id: "eink-paper", name: "E-ink Paper"),
         ThemeOption(id: "eink", name: "E-ink"),
         ThemeOption(id: "tm", name: "Thinking Machines serif"),
         ThemeOption(id: "paper", name: "Paper"),
@@ -709,9 +710,21 @@ struct ThemeOption: Identifiable {
         ThemeOption(id: "mono", name: "Mono"),
     ]
 
-    /// The first three are for everybody. An older one is there only for somebody who uses it.
+    /// The first four are for everybody. An older one is there only for somebody who uses it.
+    static let standard = 4
     static func shown(with stored: String) -> [ThemeOption] {
-        all.prefix(3) + all.dropFirst(3).filter { $0.id == stored }
+        all.prefix(standard) + all.dropFirst(standard).filter { $0.id == stored }
+    }
+
+    /// Where an arrow key goes in rows of two, with an older theme alone in the third.
+    static func next(from at: Int, _ direction: MoveCommandDirection, count: Int) -> Int {
+        switch direction {
+        case .left: return at % 2 == 1 ? at - 1 : at
+        case .right: return at % 2 == 0 && at + 1 < count ? at + 1 : at
+        case .up: return at >= 2 ? at - 2 : at
+        case .down: return at + 2 < count ? at + 2 : at / 2 < (count - 1) / 2 ? count - 1 : at
+        @unknown default: return at
+        }
     }
 }
 
@@ -943,55 +956,75 @@ struct AboutView: View {
     }
 }
 
-/// One small page for each look, side by side: a click, the space bar or VoiceOver picks one, and
-/// the arrow keys go from page to page.
+/// One small page for each look, two in a row: a click, the space bar or VoiceOver picks one, and
+/// the arrow keys go from page to page. An older theme in use has a low row below them.
 struct ThemeChoice: View {
     @ObservedObject var model: SettingsModel
     let sample: ReadingSample
     @FocusState private var focus: String?
 
     var body: some View {
-        let shown = ThemeOption.shown(with: model.themeAtOpen)
-        let gap: CGFloat = 13, older = shown.count > 3
-        let width = ((464 - gap * CGFloat(shown.count - 1)) / CGFloat(shown.count)).rounded(.down)
+        let shown = ThemeOption.shown(with: model.themeAtOpen), pages = shown.prefix(ThemeOption.standard)
         VStack(alignment: .leading, spacing: 10) {
             Text("Theme").accessibilityHidden(true)
-            HStack(spacing: gap) {
-                ForEach(shown) { option in
-                    let picked = option.id == model.theme
-                    Button { model.theme = option.id } label: {
-                        VStack(spacing: 9) {
-                            ThemePage(theme: option.id, appearance: model.appearance, sample: sample,
-                                      width: width)
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
-                                .overlay(RoundedRectangle(cornerRadius: 9.5).inset(by: -1.5)
-                                    .stroke(Color.accentColor, lineWidth: picked ? 3 : 0))
-                            // The name of an older theme can take two lines; then each has the room of two.
-                            Text(option.name).fontWeight(picked ? .semibold : .regular)
-                                .lineLimit(older ? 2 : 1).minimumScaleFactor(older ? 0.8 : 1).multilineTextAlignment(.center)
-                                .frame(width: width, height: older ? 32 : nil, alignment: .top)
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach([0, 2], id: \.self) { row in
+                    HStack(spacing: 14) {
+                        ForEach(pages[row..<row + 2]) { option in
+                            choice(option) {
+                                VStack(spacing: 7) {
+                                    page(option, width: 225)
+                                    Text(option.name).fontWeight(option.id == model.theme ? .semibold : .regular)
+                                }
+                            }
                         }
-                        .contentShape(Rectangle())
-                        .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 13).inset(by: -7))
                     }
-                    .buttonStyle(.plain)
-                    .focused($focus, equals: option.id)
-                    .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+                ForEach(shown.dropFirst(ThemeOption.standard)) { option in
+                    choice(option) {
+                        HStack(spacing: 12) {
+                            page(option, width: 83)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.name).fontWeight(option.id == model.theme ? .semibold : .regular)
+                                Caption("An older theme")
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
                 }
             }
             .onMoveCommand { direction in
                 guard let at = shown.firstIndex(where: { $0.id == focus }) else { return }
-                let next = direction == .left ? at - 1 : direction == .right ? at + 1 : at
-                if shown.indices.contains(next) { focus = shown[next].id }
+                focus = shown[ThemeOption.next(from: at, direction, count: shown.count)].id
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Theme")
         }
     }
+
+    private func choice<Label: View>(_ option: ThemeOption, @ViewBuilder label: () -> Label) -> some View {
+        Button { model.theme = option.id } label: {
+            label()
+                .contentShape(Rectangle())
+                .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 13).inset(by: -6))
+        }
+        .buttonStyle(.plain)
+        .focused($focus, equals: option.id)
+        .accessibilityLabel(option.name)
+        .accessibilityAddTraits(option.id == model.theme ? .isSelected : [])
+    }
+
+    private func page(_ option: ThemeOption, width: CGFloat) -> some View {
+        ThemePage(theme: option.id, appearance: model.appearance, sample: sample, width: width)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 9.5).inset(by: -1.5)
+                .stroke(Color.accentColor, lineWidth: option.id == model.theme ? 3 : 0))
+    }
 }
 
-/// The page of one look: a preview 860 points wide, made small.
-private struct ThemePage: View {
+/// The page of one look: a preview 780 points wide, made small.
+struct ThemePage: View {
+    static let full = CGSize(width: 780, height: 465)
     let theme: String
     let appearance: String
     let sample: ReadingSample
@@ -999,7 +1032,7 @@ private struct ThemePage: View {
 
     var body: some View {
         SamplePageView(html: sample.look(theme, appearance: appearance))
-            .shrunk(to: CGSize(width: width, height: (width * 0.725).rounded()), by: width / 860)
+            .shrunk(to: CGSize(width: width, height: (width * Self.full.height / Self.full.width).rounded()), by: width / Self.full.width)
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .accessibilityHidden(true)
     }
@@ -1130,16 +1163,12 @@ final class ReadingSample {
 
     - A hat, and a light jacket
     - Good shoes for the cliff path
-
-    ## Getting around
-
-    The Island Boat Club runs every line, and tickets are sold on board.
     """
 
     /// The small page of one look in General: the text alone, without the tools and the line on top.
     func look(_ theme: String, appearance: String) -> String? {
         render(Self.letter, ["theme": theme, "appearance": appearance], [:])
-            .flatMap { html($0, "body { padding-top: 3rem !important; } body > :not(.sd-slide) { display: none; }") }
+            .flatMap { html($0, "body { padding-top: 2.2rem !important; } body > :not(.sd-slide) { display: none; }") }
     }
 
     /// Nil when the core is not there (an app built without its extension).

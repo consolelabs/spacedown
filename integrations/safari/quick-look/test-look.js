@@ -2,7 +2,7 @@
 // the plug-ins. How a page looks needs a test machine; the numbers behind it do not.
 // Run: node test-look.js  ->  exit 0 + "look: PASS".
 "use strict";
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { loadCore } = require("./load-core");
 
 let fail = 0;
@@ -23,7 +23,7 @@ function rules(css) {
     if (css[i] === "{") { open.push(css.slice(at, i).trim()); at = i + 1; }
     if (css[i] !== "}") continue;
     const head = open.pop();
-    if (!head.startsWith("@")) out.push([head, css.slice(at, i).trim(), open.join(" ")]);
+    if (!head.startsWith("@") || css.slice(at, i).trim()) out.push([head, css.slice(at, i).trim(), open.join(" ")]);
     at = i + 1;
   }
   return out;
@@ -133,38 +133,63 @@ SD.ENUMS.theme.forEach((id) => {
 });
 
 // ---- E-ink ----
-// Its rules, whatever stands in front: [what follows the theme, declarations, media].
-const EINK = '[data-sd-theme="eink"]', inks = themes.filter((r) => r[0].includes(EINK));
+// Two grounds, eink-paper and eink. Each has a block of tokens, and ^= gives both one shape.
+const EINK = '[data-sd-theme^="eink"]', TONES = ["eink-paper", "eink"];
+const parts = (selector) => { // at the commas outside of brackets
+  const out = [""];
+  let deep = 0;
+  for (const c of selector) { if (/[([]/.test(c)) deep++; if (/[)\]]/.test(c)) deep--; if (c === "," && !deep) out.push(""); else out[out.length - 1] += c; }
+  return out.map((s) => s.trim());
+};
+const ofEink = (r) => parts(r[0]).every((s) => /^(:root)+\[data-sd-theme(\^="eink"|="eink"|="eink-paper")\](?![\w-])/.test(s));
+const inks = themes.filter(ofEink);
+const own = (id) => theme(id) + ";" + css(themes, ":root" + EINK);
 const eink = (rest, media = "") => inks.filter((r) => r[2] === media && r[0].split(/,\s*/).concat(r[0]).some((s) => s.replace(/^(:root)+/, "") === EINK + rest)).map((r) => r[1]).join(";");
 const DARK = "@media screen and (prefers-color-scheme: dark)", AUTO = ':not([data-sd-appearance="light"])', FORCED = '[data-sd-appearance="dark"]';
-check("E-ink: the paper, ink and code colours", Object.entries({ "l-paper": "#e8e9e4", "l-ink": "#111111", "l-code": "#dfe0da", "d-paper": "#191917", "d-ink": "#d8d7d0", "d-code": "#232320" })
-  .every(([n, c]) => value(theme("eink"), "--sd-" + n) === c) && value(theme("eink"), "--ql-ink-soft") === "#55554f" && value(theme("eink"), "--ql-mark") === "#c9c9c2");
-const calm = [["l", eink("")], ["d", eink(AUTO, DARK)], ["d", eink(FORCED, "@media screen")]];
-check("E-ink: soft ink, a marked word, a callout and a bar are read at 4.5 to 1, light and dark", calm.every(([s, tokens]) => {
-  const [paper, ink, code] = ["paper", "ink", "code"].map((c) => rgb(value(theme("eink"), "--sd-" + s + "-" + c)));
-  const [quiet, mark, raised, bar] = ["ink-soft", "mark", "raised", "bar"].map((n) => rgb(value(tokens, "--ql-" + n)));
-  return [paper, code, raised].every((ground) => contrast(quiet, ground) >= 4.5) && [mark, raised, bar, code].every((ground) => contrast(ink, ground) >= 7);
-}));
+const TOKENS = { "eink-paper": ["#f2efe7", "#e9e5db", "rgba(17, 17, 17, .22)", "#d2cec2"], eink: ["#e8e9e4", "#dfe0da", "rgba(17, 17, 17, .24)", "#c9c9c2"] };
+check("E-ink: the colours of both grounds, and one dark", TONES.every((id) => Object.entries({ "--sd-l-paper": TOKENS[id][0], "--sd-l-code": TOKENS[id][1], "--ql-rule": TOKENS[id][2], "--ql-mark": TOKENS[id][3],
+  "--sd-l-ink": "#111111", "--ql-ink-soft": "#55554f", "--ql-head-rule": "#2d2e29", "--sd-d-paper": "#191917", "--sd-d-ink": "#d8d7d0", "--sd-d-code": "#232320" }).every(([n, c]) => value(own(id), n) === c)));
+check("E-ink: the faces, the width and the spacing of Quattro", TONES.every((id) => Object.keys(AIR).every((n) => value(own(id), n) === AIR[n])) &&
+  !inks.some((r) => /--ql-(body-font|head-font|mono-font|measure|scale|weight)|font-family|line-height|letter-spacing: -/.test(r[1])) && !/Georgia/.test(inks.map((r) => r[1]).join()) &&
+  value(css(themes, ":root" + EINK, "@supports (font: -apple-system-body)"), "--ql-number") === ".3em");
+const DIM = [eink(AUTO, DARK), eink(FORCED, "@media screen")];
+const calm = TONES.flatMap((id) => [[id, "l", own(id)], ...DIM.map((t) => [id, "d", t])]);
+check("E-ink: soft ink and a marked word are read at 4.5 to 1, light and dark, also a marked word in soft text", calm.every(([id, s, tokens]) => {
+  const [paper, ink, code] = ["paper", "ink", "code"].map((c) => rgb(value(theme(id), "--sd-" + s + "-" + c)));
+  const [quiet, mark] = ["ink-soft", "mark"].map((n) => rgb(value(tokens, "--ql-" + n)));
+  return [paper, code].every((ground) => contrast(quiet, ground) >= 4.5) && [mark, code].every((ground) => contrast(ink, ground) >= 7);
+}) && /^color: var\(--ql-ink\)/.test(eink(" mark")));
+check("E-ink: a callout, code and a diagram have one ground, darker than the paper in light", /background: var\(--ql-code-bg\)/.test(eink(" blockquote.sd-callout")) && /background: var\(--ql-code-bg\)/.test(eink(" .sd-draw")) &&
+  TONES.every((id) => light(rgb(value(theme(id), "--sd-l-code"))) < light(rgb(value(theme(id), "--sd-l-paper")))));
+check("E-ink: a bar stands 3 to 1 on its track and on the paper, below the number", calm.every(([id, s, tokens]) => {
+  const paper = rgb(value(theme(id), "--sd-" + s + "-paper")), track = rgb(value(tokens, "--ql-bar")), bar = rgb(value(tokens, "--ql-head-rule"));
+  return contrast(bar, paper) >= 3 && contrast(bar, over(track, track[3], paper)) >= 3;
+}) && value(eink(""), "--sd-bar-fill") === "var(--ql-head-rule)" && /height: \.24em; top: 2em; top: calc\(\.5em \+ 1lh\)/.test(eink(" td.sd-bar::before")));
 check("E-ink: dark is the same with the Mac and by choice", inks.filter((r) => r[2] === DARK).length > 3 && inks.filter((r) => r[2] === DARK).every((r) => eink(r[0].replace(/^(:root)+/, "").slice(EINK.length).replace(AUTO, FORCED), "@media screen").includes(r[1])));
-// Grey: the three parts of a colour lie at most 10 apart.
-const colours = inks.concat([["", theme("eink"), ""]]).map((r) => r[1]).join(";").replace(/url\([^)]*\)/g, "");
-const hues = (colours.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) || []).filter((c) => { const v = rgb(c.length === 4 ? c.replace(/\w/g, "$&$&") : c).slice(0, 3); return Math.max(...v) - Math.min(...v) > 10; });
+// Grey or the warm white of paper: the three parts of a colour lie at most 16 apart.
+const colours = inks.map((r) => r[1]).join(";").replace(/url\([^)]*\)/g, "");
+const hues = (colours.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) || []).filter((c) => { const v = rgb(c.length === 4 ? c.replace(/\w/g, "$&$&") : c).slice(0, 3); return Math.max(...v) - Math.min(...v) > 16; });
 check("E-ink: no colour has a hue", colours.length > 1000 && !hues.length);
 if (hues.length) console.log("       " + hues.join(" "));
 const named = [...(reading + base + settings + all.css + ["abbr", "bars", "changes", "outline", "xray"].map((f) => file("Resources/" + f + ".js")).join("") + file("Resources/hljs-theme.css")).matchAll(/(--(?:hl|sd-(?:bar|new|ab|ol|xr))[\w-]*):\s*(?:#|rgb|color-mix)/g)].map((m) => m[1]);
 check("E-ink: every colour of the code and of the plug-ins has its grey", new Set(named).size > 25 && [...new Set(named)].filter((n) => n !== "--sd-bar" && !value(eink(""), n)).join() === "");
 check("E-ink: selected text is ink turned over, light and dark", value(eink(" ::selection"), "background") === "rgba(27, 27, 27, .99)" && value(eink(" ::selection"), "color") === "#f0f0ea" &&
+  css(themes, ':root[data-sd-theme="eink-paper"] ::selection') === "color: #f2efe7;" &&
   [eink(AUTO + " ::selection", DARK), eink(FORCED + " ::selection", "@media screen")].every((r) => value(r, "background") === "rgba(216, 215, 208, .99)" && value(r, "color") === "#191917"));
 check("E-ink: nothing moves, and only there", ["", " *", " *::before", " :not(.sd-ab)::after"].every((s) => /transition: none !important; animation: none !important/.test(eink(s))) &&
-  value(eink(" .sd-ab::after"), "animation-duration") === "0s !important" && themes.filter((r) => /transition: none|animation/.test(r[1])).every((r) => r[0].includes(EINK)));
+  value(eink(" .sd-ab::after"), "animation-duration") === "0s !important" && themes.filter((r) => /transition: none|animation/.test(r[1])).every(ofEink));
 check("E-ink: pictures and diagrams are grey in every view", [" img", " .sd-diagram img"].every((s) => /filter: grayscale\(1\)[^;]*!important/.test(eink(s)) &&
   /filter: grayscale\(1\)[^;]*!important/.test(eink(AUTO + s, DARK)) && !/invert/.test(settings)));
 check("E-ink: the frame of a diagram is as wide as the column at least, the picture keeps its own width", /width: max\(100%, var\(--sd-w\)\); margin-left: calc\(50% - max\(100%, var\(--sd-w\)\) \/ 2\)/.test(eink(" .sd-draw")) &&
   eink(" .sd-diagram label:not(:has(> input:checked)) img") === "width: var(--sd-w); margin: 0 auto;");
-check("E-ink: the first face has every letter of Vietnamese", /^Georgia,/.test(value(theme("eink"), "--ql-body-font")) && !/Iowan/.test(value(theme("eink"), "--ql-body-font")));
 check("E-ink: the text of a quote and of a callout starts where changes.js counts, 1.15em and 2px", eink(" blockquote").includes("border-left: 1px solid var(--ql-head-rule); padding-left: calc(1.15em + 1px)") &&
   /border-left: 3px solid var\(--ql-ink\); padding: .85em 1.15em .9em calc\(1.15em - 1px\)/.test(eink(" blockquote.sd-callout")));
-check("E-ink: no rule of it reaches another look", inks.every((r) => r[0].split(/,\s*(?=:root)/).every((s) => s.includes(EINK))));
+// The other looks: every rule that is not only for E-ink, as it stands on purpose. A new or changed
+// one is red here. Meant? Then take the count and the sum that this prints.
+const others = themes.filter((r) => !ofEink(r)).map((r) => r.join(" | ").replace(/\s+/g, " "));
+const sum = crypto.createHash("sha256").update(others.join("\n")).digest("hex").slice(0, 16), KNOWN = "34 71cb1fe4a1bc3a56";
+check("E-ink: no rule of it reaches another look, and the rules of the others are the known ones", others.length + " " + sum === KNOWN && !others.some((r) => /eink/.test(r)));
+if (others.length + " " + sum !== KNOWN) console.log("       " + others.length + " " + sum);
 
 // A mix with var() in it is not dropped by an engine that cannot mix: the whole value is lost. So
 // each place that mixes has plain colours in a block of its own.

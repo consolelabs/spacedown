@@ -52,7 +52,7 @@ function run(argv) {
   var RENDER_PROPS = {
     out: { type: "string", minLength: 1, description: "Output HTML path. Default: /tmp/spacedown/<slug>.html." },
     title: { type: "string", minLength: 1, description: "Page title. Default: the file name without its extension." },
-    font_mode: { type: "string", enum: ["ia", "magazine", "eink", "tm", "paper", "read", "mono"], description: "Reading look. Default ia." }
+    font_mode: { type: "string", enum: ["ia", "magazine", "eink-paper", "eink", "tm", "paper", "read", "mono"], description: "Reading look. Default ia." }
   };
   function props() {
     var o = {};

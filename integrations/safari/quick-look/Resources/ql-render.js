@@ -1014,7 +1014,7 @@
   var READING_KEYS = ["topLine", "outlineInPreview", "markChanges", "explainWords", "wideTables",
     "tableBars", "wrapCode", "fitWindow", "resumeReading"];
   var ENUMS = {
-    theme: ["ia", "magazine", "eink", "tm", "paper", "read", "mono"],
+    theme: ["ia", "magazine", "eink-paper", "eink", "tm", "paper", "read", "mono"],
     appearance: ["system", "light", "dark"],
     outlineDefault: ["auto", "open", "closed"]
   };

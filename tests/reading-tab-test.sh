@@ -94,16 +94,23 @@ for theme in ThemeOption.all {
 
 // The looks in General: a small page each, drawn by the render core.
 let offered = { (stored: String) in ThemeOption.shown(with: stored).map { $0.name } }
-let looks = ["Quattro", "Magazine", "E-ink"]
-check(["ia", "magazine", "eink"].allSatisfy { offered($0) == looks }, "three looks for everybody: Quattro, Magazine and E-ink")
-check(ThemeOption.all.dropFirst(3).allSatisfy { offered($0.id) == looks + [$0.name] }, "an older theme is the fourth, for somebody who uses it")
-store.set("eink", forKey: "theme")
-check(SettingsModel().theme == "eink", "E-ink is read back from the store")
+let looks = ["Quattro", "Magazine", "E-ink Paper", "E-ink"]
+check(["ia", "magazine", "eink-paper", "eink"].allSatisfy { offered($0) == looks }, "four looks for everybody: Quattro, Magazine, E-ink Paper and E-ink")
+check(ThemeOption.all.dropFirst(4).map { $0.id } == ["tm", "paper", "read", "mono"] && ThemeOption.all.dropFirst(4).allSatisfy { offered($0.id) == looks + [$0.name] }, "an older theme is the fifth, for somebody who uses it")
+for id in ["eink-paper", "eink"] {
+    store.set(id, forKey: "theme")
+    check(SettingsModel().theme == id, "\(id) is read back from the store")
+}
+let steps = { (count: Int, direction: MoveCommandDirection) in (0..<count).map { ThemeOption.next(from: $0, direction, count: count) } }
+check(steps(4, .right) == [1, 1, 3, 3] && steps(4, .left) == [0, 0, 2, 2] && steps(4, .down) == [2, 3, 2, 3] && steps(4, .up) == [0, 1, 0, 1],
+      "the arrow keys go through the two rows, and stop at the edges")
+check(steps(5, .down) == [2, 3, 4, 4, 4] && steps(5, .up) == [0, 1, 0, 1, 2] && steps(5, .right) == [1, 1, 3, 3, 4] && steps(5, .left) == [0, 0, 2, 2, 4],
+      "an older theme is reached from both pages above it")
 store.set("magazine", forKey: "theme")
 check(SettingsModel().theme == "magazine", "Magazine is read back from the store")
 store.set("paper", forKey: "theme")
 let chooser = SettingsModel()
-let older = { ThemeOption.shown(with: chooser.themeAtOpen).dropFirst(3).map { $0.id } }
+let older = { ThemeOption.shown(with: chooser.themeAtOpen).dropFirst(4).map { $0.id } }
 check(chooser.theme == "paper" && older() == ["paper"], "a stored older theme is kept and offered")
 chooser.theme = "magazine"
 chooser.reload()
@@ -112,13 +119,13 @@ chooser.theme = "paper"
 chooser.restoreDefaults(keys: SettingsModel.generalKeys)
 check(chooser.theme == "ia" && older() == ["paper"], "also after Restore defaults")
 chooser.reload(opening: true)
-check(chooser.theme == "ia" && older().isEmpty, "the next time the window opens there are three")
+check(chooser.theme == "ia" && older().isEmpty, "the next time the window opens there are four")
 store.set("mono", forKey: "theme")
 chooser.reload()
 check(older() == ["mono"], "the theme in use always has a page, also when it was set elsewhere")
 store.removeObject(forKey: "theme")
 do {
-    web.frame.size = NSSize(width: 860, height: 860 * 0.725)
+    web.frame.size = ThemePage.full
     for theme in ThemeOption.all {
         let html = sample.look(theme.id, appearance: "light") ?? "", name = theme.name
         let end = measure(html, "Math.max(...[...document.querySelectorAll('section *')].map(e => e.getBoundingClientRect().bottom)) / innerHeight")
@@ -142,13 +149,15 @@ func general(_ model: SettingsModel, _ check: SpaceBarCheck) -> NSView {
     RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     return view
 }
-for (stored, count) in [("ia", 3), ("eink", 3), ("paper", 4), ("tm", 4)] {
+for (stored, count) in [("ia", 4), ("eink-paper", 4), ("eink", 4), ("tm", 5), ("paper", 5), ("read", 5), ("mono", 5)] {
     store.set(stored, forKey: "theme")
     store.set("dark", forKey: "appearance")
     let model = SettingsModel()
     let view = general(model, SpaceBarCheck()), all = every(view)
     let widths = all.compactMap { ($0 as? WKWebView).map { Int($0.convert($0.bounds, to: view).width.rounded()) } }
-    check(widths.count == count && Set(widths) == [count == 3 ? 146 : 106], "\(stored): \(count) pages of one size side by side (\(widths))")
+    let places = all.compactMap { ($0 as? WKWebView).map { $0.convert($0.bounds, to: view) } }.prefix(4)
+    check(widths == [225, 225, 225, 225] + (count == 5 ? [83] : []) && Set(places.map { Int($0.minX) }).count == 2 && Set(places.map { Int($0.minY) }).count == 2,
+          "\(stored): four large pages, two by two\(count == 5 ? ", and a small one of the older theme" : "") (\(widths))")
     let high = general(model, SpaceBarCheck(answer: .ours, checkedAt: Date())).fittingSize, full = SettingsTab.general.contentSize(pages: model.themePages)
     check(high.width == full.width && abs(high.height - full.height) <= 4, "\(stored): General has its size (\(high), \(full))")
 }
