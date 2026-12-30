@@ -10,7 +10,7 @@
 // A second port plays "another host". Every request it gets is a leak.
 const fs = require("fs"), http = require("http"), path = require("path");
 
-const TYPES = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript; charset=utf-8", txt: "text/plain; charset=utf-8", woff2: "font/woff2", png: "image/png" };
+const TYPES = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript; charset=utf-8", txt: "text/plain; charset=utf-8", woff2: "font/woff2", png: "image/png", webmanifest: "application/manifest+json" };
 // The live site forbids scripts on every page with this block, and /read/ comes after it.
 const SITE = `/*
   Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'

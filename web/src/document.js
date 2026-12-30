@@ -40,7 +40,7 @@ window.SpacedownDocument = function (end, host) {
 
   var policy = window.trustedTypes && !host.engine ? trustedTypes.createPolicy("sd", {
     createHTML: function (s) { return s; },
-    createScriptURL: function () { return "worker.js"; }
+    createScriptURL: function (s) { return s === "./sw.js" ? "./sw.js" : "worker.js"; }
   }) : null;
 
   // "a/B%20c.png?x" is "b c.png". worker.js has the same function: the two share no scope.
@@ -85,7 +85,7 @@ window.SpacedownDocument = function (end, host) {
       now = null;
       host.failed(doc, "engine");
     };
-    worker.postMessage({ id: job, text: doc.text, base: doc.base || "", known: doc.known || [], web: doc.web || "", pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: html.dataset.sdTheme }, SETTINGS) });
+    worker.postMessage({ id: job, text: doc.text, base: doc.base || "", known: doc.known || [], web: doc.web || "", pictures: Object.keys(doc.pictures), settings: Object.assign({ theme: html.dataset.sdTheme, appearance: html.dataset.sdAppearance || "system" }, SETTINGS) });
   }
 
   // ---- The document ----
@@ -218,10 +218,11 @@ window.SpacedownDocument = function (end, host) {
     try { id = decodeURIComponent(id); } catch (e) { /* as it is written */ }
     var to = id && (root.getElementById(id) || heading(id));
     if (!to || !blocks.some(function (b) { return b.contains(to); })) return;
-    to.scrollIntoView();
+    to.scrollIntoView({ behavior: isEink() ? "instant" : "auto" });
     if (!to.hasAttribute("tabindex")) to.tabIndex = -1;
     to.focus({ preventScroll: true });
   }
+  function isEink() { return html.dataset.sdTheme === "eink" || html.dataset.sdTheme === "eink-paper"; }
 
   // The engine gives headings no id. Their names are those of GitHub: "The end!" is "the-end", and
   // the second one of that name is "the-end-1".
@@ -251,6 +252,7 @@ window.SpacedownDocument = function (end, host) {
     change();
     if (!held.isConnected) { held = blocks[block].children[child]; }
     if (held) scroller.scrollTop += held.getBoundingClientRect().top - y;
+    if (host.kept) host.kept();
   }
 
   return {
@@ -262,6 +264,8 @@ window.SpacedownDocument = function (end, host) {
     busy: function () { return busy; },
     // Off the page. current() stays, so it can be opened again.
     close: function () { stop(); clear(); },
-    start: engine, keepPlace: keepPlace, jump: jump
+    start: engine, keepPlace: keepPlace, jump: jump,
+    blocks: function () { return blocks.slice(); },
+    swUrl: function () { return policy ? policy.createScriptURL("./sw.js") : "./sw.js"; }
   };
 };

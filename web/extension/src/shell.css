@@ -10,16 +10,19 @@ dialog {
   color-scheme: light dark;
 }
 dialog::backdrop { display: none; }
+dialog:has([data-sd-appearance="light"]) { color-scheme: light; }
+dialog:has([data-sd-appearance="dark"]) { color-scheme: dark; }
 /* The paper of the look is known to the page inside only, so its two greys stand here again. */
 dialog:has([data-sd-theme="eink"]) { scrollbar-color: #8e8e87 light-dark(#e8e9e4, #191917); }
+dialog:has([data-sd-theme="eink-paper"]) { scrollbar-color: #8e8e87 light-dark(#f2efe7, #191917); }
 .sd-root { display: block; min-height: 100%; --sd-rem: 1em; }
-.sd-root > body { display: block; }
+.sd-root > body { display: block; padding-bottom: calc(var(--ql-below, 6rem) + env(safe-area-inset-bottom)); }
 .sd-w-end { display: none; }
-@media (min-width: 891px) { .sd-w-nav { margin-right: var(--sd-bar, 0px); } }
 
-/* The three dots stay where they are when their row opens. */
-.sd-w-nav[data-open] .sd-w-dots { display: block; }
-.sd-w-nav button:focus-visible { outline-offset: -2px; border-radius: 8px; }
+/* Keep Option C fixed controls inside the scrollbar edge of the modal dialog. */
+.sd-w-strip { right: var(--sd-bar, 0px); width: auto; }
+.sd-w-nav { max-width: calc(100% - var(--sd-bar, 0px) - 16px); }
+.sd-w-toc { width: min(340px, calc(100% - var(--sd-bar, 0px) - 24px)); }
 
 /* When the engine hangs the icon cannot answer: this button needs nobody else. */
 .sd-w-say p:not(:empty) { margin-bottom: .9em; }

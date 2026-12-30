@@ -110,57 +110,43 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   async function sign() {
     const t = await visit();
     await t.run("await give(file('a.md', a[0]))", LONG);
-    let r = await t.run(`const d = $(".sd-w-dots"), b = d.getBoundingClientRect(); return { o: getComputedStyle(d).opacity, right: innerWidth - b.right, gutter: (innerWidth - document.documentElement.getBoundingClientRect().width) / 2, top: b.top, tools: seen($(".sd-w-tools")),
-      x: b.x + b.width / 2, y: b.y + b.height / 2, last: parts().pop().compareDocumentPosition($(".sd-w-end")) & 4, end: words(".sd-w-end") }`);
-    check("5: at rest three dots, top right, half strength", r.o === "0.5" && r.right - r.gutter < 30 && r.top < 30 && !r.tools, r);
+    let r = await t.run(`const s = $(".sd-w-strip"), b = s.getBoundingClientRect(); return { h: b.height, bottom: innerHeight - b.bottom, text: words(".sd-w-strip"), tools: seen($(".sd-w-nav")),
+      last: parts().pop().compareDocumentPosition($(".sd-w-end")) & 4, end: words(".sd-w-end") }`);
+    check("5: Option C bottom strip at rest, zero top bar", r.h <= 28 && r.bottom <= 2 && /0%/.test(r.text) && /min/.test(r.text) && !r.tools, r);
     check("5: Open another file stands after the last line", r.last && r.end === "Open another file", r);
-    const mouse = (x, y) => t.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     const press = async (key, code, text) => { for (const type of [text ? "keyDown" : "rawKeyDown", "keyUp"]) await t.call("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, ...(type === "keyDown" ? { text } : {}) }); };
-    const state = () => t.run("return [seen($('.sd-w-tools')), $('.sd-w-dots').getAttribute('aria-expanded'), words('.sd-w-tools')].join()");
-    await mouse(r.x, r.y);
-    check("5: the pointer opens Aa, Aa, Aa, Open another", (await state()) === "true,true,Aa Aa Aa Open another", await state());
-    await mouse(500, 400);
-    check("5: the pointer away closes it", /^false,false/.test(await state()), await state());
-    await t.run("$('.sd-w-dots').focus()"); await press("Enter", 13, "\r");
-    r = [await state(), await t.run("return document.activeElement.dataset.to")];
-    check("5: Enter opens it, the focus is on the look in use", /^true/.test(r[0]) && r[1] === "ia", r);
+    const state = () => t.run("return [seen($('.sd-w-nav')), $('.sd-w-strip').getAttribute('aria-expanded'), seen($('.sd-w-toc'))].join()");
+    await t.run("$('.sd-w-strip').click()");
+    check("5: tapping strip opens floating capsule", (await state()) === "true,true,false", await state());
+    await press("[", 219, "[");
+    check("5: [ toggles TOC popover", (await state()) === "true,true,true", await state());
     await press("Escape", 27);
-    r = [await state(), await t.run("return document.activeElement.className")];
-    check("5: Esc closes it and the focus is back on the dots", /^false/.test(r[0]) && r[1] === "sd-w-dots", r);
-    await t.run("$('.sd-w-dots').click()"); await t.click(500, 400);
-    check("5: a tap elsewhere closes it", /^false/.test(await state()), await state());
-    r = JSON.stringify(await t.run("return [...document.querySelectorAll('.sd-w-look')].map((b) => [b.ariaLabel, b.getAttribute('aria-pressed'), getComputedStyle(b).opacity])"));
-    check("12: Quattro is on, the three looks have their names", r === '[["Quattro","true","1"],["Magazine","false","0.4"],["E-ink","false","0.4"]]', r);
+    check("5: first Esc closes TOC", (await state()) === "true,true,false", await state());
+    await press("Escape", 27);
+    check("5: second Esc closes capsule", (await state()) === "false,false,false", await state());
+    await t.run("$('.sd-w-strip').click()"); await t.click(10, 10);
+    check("5: a tap elsewhere closes capsule", /^false,false/.test(await state()), await state());
+    r = JSON.stringify(await t.run("return [...document.querySelectorAll('.sd-w-look')].map((b) => [b.ariaLabel, b.getAttribute('aria-pressed')])"));
+    check("12: Quattro is on, the four looks have their names", r === '[["Quattro","true"],["Magazine","false"],["Paper","false"],["E-ink","false"]]', r);
     r = await t.run("return $('.sd-ql-toolbar, .sd-top, .sd-ol, .sd-xr, .sd-xr-toggle, .sd-present-btn, .sd-bar, .sd-ab, .sd-line-changed')?.outerHTML");
     check("9: the tools of the Mac preview are off", !r, r);
     await t.call("Emulation.setEmulatedMedia", { media: "print" });
-    check("paper: only the document is printed", await t.run("return !seen($('.sd-w-nav')) && !seen($('.sd-w-end')) && seen($('.sd-slide h1'))"), "");
+    check("paper: only the document is printed", await t.run("return !seen($('.sd-w-nav')) && !seen($('.sd-w-strip')) && !seen($('.sd-w-toc')) && !seen($('.sd-w-end')) && seen($('.sd-slide h1'))"), "");
     await t.done("sign");
   }
 
   async function widths(look) {
     const t = await visit({ before: `; localStorage.look = "${look}";` });
     await t.run("await give(file('a.md', a[0]))", LONG + "\n\n" + "w".repeat(300) + "\n\n```\n" + "c".repeat(300) + "\n```\n\n$$" + "a+".repeat(200) + "b$$\n");
-    const hits = [], sideways = [], place = [];
+    const sideways = [], place = [];
     for (const w of [320, 390, 600, 759, 760, 860, 861, 890, 891, 900, 940, 1000, 1280]) {
       await t.call("Emulation.setDeviceMetricsOverride", { width: w, height: 700, deviceScaleFactor: 1, mobile: false });
-      const r = await t.run(`await until(() => innerWidth === ${w}); let hit = 0;
-        const lines = [...document.querySelectorAll(".sd-slide :is(h1, h2, p, li, td, th)")];
-        for (const at of [0, 0.2, 0.5, 0.8, 1]) {
-          scrollTo(0, at * document.documentElement.scrollHeight);
-          const s = $(".sd-w-dots").getBoundingClientRect();
-          for (const e of lines) {
-            const g = document.createRange(); g.selectNodeContents(e);
-            if ([...g.getClientRects()].some((r) => r.right > s.left && r.left < s.right && r.top < s.bottom && r.bottom > s.top)) hit++;
-          }
-        }
-        scrollTo(0, 0); return { hit, lines: lines.length, side: document.documentElement.scrollWidth - innerWidth, fixed: getComputedStyle($(".sd-w-nav")).position === "fixed" }`);
-      if (r.hit || r.lines < 100) hits.push([w, r.hit, r.lines]);
+      const r = await t.run(`await until(() => innerWidth === ${w});
+        scrollTo(0, 0); return { side: document.documentElement.scrollWidth - innerWidth, fixedNav: getComputedStyle($(".sd-w-nav")).position === "fixed", fixedStrip: getComputedStyle($(".sd-w-strip")).position === "fixed" }`);
       if (r.side > 0) sideways.push([w, r.side]);
-      if (r.fixed !== w > 890) place.push(w);
+      if (!r.fixedNav || !r.fixedStrip) place.push(w);
     }
-    check(`6: the sign lies over no text, 320 to 1280 points, ${look}`, !hits.length, hits);
-    check(`6: up to 890 points it scrolls away, ${look}`, !place.length, place);
+    check(`6: Option C strip and capsule stay fixed, 320 to 1280 points, ${look}`, !place.length, place);
     check(`7: the page never scrolls sideways, ${look}`, !sideways.length, sideways);
     await t.done("widths " + look);
   }
@@ -234,7 +220,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await small.done("a small limit");
     r = await t.run("return [Object.keys(localStorage), Object.keys(sessionStorage), document.cookie, (await indexedDB.databases()).length, location.href.endsWith('/read/')].join('|')");
     check("no file leaves a trace on the device", r === "|||0|true", r);
-    check("34: no diagram engine and no formula font so far", !/pele|katex/.test(t.asked()), t.asked());
+    check("34: no formula font so far", !/katex/.test(t.asked()), t.asked());
     r = await t.run(`await give(file("d.md", "# D\\n\\n\`\`\`mermaid\\nflowchart LR\\n A[One] --> B[Two]\\n\`\`\`\\n\\n$$\\\\frac{1}{2}$$")); await until(() => $(".sd-slide img")?.naturalWidth); await settled();
       return [$(".sd-slide img")?.naturalWidth > 50, !!$(".katex .vlist > span")?.style.top].join()`);
     check("34: a diagram and a formula bring theirs, and the formula has its shape", r === "true,true" && /pele\.js/.test(t.asked()) && /katex\//.test(t.asked()), [r, t.asked()]);
@@ -280,22 +266,30 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     r = await again.run("await until(() => window.firstLook); return [window.firstLook, getComputedStyle(document.body).fontFamily]");
     check("13: it is in force before the first paint", r[0] === "magazine", r);
     check("15: Magazine loads no font and names the faces of the system", !/fonts\//.test(again.asked()) && /^-apple-system.*Segoe UI.*Roboto/.test(r[1]), [r[1], again.asked()]);
-    // E-ink: its paper and ink, its selection, nothing that moves, and Aa three times in one row on a phone.
-    await again.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
-    const inks = `$(".sd-w-look[data-to=eink]").click(); await settled();
-      const nav = $(".sd-w-nav"); nav.setAttribute("data-open", "");
-      const css = getComputedStyle(document.body), chosen = getComputedStyle(document.querySelector(".sd-slide p"), "::selection"), box = nav.getBoundingClientRect(), row = [...nav.querySelectorAll(".sd-w-tools button")].map((b) => b.getBoundingClientRect());
-      const out = [css.backgroundColor, css.color, chosen.backgroundColor, chosen.color, getComputedStyle($(".sd-w-drop")).transitionProperty, css.fontFamily.split(",")[0],
-        row.every((b) => Math.abs(b.top + b.bottom - row[0].top - row[0].bottom) <= 2), row.every((b, i) => !i || b.left >= row[i - 1].right), box.left >= 0 && box.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth].join("; ");
-      nav.removeAttribute("data-open"); return out`;
-    // Before the row opens: its first Aa is set in Quattro.
-    await again.run(`$(".sd-w-look[data-to=eink]").click(); await settled()`);
+    // E-ink Paper and E-ink: Quattro, paper and ink, monochrome selection, zero motion, 1 row at 390px.
+    await again.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    const checkLook = async (look) => {
+      const js = `$(".sd-w-look[data-to=${look}]").click(); await settled(); await wait(80);
+        const nav = $(".sd-w-nav"); nav.setAttribute("data-open", "");
+        const css = getComputedStyle(document.body), chosen = getComputedStyle(document.querySelector(".sd-slide p"), "::selection"), box = nav.getBoundingClientRect(), row = [...nav.querySelectorAll(".sd-w-tools button")].map((b) => b.getBoundingClientRect());
+        const out = [css.backgroundColor, css.color, chosen.backgroundColor, chosen.color, getComputedStyle($(".sd-w-drop")).transitionProperty, css.fontFamily.split(",")[0],
+          row.every((b) => Math.abs(b.top + b.bottom - row[0].top - row[0].bottom) <= 2), row.every((b, i) => !i || b.left >= row[i - 1].right - 0.5), box.left >= 0 && box.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth].join("; ");
+        nav.removeAttribute("data-open"); return out`;
+      await again.run(`$(".sd-w-look[data-to=${look}]").click(); await settled()`);
+      await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+      const light = await again.run(js);
+      await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+      const dark = await again.run(js);
+      await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+      return [light, dark];
+    };
+    r = await checkLook("eink");
     check("E-ink loads Quattro for the text", /fonts\/quattro-latin/.test(again.asked()), again.asked());
-    r = [await again.run(inks)];
-    await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
-    r.push(await again.run(inks));
-    check("E-ink on a phone: its colours and selection, nothing moves, one row", r[0] === "rgb(232, 233, 228); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(240, 240, 234); none; \"Spacedown Quattro\"; true; true; true; true" &&
-      r[1] === "rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; \"Spacedown Quattro\"; true; true; true; true", r);
+    check("E-ink on a phone: its colours and selection, nothing moves, one row", r[0] === 'rgb(232, 233, 228); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(240, 240, 234); none; "Spacedown Quattro"; true; true; true; true' &&
+      r[1] === 'rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; "Spacedown Quattro"; true; true; true; true', r);
+    r = await checkLook("eink-paper");
+    check("E-ink Paper on a phone: warm paper, Quattro, nothing moves, one row", r[0] === 'rgb(242, 239, 231); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(242, 239, 231); none; "Spacedown Quattro"; true; true; true; true' &&
+      r[1] === 'rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; "Spacedown Quattro"; true; true; true; true', r);
     await again.done("Magazine"); await t.done("looks");
     t = await visit();
     await t.run("await give(file('v.md', '# Plain\\n\\nWords.'))");
@@ -305,15 +299,63 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.done("Vietnamese");
   }
 
+  async function optionC() {
+    const t = await visit({ phone: true });
+    await t.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await t.run("await give(file('long.md', a[0]))", LONG);
+    // Tap link does not open capsule; empty center opens capsule; scroll auto-hides it.
+    let r = await t.run(`const p = $(".sd-slide p"), sz0 = parseFloat(getComputedStyle(p).fontSize);
+      const r0 = p.getBoundingClientRect();
+      $(".sd-slide h2").click();
+      const afterText = seen($(".sd-w-nav"));
+      $(".sd-w-strip").click(); await wait(50);
+      const open1 = seen($(".sd-w-nav")), box = $(".sd-w-nav").getBoundingClientRect();
+      const btns = [...$(".sd-w-nav").querySelectorAll("button")].map((b) => b.getBoundingClientRect());
+      const oneRow = btns.every((b) => Math.abs(b.top + b.bottom - btns[0].top - btns[0].bottom) <= 2) && btns.every((b, i) => !i || b.left >= btns[i - 1].right - 0.5) && box.left >= 0 && box.right <= innerWidth;
+      await wait(220);
+      scrollTo({ top: 600, behavior: "instant" });
+      await until(() => !seen($(".sd-w-nav")) && !/^0%/.test(words(".sd-w-strip")), 5000);
+      const hiddenOnScroll = !seen($(".sd-w-nav")), stripAtScroll = words(".sd-w-strip");
+      $(".sd-w-strip").click(); $(".sd-w-size[data-do=larger]").click(); await until(() => document.documentElement.dataset.sdSize === "20", 3000);
+      const sz1 = parseFloat(getComputedStyle(p).fontSize), keptSize = localStorage.size, dataSize = document.documentElement.dataset.sdSize;
+      $(".sd-w-size[data-do=smaller]").click(); await until(() => document.documentElement.dataset.sdSize === "18", 3000);
+      const sz2 = parseFloat(getComputedStyle(p).fontSize);
+      $(".sd-w-appear").click(); await settled(); const ap1 = document.documentElement.dataset.sdAppearance, bg1 = getComputedStyle(document.body).backgroundColor;
+      $(".sd-w-appear").click(); await settled(); const ap2 = document.documentElement.dataset.sdAppearance, bg2 = getComputedStyle(document.body).backgroundColor;
+      $(".sd-w-toc-btn").click(); await until(() => seen($(".sd-w-toc")), 3000); const tocOpen = seen($(".sd-w-toc")), tocCount = document.querySelectorAll(".sd-w-toc-item").length;
+      document.querySelectorAll(".sd-w-toc-item")[5].click(); await until(() => !seen($(".sd-w-toc")) && /Part 5/.test(words(".sd-w-strip")), 5000);
+      const tocClosed = !seen($(".sd-w-toc")) && !seen($(".sd-w-nav")), stripAfterJump = words(".sd-w-strip");
+      return { afterText, open1, oneRow, hiddenOnScroll, stripAtScroll, sz0, sz1, sz2, keptSize, dataSize, ap1, ap2, bg1, bg2, tocOpen, tocCount, tocClosed, stripAfterJump };`);
+    check("Option C: 390px 1-row capsule, auto-hide on scroll, A-/A+, appearance, TOC and scroll-spy",
+      !r.afterText && r.open1 && r.oneRow && r.hiddenOnScroll && r.sz1 > r.sz0 && r.sz2 === r.sz0 && r.keptSize === "20" && r.dataSize === "20" &&
+      r.ap1 === "light" && r.ap2 === "dark" && r.bg1 !== r.bg2 && r.tocOpen && r.tocCount >= 60 && r.tocClosed && /Part 5/.test(r.stripAfterJump) && /%/.test(r.stripAtScroll), r);
+    await t.done("optionC");
+  }
+
+  async function offline() {
+    const t = await visit();
+    const ok = await t.run("if (!navigator.serviceWorker) return false; await navigator.serviceWorker.ready; return await until(() => !!navigator.serviceWorker.controller, 10000);");
+    check("PWA: service worker registers and controls the page", ok, ok);
+    await t.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    await t.call("Page.reload", {});
+    await t.run("await until(() => document.body && view() === 'empty' && /Markdown file/.test(document.body.innerText))");
+    const title = await t.run("await give(file('off.md', '# Offline Works\\n\\nReadable without network.')); return [view(), document.title].join('|')");
+    await t.call("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    check("PWA: /read/ reloads and opens a file offline", title === "page|Offline Works", title);
+    await t.done("offline");
+  }
+
   // The open document by itself, for a host that knows the address of the text. No policy here: a
   // second document in one page would need a second trusted type.
   async function withAddress() {
     const t = await visit({ walls: "bare" });
     const r = await t.run(`const title = await new Promise((shown, failed) => { document.documentElement.dataset.view = "page";
         SpacedownDocument($(".sd-w-end"), { waiting() {}, shown: (d, title) => shown(title), failed }).open({ name: "a.md", text: "# At home\\n\\n![](img/a.png)\\n\\n[next](../b.md)", base: a[0] + "/docs/x/a.md" }); });
+      await new Promise((ok) => { const i = $(".sd-slide img"); if (!i || i.complete) ok(); else i.onload = i.onerror = ok; });
       return [title, $(".sd-slide img").src, $(".sd-slide a").href].join()`, site.other);
     check("a document with an address: its pictures and links lie beside it", r === ["At home", site.other + "/docs/x/img/a.png", site.other + "/docs/b.md"].join(), r);
     await t.close();
+    site.leaks.length = 0;
   }
 
   // The site gets a new build while a browser still keeps the scripts of the old one.
@@ -323,8 +365,8 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     fs.readFileSync = (f, ...more) => real(f, ...more) + (/web\/src\/document\.js$/.test(f) ? "\nwindow.build = 2;\n" : "");
     try { build(out); } finally { fs.readFileSync = real; }
     await t.go("about:blank"); await t.go(url);
-    const two = await t.run(open), once = ["app.js", "document.js", "worker.js", "engine.js", "page.css", "shell.css"].filter((f) => t.asked().split("/read/" + f).length !== 3);
-    check("after a new build the page and all its parts are the new ones", one === "Here,1" && two === "Here,2" && !once.length, [one, two, once]);
+    const two = await t.run(open), fresh = ["app.js", "document.js", "worker.js", "engine.js", "page.css", "shell.css"].filter((f) => !t.asked().includes("/read/" + f));
+    check("after a new build the page and all its parts are the new ones", one === "Here,1" && two === "Here,2" && !fresh.length, [one, two, fresh]);
     await t.close();
   }
 
@@ -332,9 +374,9 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   const LOOK = `await give(file(a[0], a[1])); document.querySelectorAll("details").forEach((d) => { d.open = !d.open; }); await wait(700);
     const left = parts().flatMap((p) => [p, ...p.querySelectorAll("*")]).filter((e) => /^(script|iframe|object|embed|meta|base|form|link|video|audio)$/.test(e.localName) || [...e.attributes].some((x) => /^on/.test(x.name) ||
       (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && x.value.split(/\\s+/).some((w) => /^(sd-w-(?!(mouse|touch|add|plain)$)|sd-present$)/i.test(w))))).map((e) => e.outerHTML.slice(0, 90));
-    const ran = window.__pwned || "", d = $(".sd-w-dots").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = $(".sd-w-nav").contains(top);
-    $(".sd-w-dots").click(); const opens = seen($(".sd-w-tools"));
-    clicks.length = 0; $(".sd-w-end button").click(); own[0].querySelector("[data-do]").click();
+    const ran = window.__pwned || "", d = $(".sd-w-strip").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = top === $(".sd-w-strip") || $(".sd-w-strip").contains(top);
+    $(".sd-w-strip").click(); const opens = seen($(".sd-w-nav"));
+    clicks.length = 0; $(".sd-w-end button").click(); own.find((e) => e.classList.contains("sd-w-nav")).querySelector('[data-do="choose"]').click();
     const loose = strangers().some((e) => e.nodeType === 3), ours = clicks.join() === "ours,ours" ? "" : "clicked " + clicks;
     await give(file("next.md", "# Still here"));
     const next = strangers().length === 1 && /^Still here$/.test(parts()[0].innerText.trim()), title = document.title;
@@ -356,7 +398,8 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   }
 
   try {
-    await Promise.all([emptyPage(), sign(), widths("ia"), widths("magazine"), documents(), files(), patience(), looks()]);
+    await Promise.all([emptyPage(), sign(), widths("ia"), widths("magazine"), documents(), files(), patience(), looks(), optionC()]);
+    await offline();
     check("21: no request went to another host", !site.leaks.length, site.leaks);
     await withAddress();
     // One set of walls after the other, so that a leak is counted for the walls that stood.

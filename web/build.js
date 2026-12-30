@@ -15,11 +15,12 @@ const ROOT = path.join(__dirname, ".."), CORE = "integrations/safari/quick-look/
 const REPO = "https://github.com/consolelabs/spacedown";
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
-// The policy of the page and of its worker. No inline script or style, no eval, no other host.
+// The policy of the page, its worker, and its service worker. No inline script or style, no eval, no other host.
 const PAGE_POLICY = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; " +
-  "img-src 'self' blob: data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; " +
+  "img-src 'self' blob: data:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; " +
   "require-trusted-types-for 'script'; trusted-types sd";
 const WORKER_POLICY = "default-src 'none'; script-src 'self'";
+const SW_POLICY = "default-src 'none'; script-src 'self'; connect-src 'self'";
 
 // The rest of the site forbids every script with a policy of its own. Two policies would both
 // count, so each block first takes off (!) what an earlier block set.
@@ -36,6 +37,11 @@ function headers(at) {
 ${at}worker.js
   ! Content-Security-Policy
   Content-Security-Policy: ${WORKER_POLICY}
+${at}sw.js
+  ! Content-Security-Policy
+  Content-Security-Policy: ${SW_POLICY}
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 ${at}
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate, no-transform
@@ -71,7 +77,7 @@ function licenses() {
   let commit = "";
   try { commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { /* not a clone */ }
   const parts = [
-    ["Spacedown: index.html, app.js, document.js, worker.js, shell.css and its parts of engine.js and page.css",
+    ["Spacedown: index.html, app.js, document.js, worker.js, sw.js, manifest.webmanifest, shell.css and its parts of engine.js and page.css",
       `Copyright (c) 2026 Console Labs. AGPL-3.0-only, the full text is at the end.\nThe source of this page: ${REPO}${commit ? "/tree/" + commit : ""}\nHow to build it: web/README.md there.`],
     ["marked 12.0.2, in engine.js. https://github.com/markedjs/marked", read("web/licenses/marked.txt")],
     ["KaTeX 0.19.0, in engine.js, page.css and katex/. https://github.com/KaTeX/KaTeX", read("assets/katex/LICENSE")],
@@ -97,6 +103,7 @@ function marked(dir) {
     const at = path.join(dir, file);
     fs.writeFileSync(at, fs.readFileSync(at, "utf8").replace(/"([a-z]+\.(?:js|css))"/g, (all, part) => PARTS.includes(part) ? `"${part}?v=${mark}"` : all));
   }
+  return mark;
 }
 
 // marks: false for the browser extension, which has all its files at hand.
@@ -110,9 +117,11 @@ function build(out, at = "/read/", { marks = true } = {}) {
   write("pele.js", read(CORE + "pele.global.js"));
   for (const [file, icon] of [["icon.png", "favicon-32.png"], ["touch-icon.png", "apple-touch-icon.png"]]) fs.copyFileSync(path.join(ROOT, "site/assets", icon), path.join(dir, file));
   write("page.css", pageCss());
-  for (const file of ["app.js", "document.js", "worker.js", "shell.css"]) write(file, read("web/src/" + file));
+  for (const file of ["app.js", "document.js", "worker.js", "shell.css", "manifest.webmanifest"]) write(file, read("web/src/" + file));
   write("index.html", read("web/src/index.html").replace("<!-- styles -->", '<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="shell.css">'));
-  if (marks) marked(dir);
+  const mark = marks ? marked(dir) : "";
+  const swAssets = ["./", "manifest.webmanifest", "icon.png", "touch-icon.png", ...PARTS.map((file) => mark ? `${file}?v=${mark}` : file)];
+  write("sw.js", read("web/src/sw.js").replace("__MARK__", mark || "dev").replace("__ASSETS__", JSON.stringify(swAssets)));
   write("licenses.txt", licenses());
   for (const [from, to] of [["web/fonts", "fonts"], ["assets/katex/fonts", "katex"]]) {
     for (const file of fs.readdirSync(path.join(ROOT, from))) {
@@ -120,10 +129,10 @@ function build(out, at = "/read/", { marks = true } = {}) {
     }
   }
   fs.writeFileSync(path.join(out, "_headers"), headers(at));
-  return { dir };
+  return { dir, mark };
 }
 
-module.exports = { build, headers, PAGE_POLICY, WORKER_POLICY };
+module.exports = { build, headers, PAGE_POLICY, WORKER_POLICY, SW_POLICY };
 
 if (require.main === module) {
   const made = build(path.resolve(process.argv[2] || path.join(__dirname, "dist")));

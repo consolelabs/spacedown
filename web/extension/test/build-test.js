@@ -4,7 +4,7 @@ const assert = require("assert"), fs = require("fs"), os = require("os"), path =
 const { build } = require("../build.js");
 
 const out = build(fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-test-")));
-const read = (file) => fs.readFileSync(path.join(out, file), "utf8");
+const read = (file, base = out) => fs.readFileSync(path.join(base, file), "utf8");
 let passed = 0;
 function test(name, act) { try { act(); passed++; console.log("ok   " + name); } catch (e) { process.exitCode = 1; console.log("FAIL " + name + "\n     " + e.message); } }
 
@@ -25,6 +25,8 @@ const render = background();
 
 test("it asks for three permissions and no site", () => {
   const m = JSON.parse(read("manifest.json"));
+  assert.strictEqual(m.minimum_chrome_version, "127");
+  assert.strictEqual(m.background.service_worker, "background.js");
   assert.deepStrictEqual(m.permissions, ["activeTab", "scripting", "storage"]);
   for (const k of ["host_permissions", "optional_permissions", "optional_host_permissions", "content_scripts", "web_accessible_resources", "externally_connectable", "update_url"]) assert(!(k in m), k);
   assert.match(m.content_security_policy.extension_pages, /default-src 'none'; script-src 'self'/);
@@ -47,6 +49,11 @@ test("the styles fit a shadow tree", () => {
   const s = box.SPACEDOWN_STYLE, all = s.page + s.around;
   assert(!/:root|\drem\b|@font-face|@page/.test(all), (/.{30}(:root|\drem\b|@font-face|@page).{30}/.exec(all) || [])[0]);
   assert.strictEqual(all.split("{").length, all.split("}").length);
+  assert(!/@media\s*\(\s*max-width:\s*890px\s*\)[^{]*\{[^}]*position:\s*absolute/i.test(s.around));
+  assert(!/sd-w-dots/.test(s.shell) && /class="sd-w-strip"/.test(s.shell) && /class="sd-w-toc"/.test(s.shell));
+  for (const k of ["ia", "magazine", "eink-paper", "eink"]) assert(s.shell.includes(`data-to="${k}"`), k);
+  for (const k of ["smaller", "larger", "appearance", "toc", "save", "back"]) assert(s.shell.includes(`data-do="${k}"`), k);
+  assert(/dialog:has\(\[data-sd-theme="eink-paper"\]\)/.test(s.around) && !/Georgia/.test(s.around) && !/\b(anchor-name|position-area|position-try)\b/.test(s.around));
   assert.strictEqual(box.SpacedownScope("a{margin:-1.5rem .5rem 0}:root b{top:2rem}@page{margin:1cm}"), "a{margin:calc(-1.5 * var(--sd-rem)) calc(.5 * var(--sd-rem)) 0}.sd-root b{top:calc(2 * var(--sd-rem))}");
   assert.strictEqual(s.fonts.length, 32);
   for (const f of s.fonts) assert(fs.existsSync(path.join(out, f.file)), f.file);
@@ -113,5 +120,87 @@ test("a changed Defuddle does not build", () => {
   try { assert.throws(() => build(path.join(out, "again")), /not the pinned file/); } finally { fs.readFileSync = real; }
 });
 
-fs.rmSync(out, { recursive: true, force: true });
-console.log(`extension build: ${passed} passed`);
+test("say.js omits chrome://extensions button on Safari and without file access API", () => {
+  const run = (protocol, hasApi) => {
+    const btn = { hidden: true, textContent: "", onclick: null };
+    const chrome = { runtime: { id: "abc", sendMessage: async () => null }, ...(hasApi ? { extension: { isAllowedFileSchemeAccess: async () => false } } : {}) };
+    vm.runInContext(read("say.js"), vm.createContext({ location: { search: "?file", protocol }, navigator: { userAgent: "" }, document: { querySelector: (s) => s === "p" ? { textContent: "" } : btn }, chrome, setTimeout, close() {} }));
+    return btn.hidden;
+  };
+  assert.deepStrictEqual([run("safari-web-extension:", false), run("safari-web-extension:", true), run("chrome-extension:", false), run("chrome-extension:", true)], [true, true, true, false]);
+});
+
+const safariOut = build(fs.mkdtempSync(path.join(os.tmpdir(), "sd-ext-safari-")), { safari: true });
+const check = async (name, act) => { try { await act(); passed++; console.log("ok   " + name); } catch (e) { process.exitCode = 1; console.log("FAIL " + name + "\n     " + e.message); } };
+
+(async () => {
+  await check("safari build strips minimum_chrome_version and importScripts, loads pele lazily", async () => {
+    const m = JSON.parse(read("manifest.json", safariOut));
+    assert(!("minimum_chrome_version" in m) && !/importScripts/.test(read("background.js", safariOut) + read("worker.js", safariOut)));
+    assert.deepStrictEqual(m.background, { scripts: ["engine.js", "worker.js", "background.js"], persistent: false });
+    const loaded = [], events = {}, on = (n) => ({ addListener: (f) => { events[n] = f; } });
+    const box = { console, URL, TextDecoder, btoa, document: { compatMode: "CSS1Compat", createElement: () => ({}), head: { appendChild: (s) => { loaded.push(s.src); vm.runInContext(read(s.src, safariOut), box, { filename: s.src }); s.onload(); } } }, chrome: { runtime: { onMessage: on("message") }, action: { onClicked: on("press") } } };
+    box.self = vm.createContext(box);
+    for (const f of m.background.scripts) vm.runInContext(read(f, safariOut), box, { filename: f });
+    let plainRes;
+    events.message({ render: { id: 1, text: "# Hello", base: "", known: [], pictures: [], settings: { theme: "eink-paper", topLine: false } } }, {}, (ans) => { plainRes = ans; });
+    assert.match(plainRes.body, /Hello/); assert.deepStrictEqual(loaded, []);
+    const diagRes = await new Promise((resolve) => { assert.strictEqual(events.message({ render: { id: 2, text: "```mermaid\ngraph TD;A-->B\n```", base: "", known: [], pictures: [], settings: { theme: "eink-paper", topLine: false } } }, {}, resolve), true); });
+    assert.deepStrictEqual(loaded, ["pele.js"]); assert.match(diagRes.body, /src="data:image\/svg\+xml/);
+  });
+
+  await check("saving persists in chrome.storage.session and openPopup falls back to inline toast", async () => {
+    const store = {}, calls = { exec: [], tabs: [] };
+    const makeBg = (withSession) => {
+      const events = {}, on = (n) => ({ addListener: (f) => { events[n] = f; } });
+      const chrome = {
+        runtime: { onMessage: on("message"), id: "ext1" },
+        action: { onClicked: on("press"), setPopup: async () => {}, openPopup: async () => { throw new Error("unsupported"); } },
+        scripting: { executeScript: async (opts) => { calls.exec.push(opts); return [{ result: "nothing" }]; } },
+        tabs: { create: async (opts) => { calls.tabs.push(opts); } },
+        storage: withSession ? { session: { set: async (o) => Object.assign(store, o), get: async (k) => ({ [k]: store[k] }), remove: async (k) => { delete store[k]; } } } : {}
+      };
+      const box = { console, URL, TextDecoder, btoa, setTimeout, clearTimeout, chrome };
+      box.self = vm.createContext(box);
+      vm.runInContext(read("worker.js", safariOut), box); vm.runInContext(read("background.js", safariOut), box);
+      return events;
+    };
+    const bg1 = makeBg(true), bg2 = makeBg(true), bgMem = makeBg(false);
+    bg1.message({ save: { name: "note.md", text: "# Note" } }, { tab: { id: 7, windowId: 1, index: 0 } }, () => {});
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepStrictEqual(await new Promise((r) => bg2.message({ saving: true }, {}, r)), { name: "note.md", text: "# Note" });
+    calls.tabs.length = 0; calls.exec.length = 0;
+    await bg1.press({ id: 9, windowId: 1, index: 0, url: "https://example.com/" });
+    assert.strictEqual(calls.tabs.length, 0);
+    assert.strictEqual(calls.exec.at(-1).args[0], "No article here. Open a story, then press again.");
+    bgMem.message({ save: { name: "mem.md", text: "hi" } }, { tab: { id: 8, windowId: 1, index: 0 } }, () => {});
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepStrictEqual(await new Promise((r) => bgMem.message({ saving: true }, {}, r)), { name: "mem.md", text: "hi" });
+  });
+
+  await check("page.js handles missing root.getSelection and uses navigator.share on iOS", async () => {
+    const pageSrc = read("page.js");
+    assert(/typeof root\.getSelection === "function"/.test(pageSrc) && !/root\.getSelection\(\)\./.test(pageSrc) && /getComposedRanges\(\{ shadowRoots: \[root\] \}\)/.test(pageSrc));
+    let winSelected = null, shared = null, downloaded = false;
+    const listeners = { root: {} }, style = { setProperty() {}, removeProperty() {}, getPropertyValue: () => "", getPropertyPriority: () => "", length: 0 };
+    const mk = (tag) => ({ localName: tag, childNodes: [], dataset: {}, style, attributes: {}, isConnected: true, hidden: true, classList: { toggle() {} }, setAttribute(k, v) { this.attributes[k] = v; }, getAttribute(k) { return this.attributes[k]; }, hasAttribute(k) { return k in this.attributes; }, removeAttribute(k) { delete this.attributes[k]; }, toggleAttribute(k, o) { o ? this.attributes[k] = "" : delete this.attributes[k]; }, append() {}, appendChild() {}, remove() {}, addEventListener() {}, removeEventListener() {}, contains: () => false, focus() {}, showModal() { this.open = true; }, close() { this.open = false; }, querySelector: (s) => els[s] || null, querySelectorAll: (s) => s === ".sd-slide" ? [slideEl] : [], click() { if (tag === "a") downloaded = true; } });
+    const slideEl = { localName: "section", childNodes: [{}], textContent: "Hello", querySelectorAll: () => [] };
+    const els = { ".sd-w-strip": mk("button"), ".sd-w-nav": mk("nav"), ".sd-w-toc": mk("nav"), ".sd-w-toc-btn": mk("button"), ".sd-w-say h1": mk("h1"), ".sd-w-say p": mk("p"), ".sd-w-say": mk("div"), ".sd-w-by": mk("p"), ".sd-w-end": mk("footer") };
+    const winSel = { isCollapsed: false, toString: () => "hi", getComposedRanges: ({ shadowRoots }) => [{ collapsed: !shadowRoots.length }], setBaseAndExtent: (...a) => { winSelected = a; } };
+    class FakeFile { constructor(p, n, o) { this.name = n; this.type = o.type; } }
+    class FakeDOMParser { parseFromString() { return { createElement: (t) => Object.assign(mk(t), { attachShadow: () => ({ adoptedStyleSheets: [], activeElement: null, append() {}, addEventListener(k, f) { listeners.root[k] = f; } }) }), body: { childNodes: [] } }; } }
+    const box = { console, URL, Map, Set, File: FakeFile, Blob, CSSStyleSheet: class { replaceSync() {} }, DOMParser: FakeDOMParser, MutationObserver: class { observe() {} disconnect() {} }, CSS: { registerProperty() {} }, SPACEDOWN_STYLE: { page: "", around: "", shell: "", fonts: [] }, SpacedownScope: (s) => s, SpacedownWall: (b) => b, SpacedownDocument: (_, h) => ({ open: (d) => h.shown(d, d.name), close() {}, again() {}, keepPlace: (f) => f(), jump() {}, blocks: () => [slideEl] }), SpacedownArticle: { isText: () => true, isPage: () => false, fromText: () => ({ name: "a.md", text: "# A", base: "https://example.com/a.md", by: "", file: { name: "a.md", text: "# A" } }) }, performance: { now: () => 1000 }, scrollX: 0, scrollY: 0, innerWidth: 390, innerHeight: 844, scrollTo() {}, addEventListener() {}, removeEventListener() {}, requestAnimationFrame: (f) => f(), setTimeout: () => 1, clearTimeout() {}, navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)", platform: "iPhone", maxTouchPoints: 5, canShare: () => true, share: async (d) => { shared = d; } }, document: { documentElement: mk("html"), hidden: true, title: "t", adoptNode: (n) => n, createElement: mk, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, fonts: { add() {}, delete() {} } }, location: { protocol: "https:" }, chrome: { storage: { local: { get: async () => ({ look: "eink-paper", appearance: "dark", size: 20 }), set() {} } }, runtime: { sendMessage: async () => null } } };
+    box.window = box; box.window.getSelection = () => winSel; box.self = box;
+    vm.runInContext(pageSrc, vm.createContext(box), { filename: "page.js" });
+    await new Promise((r) => setTimeout(r, 20));
+    listeners.root.keydown({ key: "a", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} });
+    assert.deepStrictEqual(winSelected, [slideEl, 0, slideEl, 1]);
+    listeners.root.click({ isTrusted: true, target: { closest: (s) => s === "[data-do]" ? { dataset: { do: "save" } } : null } });
+    await new Promise((r) => setTimeout(r, 20));
+    assert(!downloaded && shared && shared.files[0].name === "a.md" && shared.files[0].type === "text/markdown");
+  });
+
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.rmSync(safariOut, { recursive: true, force: true });
+  console.log(`extension build: ${passed} passed`);
+})();
