@@ -252,6 +252,7 @@ window.SpacedownDocument = function (end, host) {
     change();
     if (!held.isConnected) { held = blocks[block].children[child]; }
     if (held) scroller.scrollTop += held.getBoundingClientRect().top - y;
+    if (host.kept) host.kept();
   }
 
   return {

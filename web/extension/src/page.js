@@ -372,6 +372,10 @@ self.spacedown = (function () {
       },
       failed: function (d, why) {
         say(doc.name + ({ slow: " takes very long to open.", large: " is too large to show." }[why] || " cannot be opened now."), "");
+      },
+      kept: function () {
+        open.openedAtScroll = dialog.scrollTop;
+        open.openedTime = performance.now();
       }
     });
     setLook(prefs.look);

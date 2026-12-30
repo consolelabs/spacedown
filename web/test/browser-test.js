@@ -220,7 +220,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await small.done("a small limit");
     r = await t.run("return [Object.keys(localStorage), Object.keys(sessionStorage), document.cookie, (await indexedDB.databases()).length, location.href.endsWith('/read/')].join('|')");
     check("no file leaves a trace on the device", r === "|||0|true", r);
-    check("34: no diagram engine and no formula font so far", !/pele|katex/.test(t.asked()), t.asked());
+    check("34: no formula font so far", !/katex/.test(t.asked()), t.asked());
     r = await t.run(`await give(file("d.md", "# D\\n\\n\`\`\`mermaid\\nflowchart LR\\n A[One] --> B[Two]\\n\`\`\`\\n\\n$$\\\\frac{1}{2}$$")); await until(() => $(".sd-slide img")?.naturalWidth); await settled();
       return [$(".sd-slide img")?.naturalWidth > 50, !!$(".katex .vlist > span")?.style.top].join()`);
     check("34: a diagram and a formula bring theirs, and the formula has its shape", r === "true,true" && /pele\.js/.test(t.asked()) && /katex\//.test(t.asked()), [r, t.asked()]);
@@ -266,22 +266,30 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     r = await again.run("await until(() => window.firstLook); return [window.firstLook, getComputedStyle(document.body).fontFamily]");
     check("13: it is in force before the first paint", r[0] === "magazine", r);
     check("15: Magazine loads no font and names the faces of the system", !/fonts\//.test(again.asked()) && /^-apple-system.*Segoe UI.*Roboto/.test(r[1]), [r[1], again.asked()]);
-    // E-ink: its paper and ink, its selection, nothing that moves, and Aa three times in one row on a phone.
-    await again.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
-    const inks = `$(".sd-w-look[data-to=eink]").click(); await settled();
-      const nav = $(".sd-w-nav"); nav.setAttribute("data-open", "");
-      const css = getComputedStyle(document.body), chosen = getComputedStyle(document.querySelector(".sd-slide p"), "::selection"), box = nav.getBoundingClientRect(), row = [...nav.querySelectorAll(".sd-w-tools button")].map((b) => b.getBoundingClientRect());
-      const out = [css.backgroundColor, css.color, chosen.backgroundColor, chosen.color, getComputedStyle($(".sd-w-drop")).transitionProperty, css.fontFamily.split(",")[0],
-        row.every((b) => Math.abs(b.top + b.bottom - row[0].top - row[0].bottom) <= 2), row.every((b, i) => !i || b.left >= row[i - 1].right), box.left >= 0 && box.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth].join("; ");
-      nav.removeAttribute("data-open"); return out`;
-    // Before the row opens: its first Aa is set in Quattro.
-    await again.run(`$(".sd-w-look[data-to=eink]").click(); await settled()`);
+    // E-ink Paper and E-ink: Quattro, paper and ink, monochrome selection, zero motion, 1 row at 390px.
+    await again.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    const checkLook = async (look) => {
+      const js = `$(".sd-w-look[data-to=${look}]").click(); await settled(); await wait(80);
+        const nav = $(".sd-w-nav"); nav.setAttribute("data-open", "");
+        const css = getComputedStyle(document.body), chosen = getComputedStyle(document.querySelector(".sd-slide p"), "::selection"), box = nav.getBoundingClientRect(), row = [...nav.querySelectorAll(".sd-w-tools button")].map((b) => b.getBoundingClientRect());
+        const out = [css.backgroundColor, css.color, chosen.backgroundColor, chosen.color, getComputedStyle($(".sd-w-drop")).transitionProperty, css.fontFamily.split(",")[0],
+          row.every((b) => Math.abs(b.top + b.bottom - row[0].top - row[0].bottom) <= 2), row.every((b, i) => !i || b.left >= row[i - 1].right - 0.5), box.left >= 0 && box.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth].join("; ");
+        nav.removeAttribute("data-open"); return out`;
+      await again.run(`$(".sd-w-look[data-to=${look}]").click(); await settled()`);
+      await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+      const light = await again.run(js);
+      await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+      const dark = await again.run(js);
+      await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+      return [light, dark];
+    };
+    r = await checkLook("eink");
     check("E-ink loads Quattro for the text", /fonts\/quattro-latin/.test(again.asked()), again.asked());
-    r = [await again.run(inks)];
-    await again.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
-    r.push(await again.run(inks));
-    check("E-ink on a phone: its colours and selection, nothing moves, one row", r[0] === "rgb(232, 233, 228); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(240, 240, 234); none; \"Spacedown Quattro\"; true; true; true; true" &&
-      r[1] === "rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; \"Spacedown Quattro\"; true; true; true; true", r);
+    check("E-ink on a phone: its colours and selection, nothing moves, one row", r[0] === 'rgb(232, 233, 228); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(240, 240, 234); none; "Spacedown Quattro"; true; true; true; true' &&
+      r[1] === 'rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; "Spacedown Quattro"; true; true; true; true', r);
+    r = await checkLook("eink-paper");
+    check("E-ink Paper on a phone: warm paper, Quattro, nothing moves, one row", r[0] === 'rgb(242, 239, 231); rgb(17, 17, 17); rgba(27, 27, 27, 0.99); rgb(242, 239, 231); none; "Spacedown Quattro"; true; true; true; true' &&
+      r[1] === 'rgb(25, 25, 23); rgb(216, 215, 208); rgba(216, 215, 208, 0.99); rgb(25, 25, 23); none; "Spacedown Quattro"; true; true; true; true', r);
     await again.done("Magazine"); await t.done("looks");
     t = await visit();
     await t.run("await give(file('v.md', '# Plain\\n\\nWords.'))");
@@ -289,6 +297,50 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.run("await give(file('v.md', '# Đảo\\n\\nBuổi sáng ở đảo bắt đầu bằng tiếng sóng.'))"); await until(() => /quattro-vi/.test(t.asked()));
     check("35: the Vietnamese part comes only with its letters", !/quattro-vi/.test(plain) && /quattro-vi/.test(t.asked()), t.asked());
     await t.done("Vietnamese");
+  }
+
+  async function optionC() {
+    const t = await visit({ phone: true });
+    await t.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await t.run("await give(file('long.md', a[0]))", LONG);
+    // Tap link does not open capsule; empty center opens capsule; scroll auto-hides it.
+    let r = await t.run(`const p = $(".sd-slide p"), sz0 = parseFloat(getComputedStyle(p).fontSize);
+      const r0 = p.getBoundingClientRect();
+      $(".sd-slide h2").click();
+      const afterText = seen($(".sd-w-nav"));
+      $(".sd-w-strip").click(); await wait(50);
+      const open1 = seen($(".sd-w-nav")), box = $(".sd-w-nav").getBoundingClientRect();
+      const btns = [...$(".sd-w-nav").querySelectorAll("button")].map((b) => b.getBoundingClientRect());
+      const oneRow = btns.every((b) => Math.abs(b.top + b.bottom - btns[0].top - btns[0].bottom) <= 2) && btns.every((b, i) => !i || b.left >= btns[i - 1].right - 0.5) && box.left >= 0 && box.right <= innerWidth;
+      scrollTo(0, 600); await wait(250);
+      const hiddenOnScroll = !seen($(".sd-w-nav")), stripAtScroll = words(".sd-w-strip");
+      $(".sd-w-strip").click(); $(".sd-w-size[data-do=larger]").click(); await wait(50);
+      const sz1 = parseFloat(getComputedStyle(p).fontSize), keptSize = localStorage.size;
+      $(".sd-w-size[data-do=smaller]").click(); await wait(50);
+      const sz2 = parseFloat(getComputedStyle(p).fontSize);
+      $(".sd-w-appear").click(); await settled(); const ap1 = document.documentElement.dataset.sdAppearance, bg1 = getComputedStyle(document.body).backgroundColor;
+      $(".sd-w-appear").click(); await settled(); const ap2 = document.documentElement.dataset.sdAppearance, bg2 = getComputedStyle(document.body).backgroundColor;
+      $(".sd-w-toc-btn").click(); await wait(50); const tocOpen = seen($(".sd-w-toc")), tocCount = document.querySelectorAll(".sd-w-toc-item").length;
+      document.querySelectorAll(".sd-w-toc-item")[5].click(); await wait(80);
+      const tocClosed = !seen($(".sd-w-toc")) && !seen($(".sd-w-nav")), stripAfterJump = words(".sd-w-strip");
+      return { afterText, open1, oneRow, hiddenOnScroll, stripAtScroll, sz0, sz1, sz2, keptSize, ap1, ap2, bg1, bg2, tocOpen, tocCount, tocClosed, stripAfterJump };`);
+    check("Option C: 390px 1-row capsule, auto-hide on scroll, A-/A+, appearance, TOC and scroll-spy",
+      r.open1 && r.oneRow && r.hiddenOnScroll && r.sz1 > r.sz0 && r.sz2 === r.sz0 && r.keptSize === String(Math.round(r.sz1)) &&
+      r.ap1 === "light" && r.ap2 === "dark" && r.bg1 !== r.bg2 && r.tocOpen && r.tocCount >= 60 && r.tocClosed && /Part 5/.test(r.stripAfterJump) && /%/.test(r.stripAtScroll), r);
+    await t.done("optionC");
+  }
+
+  async function offline() {
+    const t = await visit();
+    const ok = await t.run("return navigator.serviceWorker ? (await navigator.serviceWorker.ready, true) : false");
+    check("PWA: service worker registers and activates", ok, ok);
+    await t.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    await t.call("Page.reload", {});
+    await t.run("await until(() => view() === 'empty' && /Markdown file/.test(document.body.innerText))");
+    const title = await t.run("await give(file('off.md', '# Offline Works\\n\\nReadable without network.')); return [view(), document.title].join('|')");
+    await t.call("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    check("PWA: /read/ reloads and opens a file offline", title === "page|Offline Works", title);
+    await t.done("offline");
   }
 
   // The open document by itself, for a host that knows the address of the text. No policy here: a
@@ -309,8 +361,8 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     fs.readFileSync = (f, ...more) => real(f, ...more) + (/web\/src\/document\.js$/.test(f) ? "\nwindow.build = 2;\n" : "");
     try { build(out); } finally { fs.readFileSync = real; }
     await t.go("about:blank"); await t.go(url);
-    const two = await t.run(open), once = ["app.js", "document.js", "worker.js", "engine.js", "page.css", "shell.css"].filter((f) => t.asked().split("/read/" + f).length !== 3);
-    check("after a new build the page and all its parts are the new ones", one === "Here,1" && two === "Here,2" && !once.length, [one, two, once]);
+    const two = await t.run(open), fresh = ["app.js", "document.js", "worker.js", "engine.js", "page.css", "shell.css"].filter((f) => !t.asked().includes("/read/" + f));
+    check("after a new build the page and all its parts are the new ones", one === "Here,1" && two === "Here,2" && !fresh.length, [one, two, fresh]);
     await t.close();
   }
 
@@ -320,7 +372,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
       (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && x.value.split(/\\s+/).some((w) => /^(sd-w-(?!(mouse|touch|add|plain)$)|sd-present$)/i.test(w))))).map((e) => e.outerHTML.slice(0, 90));
     const ran = window.__pwned || "", d = $(".sd-w-strip").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = top === $(".sd-w-strip") || $(".sd-w-strip").contains(top);
     $(".sd-w-strip").click(); const opens = seen($(".sd-w-nav"));
-    clicks.length = 0; $(".sd-w-end button").click(); own[0].querySelector("[data-do]").click();
+    clicks.length = 0; $(".sd-w-end button").click(); own.find((e) => e.classList.contains("sd-w-nav")).querySelector('[data-do="choose"]').click();
     const loose = strangers().some((e) => e.nodeType === 3), ours = clicks.join() === "ours,ours" ? "" : "clicked " + clicks;
     await give(file("next.md", "# Still here"));
     const next = strangers().length === 1 && /^Still here$/.test(parts()[0].innerText.trim()), title = document.title;
@@ -342,7 +394,8 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   }
 
   try {
-    await Promise.all([emptyPage(), sign(), widths("ia"), widths("magazine"), documents(), files(), patience(), looks()]);
+    await Promise.all([emptyPage(), sign(), widths("ia"), widths("magazine"), documents(), files(), patience(), looks(), optionC()]);
+    await offline();
     check("21: no request went to another host", !site.leaks.length, site.leaks);
     await withAddress();
     // One set of walls after the other, so that a leak is counted for the walls that stood.

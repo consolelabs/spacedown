@@ -5,83 +5,7 @@
   --sd-w-hair: color-mix(in srgb, var(--ql-ink) 16%, var(--ql-paper));
 }
 /* Bars that always show stand on a white strip. On the grey paper it would be the brightest thing. */
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) { scrollbar-color: #8e8e87 var(--ql-paper); }
-
-/* E-ink Paper: warm paper tone on Quattro spacing with unified darker insets. */
-:root[data-sd-theme="eink-paper"] {
-  --ql-leading: 1.7;
-  --ql-gap: 1.4em;
-  --ql-item: .45em;
-  --sd-l-paper: #f2efe7;  --sd-d-paper: #191917;
-  --sd-l-ink: #111111;    --sd-d-ink: #d8d7d0;
-  --sd-l-accent: #111111; --sd-d-accent: #d8d7d0;
-  --sd-l-code: #e9e5db;   --sd-d-code: #232320;
-  --ql-ink-soft: #55554f;
-  --ql-rule: rgba(17, 17, 17, .22);
-  --ql-head-rule: #2d2e29;
-  --ql-raised: #e9e5db;
-  --ql-mark: #d2cec2;
-  --ql-bar: #d4d0c5;
-}
-@media screen and (prefers-color-scheme: dark) {
-  :root[data-sd-theme="eink-paper"]:not([data-sd-appearance="light"]) {
-    --ql-ink-soft: #9e9d95; --ql-rule: rgba(216, 215, 208, .22); --ql-head-rule: #8f8e86;
-    --ql-raised: #232320; --ql-mark: #3a3a35; --ql-bar: #35352f;
-  }
-}
-@media screen {
-  :root[data-sd-theme="eink-paper"][data-sd-appearance="dark"] {
-    --ql-ink-soft: #9e9d95; --ql-rule: rgba(216, 215, 208, .22); --ql-head-rule: #8f8e86;
-    --ql-raised: #232320; --ql-mark: #3a3a35; --ql-bar: #35352f;
-  }
-}
-@media print {
-  :root[data-sd-theme="eink-paper"] { --ql-raised: #fff; --ql-rule: #bbb; --ql-head-rule: #333; }
-}
-:root:root[data-sd-theme="eink-paper"] {
-  --hl-word: var(--ql-ink); --hl-title: var(--ql-ink); --hl-string: var(--ql-ink); --hl-built: var(--ql-ink); --hl-name: var(--ql-ink);
-  --hl-value: var(--ql-ink-soft); --hl-comment: var(--ql-ink-soft); --hl-bullet: var(--ql-ink-soft);
-  --hl-added: var(--ql-ink); --hl-added-bg: var(--ql-mark); --hl-gone: var(--ql-ink-soft); --hl-gone-bg: transparent;
-  --sd-link: var(--ql-ink); --sd-neg: var(--ql-ink); --sd-pos: var(--ql-ink); --sd-copy-done: var(--ql-ink);
-  --sd-bar-fill: var(--ql-bar);
-}
-:root[data-sd-theme="eink-paper"] h1 { font-size: 1.85em; line-height: 1.2; letter-spacing: -.015em; margin-bottom: .8em; padding-bottom: .38em; border-bottom: 1px solid var(--ql-head-rule); }
-:root[data-sd-theme="eink-paper"] h2 { font-size: 1.26em; line-height: 1.32; margin: 2.3em 0 .7em; padding-bottom: .26em; border-bottom: 1px solid var(--ql-rule); }
-:root[data-sd-theme="eink-paper"] h3 { font-size: 1.06em; }
-:root[data-sd-theme="eink-paper"] :is(h4, h5, h6) { font-style: italic; font-weight: 400; color: var(--ql-ink-soft); }
-:root[data-sd-theme="eink-paper"] hr { border-top-color: var(--ql-head-rule); }
-:root[data-sd-theme="eink-paper"] a { text-decoration-color: var(--ql-ink-soft); }
-:root[data-sd-theme="eink-paper"] blockquote { border-left: 1px solid var(--ql-head-rule); padding-left: calc(1.15em + 1px); font-style: italic; }
-:root[data-sd-theme="eink-paper"] blockquote :is(em, i, cite) { font-style: normal; }
-:root[data-sd-theme="eink-paper"] blockquote.sd-callout { border: 1px solid var(--ql-rule); border-left: 3px solid var(--ql-ink); padding: .85em 1.15em .9em calc(1.15em - 1px); background: var(--ql-raised); font-style: normal; }
-:root[data-sd-theme="eink-paper"] .sd-callout em { font-style: italic; }
-:root[data-sd-theme="eink-paper"] .sd-callout-head { color: var(--ql-ink); font-size: .74em; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; margin-bottom: .45em; }
-:root[data-sd-theme="eink-paper"] :is(pre, pre.sourceCode) { border: 1px solid var(--ql-rule); border-radius: 2px; }
-:root[data-sd-theme="eink-paper"] :not(pre) > code { border-radius: 2px; }
-:root[data-sd-theme="eink-paper"] :is(.hljs-keyword, .hljs-doctag, .hljs-type, .hljs-selector-tag, .hljs-name, .hljs-title, .hljs-addition) { font-weight: 700; }
-:root[data-sd-theme="eink-paper"] :is(.hljs-comment, .hljs-quote) { font-style: italic; }
-:root[data-sd-theme="eink-paper"] .hljs-deletion { text-decoration: line-through; text-decoration-thickness: 1px; }
-:root[data-sd-theme="eink-paper"] td.sd-bar::before { border-radius: 0; }
-:root[data-sd-theme="eink-paper"] img { filter: grayscale(1) contrast(1.06) !important; }
-:root[data-sd-theme="eink-paper"] .sd-diagram img { filter: grayscale(1) !important; }
-:root[data-sd-theme="eink-paper"] :is(p > img:only-child, p > .sd-pic:only-child > img, .sd-draw) { border-radius: 0; outline: 1px solid var(--ql-rule); outline-offset: -1px; }
-:root[data-sd-theme="eink-paper"] ::selection { background: rgba(27, 27, 27, .99); color: #f2efe7; }
-@media screen and (prefers-color-scheme: dark) {
-  :root[data-sd-theme="eink-paper"]:not([data-sd-appearance="light"]) img { filter: grayscale(1) brightness(.84) !important; }
-  :root[data-sd-theme="eink-paper"]:not([data-sd-appearance="light"]) .sd-diagram img { filter: grayscale(1) !important; }
-  :root[data-sd-theme="eink-paper"]:not([data-sd-appearance="light"]) ::selection { background: rgba(216, 215, 208, .99); color: #191917; }
-}
-@media screen {
-  :root[data-sd-theme="eink-paper"][data-sd-appearance="dark"] img { filter: grayscale(1) brightness(.84) !important; }
-  :root[data-sd-theme="eink-paper"][data-sd-appearance="dark"] .sd-diagram img { filter: grayscale(1) !important; }
-  :root[data-sd-theme="eink-paper"][data-sd-appearance="dark"] ::selection { background: rgba(216, 215, 208, .99); color: #191917; }
-}
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) mark { color: var(--ql-ink); }
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]),
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) *,
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) *::before,
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) :not(.sd-ab)::after { transition: none !important; animation: none !important; }
-:root[data-sd-theme="eink-paper"] .sd-ab::after { animation-duration: 0s !important; animation-duration: 0s, auto !important; }
+:root[data-sd-theme^="eink"] { scrollbar-color: #8e8e87 var(--ql-paper); }
 
 /* Body text size chosen from A- / A+. */
 :root[data-sd-size="14"] { --ql-size: 14px; }
@@ -134,7 +58,7 @@ button.sd-w-strip:focus-visible { outline: 2px solid var(--sd-w-soft); outline-o
   overflow: hidden;
   text-align: center;
 }
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) .sd-w-strip {
+:root[data-sd-theme^="eink"] .sd-w-strip {
   background: var(--ql-paper);
   border-top-color: var(--ql-rule);
   color: var(--ql-ink-soft);
@@ -165,8 +89,8 @@ button.sd-w-strip:focus-visible { outline: 2px solid var(--sd-w-soft); outline-o
   overflow: hidden;
 }
 .sd-w-nav[data-open] { display: flex; }
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) .sd-w-nav {
-  background: var(--ql-raised);
+:root[data-sd-theme^="eink"] .sd-w-nav {
+  background: var(--ql-code-bg);
   border-color: var(--ql-head-rule);
   box-shadow: none;
 }
@@ -196,10 +120,10 @@ button.sd-w-strip:focus-visible { outline: 2px solid var(--sd-w-soft); outline-o
 .sd-w-nav .sd-w-look[data-to="ia"] { font-family: "Spacedown Quattro", ui-monospace, monospace; }
 .sd-w-nav .sd-w-look[data-to="magazine"] { font-family: -apple-system, system-ui, sans-serif; }
 .sd-w-nav .sd-w-look[data-to="eink-paper"] { font-family: "Spacedown Quattro", ui-monospace, monospace; background: #f2efe7; color: #111111; }
-.sd-w-nav .sd-w-look[data-to="eink"] { font-family: Georgia, serif; background: #e8e9e4; color: #111111; }
+.sd-w-nav .sd-w-look[data-to="eink"] { font-family: "Spacedown Quattro", ui-monospace, monospace; background: #e8e9e4; color: #111111; }
 .sd-w-nav .sd-w-look:is([aria-pressed="true"], :hover) { opacity: 1; }
 .sd-w-nav .sd-w-look[aria-pressed="true"] { border-color: var(--ql-ink); box-shadow: inset 0 0 0 1px var(--ql-ink); }
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) .sd-w-nav .sd-w-look[aria-pressed="true"] {
+:root[data-sd-theme^="eink"] .sd-w-nav .sd-w-look[aria-pressed="true"] {
   background: var(--ql-ink);
   color: var(--ql-paper);
   border-color: var(--ql-ink);
@@ -234,8 +158,8 @@ button.sd-w-strip:focus-visible { outline: 2px solid var(--sd-w-soft); outline-o
   letter-spacing: 0;
   word-spacing: 0;
 }
-:root:is([data-sd-theme="eink"], [data-sd-theme="eink-paper"]) .sd-w-toc {
-  background: var(--ql-raised);
+:root[data-sd-theme^="eink"] .sd-w-toc {
+  background: var(--ql-code-bg);
   border-color: var(--ql-head-rule);
   box-shadow: none;
   border-radius: 4px;

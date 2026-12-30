@@ -62,10 +62,11 @@ check("app.js defines 4 looks, 14-24px size, appearance, 230 wpm, TOC, and guard
   /behavior: isEink\(\) \? "instant" : "auto"/.test(appJs) &&
   /e\.key === "j"/.test(appJs) && /e\.key === "k"/.test(appJs) && /e\.key === "t"/.test(appJs) && /e\.key === "\["/.test(appJs) && /e\.key === "o"/.test(appJs) && /e\.key === "Escape"/.test(appJs) &&
   /isEditable\(e\.target\)/.test(appJs));
-check("shell.css styles eink-paper, size 14..24px, safe-area strip, and zero motion for both eink looks",
-  /\[data-sd-theme="eink-paper"\]/.test(shellCss) && /#f2efe7/.test(shellCss) && /#e9e5db/.test(shellCss) &&
-  /#191917/.test(shellCss) && /env\(safe-area-inset-bottom\)/.test(shellCss) &&
-  /transition: none !important;\s*animation: none !important;/.test(shellCss) &&
+check("shell.css styles size 14..24px, safe-area strip, Quattro E-ink buttons, and no --ql-raised",
+  !/Georgia/.test(shellCss) && !/--ql-raised/.test(shellCss) &&
+  /\[data-to="eink-paper"\][^}]*Spacedown Quattro/.test(shellCss) &&
+  /\[data-to="eink"\][^}]*Spacedown Quattro/.test(shellCss) &&
+  /env\(safe-area-inset-bottom\)/.test(shellCss) &&
   [14, 16, 18, 20, 22, 24].every((s) => shellCss.includes(`[data-sd-size="${s}"] { --ql-size: ${s}px; }`)));
 
 // ---- One engine: the one of the Mac preview ----
@@ -76,7 +77,11 @@ check("engine.js is every file of load-order.txt, unchanged", parts.length > 10 
 const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^(extension\/)?dist\//.test(f) && f !== "extension/vendor/defuddle.js");
 check("web/ holds no second copy of the engine", ours.every((f) => fs.statSync(path.join(root, "web", f)).size < 40000), ours.join(" "));
 
-check("page.css holds the three looks and their paper", /\[data-sd-theme="ia"\]/.test(read("page.css")) && /\[data-sd-theme="magazine"\]/.test(read("page.css")) && /\[data-sd-theme="eink"\]/.test(read("page.css")) && /@media print/.test(read("page.css")));
+check("page.css holds the four looks, their paper, and zero motion for eink",
+  ["ia", "magazine", "eink-paper", "eink"].every((t) => read("page.css").includes(`[data-sd-theme="${t}"]`)) &&
+  /#f2efe7/.test(read("page.css")) && /#e9e5db/.test(read("page.css")) && /#191917/.test(read("page.css")) &&
+  /data-sd-theme\^="eink"/.test(read("page.css")) && /transition: none !important; animation: none !important;/.test(read("page.css")) &&
+  /@media print/.test(read("page.css")));
 
 // ---- Licenses ----
 const licenses = read("licenses.txt");

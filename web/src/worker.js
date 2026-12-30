@@ -33,11 +33,7 @@ self.onmessage = function (message) {
     return out;
   }
   try {
-    var settings = job.settings || {};
-    if (settings.theme === "eink-paper" && self.SD && SD.ENUMS && SD.ENUMS.theme.indexOf("eink-paper") < 0) {
-      settings = Object.assign({}, settings, { theme: "eink" });
-    }
-    page = SD.render(job.text, settings, { name: "", now: Date.now(), offline: true, pictures: pictures });
+    page = SD.render(job.text, job.settings, { name: "", now: Date.now(), offline: true, pictures: pictures });
   } catch (e) {
     // Nested too deep for the engine. The plain text is still readable.
     page = { body: '<pre class="sd-w-plain">' + SD.escape(job.text) + "</pre>", css: "" };

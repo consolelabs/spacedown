@@ -325,6 +325,10 @@
         if (why === "slow") say(doc.name + " takes very long to open.", [button("Choose another file", choose), "."]);
         else if (why === "large") say(doc.name + " makes a page too large to show.", [button("Choose another file", choose), "."]);
         else say(doc.name + " cannot be opened now.", ["Load this page again, and try once more."]);
+      },
+      kept: function () {
+        openedAtScroll = (document.scrollingElement || root).scrollTop;
+        openedTime = performance.now();
       }
     });
     syncControls();
