@@ -27,7 +27,8 @@ const HELP = `
   window.$ = (s) => document.querySelector(s);
   window.seen = (e) => !!e && e.checkVisibility() && getComputedStyle(e).opacity !== "0";
   window.words = (s) => $(s).innerText.replace(/\\s+/g, " ").trim();
-  window.until = async (test, ms = 30000) => { const t = performance.now(); while (!test() && performance.now() - t < ms) await wait(15); return !!test(); };
+  // Counts its turns and not the time: a hosted Mac stands still for 17 s at once, and that is one turn.
+  window.until = async (test, ms = 30000) => { for (let turns = ms / 15; !test() && turns > 0; turns--) await wait(15); return !!test(); };
   // The engine has answered every question, and what it gave is laid out.
   window.jobs = 0;
   { const post = Worker.prototype.postMessage, end = Worker.prototype.terminate;
@@ -77,7 +78,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     t.asked = () => site.asked.filter((a) => a.id === id).map((a) => a.url).join(" ");
     // A step that never answers says which one it was.
     t.run = (body, ...args) => new Promise((ok, no) => {
-      const late = setTimeout(() => no(new Error("no answer after 90 s: " + body.slice(0, 120))), 90000);
+      const late = setTimeout(() => no(new Error("no answer after 4 minutes: " + body.slice(0, 120))), 240000);
       t.eval(`(async (...a) => { ${body} })(...${JSON.stringify(args)})`).then(ok, no).finally(() => clearTimeout(late));
     });
     t.done = async (what) => { const r = await t.run("return [viol, errs]"); check(what + ": the policy stopped nothing of ours, no error", !r[0].length && !r[1].length, r); await t.close(); };
@@ -85,7 +86,7 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     return t;
   }
   let visitors = 0;
-  const until = async (is) => { for (const end = Date.now() + 30000; !is() && Date.now() < end;) await new Promise((ok) => setTimeout(ok, 20)); };
+  const until = async (is) => { for (let turns = 1500; !is() && turns > 0; turns--) await new Promise((ok) => setTimeout(ok, 20)); };
 
   async function emptyPage() {
     let t = await visit();
@@ -371,11 +372,14 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     await t.close();
   }
 
+  // The page gives up after 20 s on the clock (22 tests that). A machine that stands still uses them up
+  // and the document never comes, so here until() alone decides when an engine hangs.
+  const patient = "; { const set = window.setTimeout; window.setTimeout = (f, ms) => ms === 20000 ? 0 : set(f, ms); }";
   async function attacks(walls) {
     const jobs = hostile.files(site.other), sum = { ran: [], left: [], broken: [], leaks: 0 }, from = site.leaks.length;
     await Promise.all(Array.from({ length: 5 }, async () => {
       for (let f; (f = jobs.shift());) {
-        const t = await visit({ walls }), r = await t.run(hostile.LOOK, f.name, f.text).catch((e) => ({ ran: "", left: [], works: false, why: e.message }));
+        const t = await visit({ walls, before: patient }), r = await t.run(hostile.LOOK, f.name, f.text).catch((e) => ({ ran: "", left: [], works: false, why: e.message }));
         if (r.ran) sum.ran.push(f.name + " " + r.ran);
         if (r.left.length) sum.left.push(f.name + " " + r.left[0]);
         if (!r.works) sum.broken.push(f.name + " " + (r.why || ""));

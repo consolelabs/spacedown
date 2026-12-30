@@ -10,7 +10,7 @@ const fs = require("fs"), os = require("os"), path = require("path"), vm = requi
 const { loadCore } = require("./load-core");
 const JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc";
 const RES = path.join(__dirname, "Resources");
-const ROUNDS = 3;
+const ROUNDS = 5, LONG = 4e5;
 
 const SCRIPT = `
 var res = arguments[0] + "/", src = read(arguments[1]), name = arguments[2];
@@ -33,21 +33,20 @@ function seconds(dir, file, name) {
 
 exports.timesPlain = function (src, name) {
   if (fs.existsSync(JSC)) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "time-core-")), texts = { none: "", plain: LINE.repeat(Math.ceil(src.length / LINE.length)), it: src }, least = {};
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "time-core-")), least = { none: Infinity, plain: Infinity, it: Infinity };
+    // The ordinary text is long, because a few milliseconds more or less would move the answer.
+    const plain = LINE.repeat(Math.ceil(Math.max(src.length, LONG) / LINE.length));
     try {
       fs.writeFileSync(path.join(dir, "run.js"), SCRIPT);
-      // A busy machine only ever adds work, so the least of a few runs is the closest. A text that is
-      // slow by itself is slow in each of them.
-      for (const file in texts) {
-        fs.writeFileSync(path.join(dir, file), texts[file]);
-        least[file] = Infinity;
-        for (let i = 0; i < ROUNDS; i++) {
-          const took = seconds(dir, file, name);
-          if (took === Infinity) return Infinity;
-          least[file] = Math.min(least[file], took);
-        }
+      Object.entries({ none: "", plain, it: src }).forEach(([file, text]) => fs.writeFileSync(path.join(dir, file), text));
+      // A busy machine or a slow core only ever adds, so the least of a few runs is the closest. The
+      // three take turns. A text that is slow by itself is slow in each round.
+      for (let i = 0; i < ROUNDS; i++) for (const file in least) {
+        const took = seconds(dir, file, name);
+        if (took === Infinity) return Infinity;
+        least[file] = Math.min(least[file], took);
       }
-      return Math.round((least.it - least.none) / (least.plain - least.none) * 10) / 10;
+      return Math.round((least.it - least.none) / (least.plain - least.none) * plain.length / src.length * 10) / 10;
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
   const own = loadCore();
