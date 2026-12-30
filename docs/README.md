@@ -45,7 +45,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | [contract-r1.md](contract-r1.md) | The release 1 contract: the render core's hooks and settings, which files are frozen, which part owns which section |
 | [../web/README.md](../web/README.md) | The page that opens a Markdown file in the browser: parts, build, safety, header block |
 | [../web/extension/README.md](../web/extension/README.md) | The browser extension: one press turns a Markdown file or an article into a page. Why it works that way, the two walls, build and tests |
-| [../site/README.md](../site/README.md) | The website: where each word and picture stands, build, test, what serves it today |
+| [../site/README.md](../site/README.md) | The website: where each word and picture stands, build, test, deploy, the way back |
 | [verification/README.md](verification/README.md) | How to write the proof of a PR |
 | [../assets/REFRESH.md](../assets/REFRESH.md) | Where the vendored stylesheet and highlight.js come from and how to refresh them |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Licenses of bundled third-party code and fonts |
@@ -63,7 +63,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | File | What it is |
 |---|---|
 | `../.github/workflows/ci.yml` | CI: tests and the app build for forks and `main`, the workflow lint, and the `CI summary` check a merge needs |
-| `../.github/workflows/site-deploy.yml` | The deploy of the website, by hand from `main` ([../site/README.md](../site/README.md)) |
+| `../.github/workflows/site-deploy.yml` | The deploy of the website, after a merge that changes it or by hand from `main` ([../site/README.md](../site/README.md)) |
 | `../.github/workflows/repokit.yml` | The `pr-checks` job on every PR: title, proof, issue link, owners, leaks ([dev/testing.md](dev/testing.md#merge-checks)) |
 | [team/OWNERS.md](team/OWNERS.md) | Who owns each script, git hook and workflow (`scripts/check-owners.sh`) |
 | `../kit.toml`, `../.repokit/` | Settings of Repokit, where the harness of this repo comes from, and its record of the files it wrote |

@@ -87,13 +87,23 @@ check("every page has a title of its own", new Set(pages.map((f) => all(read(f),
 check("the sitemap lists every page but the 404", all(read("sitemap.xml"), /<loc>([^<]+)<\/loc>/g).sort().join() === pages.filter((f) => f !== "404.html").map((f) => all(read(f), /<link rel="canonical" href="([^"]+)">/g)[0]).sort().join());
 
 // ---- live.js, which the deploy asks whether its version went live ----
-const { against } = require("../deploy/live.js"), version = (id, commit) => ({ id: id + "-0000", deployment_trigger: { metadata: { commit_hash: commit } } });
+const { against, settle } = require("../deploy/live.js"), version = (id, commit) => ({ id: id + "-0000", deployment_trigger: { metadata: { commit_hash: commit } } });
 check("live.js: a newer version from this commit is right", against(version("bbbbbbbb", "c1"), "aaaaaaaa", "c1") === "");
 check("live.js: the old version still live is wrong, from this commit too", /^nothing went live: aaaaaaaa/.test(against(version("aaaaaaaa", "c0"), "aaaaaaaa", "c1")) && /^nothing went live/.test(against(version("aaaaaaaa", "c1"), "aaaaaaaa", "c1")));
 check("live.js: a version from another commit, or from none, is wrong", /something else deployed/.test(against(version("bbbbbbbb", "c2"), "aaaaaaaa", "c1")) && /something else deployed/.test(against({ id: "bbbbbbbb-0000" }, "aaaaaaaa", "c1")));
 
 // ---- check.js, which the deploy runs against the live site: here against a server on this machine ----
 (async () => {
+  // Cloudflare as a list of answers: null is a lost one.
+  const cloudflare = (...answers) => { const c = { asked: 0, ask: async () => { const a = answers[Math.min(c.asked++, answers.length - 1)]; if (!a) throw new Error("fetch failed"); return a; } }; return c; };
+  const settled = (c) => settle(c.ask, (v) => against(v, "aaaaaaaa", "c1"), { pause: 0 }), old = version("aaaaaaaa", "c0"), fresh = version("bbbbbbbb", "c1");
+  const lost = cloudflare(null, old, null, fresh), good = await settled(lost);
+  check("live.js: lost answers do not turn a good run red", good.wrong === "" && good.live === fresh && lost.asked === 4, good.wrong);
+  const silent = cloudflare(null), none = await settled(silent);
+  check("live.js: with no answer at all it stops after 6 tries, red, and does not say that nothing went live", silent.asked === 6 && /^Cloudflare did not say what is live/.test(none.wrong), none.wrong);
+  const same = cloudflare(old), stays = await settled(same);
+  check("live.js: an old version that stays is red after 6 tries", same.asked === 6 && /^nothing went live/.test(stays.wrong), stays.wrong);
+
   const s = await serve(out), look = async () => (await checkSite(s.url, out, { tries: 1 })).wrong;
   const right = await look();
   check("check.js: the build as it is served is right", right.length === 0, right.join("; "));

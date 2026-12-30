@@ -2,7 +2,7 @@
 
 The pages of [spacedown.console.so](https://spacedown.console.so): home, `/support/`, `/contribute/`, `/privacy/`, the page for a wrong address, and `/read/`.
 
-**Nothing is served from here yet.** Until the move is done, the live site comes from another place, and a change here does not show there. The deploy below is ready and has not run. A maintainer says when that changes.
+**The live site is built and deployed from here, and only from here.** A merge that changes `site/` or `web/` goes live by itself some minutes later.
 
 ```
  pages.js   the words ─────────┐
@@ -23,7 +23,9 @@ The build needs node and nothing else.
 
 ## Deploy
 
-A maintainer starts it, from `main` only. A merge deploys nothing.
+A merge to `main` that changes `site/`, `web/` or the workflow starts it. So the last look is the one at the pull request.
+
+`/read/` also has parts from elsewhere: the render core and the fonts of its formulas (`web/README.md`). A change of only those does not start a deploy. It goes live with the next one, or when a maintainer starts it by hand:
 
 ```bash
 gh workflow run site-deploy.yml --ref main
@@ -31,7 +33,7 @@ gh workflow run site-deploy.yml --ref main
 
 `.github/workflows/site-deploy.yml` tests and builds the site, uploads it to the Cloudflare Pages project `spacedown`, makes sure that this version went live, then runs `site/check.js`: every address and its headers have to be what this build says. Cloudflare switches to a new version in one step when the upload is complete, so a failed upload leaves the live pages as they are. The key is in the GitHub environment `production`, which only `main` can use, and it can edit Pages and nothing else.
 
-To look at a build before that, a maintainer uploads it by hand with `--branch <any name but main>`. That makes a preview at `https://<name>.spacedown.pages.dev`, which tells search engines to stay away. `node site/check.js <its address>` checks it the same way.
+To look at a build before the merge, a maintainer uploads it by hand with `--branch <any name but main>`. That makes a preview at `https://<name>.spacedown.pages.dev`, which tells search engines to stay away. `node site/check.js <its address>` checks it the same way.
 
 `site/deploy/` holds the version of Wrangler and a lockfile for all it brings: that code runs next to the key. For a newer one, change the version in `package.json`, run `npm install --prefix site/deploy --package-lock-only --ignore-scripts`, read what changed, and upload a preview with it first.
 
@@ -44,7 +46,7 @@ Read the summary of the run first. It says what is live.
 | "nothing went live" | Nothing to take back. The live pages are the ones from before |
 | "Live now", and "Check every live address" or "Upload" is red | The new version is live. Read what is wrong with it, and go back if visitors suffer from it |
 | "something else deployed too" | Find out who, before you do more |
-| none of these | Look in Cloudflare whether the newest production deployment has the commit of this run. If not, nothing went live |
+| "Cloudflare did not say what is live", or none of these | Look in Cloudflare whether the newest production deployment has the commit of this run. If not, nothing went live |
 
 Going back takes seconds and needs no build:
 
@@ -62,5 +64,5 @@ Cloudflare keeps the last 100 deployments, and a preview cannot be a target. The
 - The pages have no script, no inline style and load nothing from another host. The policy in `build.js` enforces it, and `/read/` has its own.
 - Write a mail address with `mail()`: Cloudflare turns a bare one into a script, and the policy blocks it.
 - The mail field at the end of the home page posts to our mail list, which knows this site by its host name. Keep the names of its fields.
-- The pages describe the version people can download, so new words go live with the release, not before.
+- The pages describe the version people can download, and a merge puts new words live. So merge them after the release, not before.
 - `site.css` is the sheet of all websites of our small Mac apps, taken over on 2026-12-30. Some rules in it draw pictures of the other apps.

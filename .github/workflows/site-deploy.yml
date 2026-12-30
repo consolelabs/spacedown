@@ -1,16 +1,23 @@
 name: Site deploy
 
 # Builds the website (site/README.md) and uploads it to the Cloudflare Pages project "spacedown",
-# which serves https://spacedown.console.so. A maintainer starts it by hand, from main:
+# which serves https://spacedown.console.so. A merge that changes one of the paths below starts it.
+# By hand, from main, for a change elsewhere that /read/ shows (site/README.md, "Deploy"):
 #   gh workflow run site-deploy.yml --ref main
 # The key lives in the environment "production", which only main can use, so no pull request and
 # no fork ever sees it. Never add pull_request_target here, and never a self-hosted runner.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "web/**"
+      - ".github/workflows/site-deploy.yml"
   workflow_dispatch:
 
 permissions: {}
 
-# One deploy after the other. A running one is never cancelled.
+# One deploy after the other. A running one is never cancelled, and of those that wait only the newest runs.
 concurrency:
   group: site-deploy
   cancel-in-progress: false
