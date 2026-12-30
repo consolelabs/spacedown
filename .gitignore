@@ -30,6 +30,7 @@ __pycache__/
 
 # The website: its source is tracked, its build is not.
 site/dist/
+.wrangler/
 
 # Agent worktrees and personal agent settings.
 .claude/worktrees/

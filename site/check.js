@@ -26,13 +26,14 @@ async function wrongWith(origin, file, dist, rules, preview) {
   // The live domain lifts max-age=0 to 4 hours for all but pages (web/README.md); the other words have to stay.
   const age = (s) => s.replace("max-age=14400", "max-age=0");
   if (want["cache-control"] && age(got("cache-control")) !== want["cache-control"]) wrong.push(`cache-control is "${got("cache-control")}"`);
-  if (/noindex/.test(got("x-robots-tag")) !== preview) wrong.push(preview ? "a preview without noindex" : "noindex on the live site");
+  // Cloudflare says noindex on every page of a preview. A 404 is in no index, so it goes without.
+  if (file !== null && /noindex/.test(got("x-robots-tag")) !== preview) wrong.push(preview ? "a preview without noindex" : "noindex on the live site");
   return wrong.map((w) => `${address}: ${w}`);
 }
 
 // A new version takes some seconds to reach every server of Cloudflare, so what is wrong is asked again.
 async function checkSite(origin, dist, { tries = 6, pause = 10000 } = {}) {
-  const rules = fs.readFileSync(path.join(dist, "_headers"), "utf8"), preview = new URL(origin).host.endsWith(".pages.dev");
+  const rules = fs.readFileSync(path.join(dist, "_headers"), "utf8"), preview = new URL(origin).host.endsWith(".spacedown.pages.dev");
   const files = fs.readdirSync(dist, { recursive: true }).filter((f) => f !== "_headers" && fs.statSync(path.join(dist, f)).isFile());
   let left = [...files, null], wrong = [];
   for (let i = 0; left.length && i < tries; i++) {
