@@ -2,7 +2,7 @@
 // build-test.js: the built website: every live address is there, no address leads nowhere, the
 // headers, the mail field and the share pictures. No browser.
 const fs = require("fs"), os = require("os"), path = require("path"), crypto = require("crypto");
-const { build } = require("../build.js"), { headersFor } = require("../../web/test/serve.js");
+const { build } = require("../build.js"), { checkSite } = require("../check.js"), { headersFor, serve } = require("../../web/test/serve.js");
 
 let n = 0, bad = 0;
 function check(name, ok, note) { n++; if (!ok) bad++; if (!ok || process.env.VERBOSE) console.log(`${ok ? "ok  " : "FAIL"}  ${name}${ok || note === undefined ? "" : ": " + note}`); }
@@ -22,10 +22,12 @@ const LIVE = `/ /support/ /contribute/ /privacy/ /read/ /404.html /robots.txt /s
   /img/appstore.svg /img/blurred.webp /img/favicon.png /img/finder.webp /img/hacker-bar.webp /img/hidden-bar.webp /img/mini-host.webp
   /img/og.jpg /img/panel-magazine.webp /img/preview.webp /img/read.jpg /img/spacedown.webp
   /read/app.js /read/document.js /read/engine.js /read/icon.png /read/licenses.txt /read/manifest.webmanifest /read/page.css
-  /read/pele.js /read/shell.css /read/sw.js /read/touch-icon.png /read/worker.js`.split(/\s+/);
+  /read/pele.js /read/shell.css /read/sw.js /read/touch-icon.png /read/worker.js
+  ${["mono", "mono-italic", "quattro", "quattro-italic"].flatMap((f) => ["ext", "latin", "vi"].map((part) => `/read/fonts/${f}-${part}.woff2`)).join(" ")}
+  ${["AMS-Regular", "Caligraphic-Bold", "Caligraphic-Regular", "Fraktur-Bold", "Fraktur-Regular", "Main-Bold", "Main-BoldItalic", "Main-Italic", "Main-Regular",
+    "Math-BoldItalic", "Math-Italic", "SansSerif-Bold", "SansSerif-Italic", "SansSerif-Regular", "Script-Regular", "Size1-Regular", "Size2-Regular", "Size3-Regular",
+    "Size4-Regular", "Typewriter-Regular"].map((f) => `/read/katex/KaTeX_${f}.woff2`).join(" ")}`.split(/\s+/);
 for (const a of LIVE) check(`${a} is in the build`, files.includes(fileOf(a)));
-const fonts = (dir) => files.filter((f) => f.startsWith(dir) && f.endsWith(".woff2")).length;
-check("/read/ has its 12 text fonts and 20 math fonts", fonts("read/fonts/") === 12 && fonts("read/katex/") === 20, `${fonts("read/fonts/")} and ${fonts("read/katex/")}`);
 check("nothing of an older build stays", !files.includes("old.html"));
 
 // ---- Links, from the pages, the app and the App Store listing ----
@@ -75,5 +77,24 @@ for (const f of [...pages, "read/index.html"]) {
 check("every page has a title of its own", new Set(pages.map((f) => all(read(f), /<title>(.+?)<\/title>/g)[0])).size === pages.length);
 check("the sitemap lists every page but the 404", all(read("sitemap.xml"), /<loc>([^<]+)<\/loc>/g).sort().join() === pages.filter((f) => f !== "404.html").map((f) => all(read(f), /<link rel="canonical" href="([^"]+)">/g)[0]).sort().join());
 
-console.log(bad ? `site build: ${bad} of ${n} failed` : `site build: all ${n} passed`);
-process.exit(bad ? 1 : 0);
+// ---- check.js, which the deploy runs against the live site: here against a server on this machine ----
+(async () => {
+  const s = await serve(out), look = async () => (await checkSite(s.url, out, { tries: 1 })).wrong;
+  const right = await look();
+  check("check.js: the build as it is served is right", right.length === 0, right.join("; "));
+  // The server sends this build. The one it is compared with is another: one page and one header differ.
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "sd-site-other-"));
+  fs.cpSync(out, other, { recursive: true });
+  fs.appendFileSync(path.join(other, "support/index.html"), "<!-- newer -->");
+  fs.writeFileSync(path.join(other, "new.txt"), "a file the server does not have");
+  fs.writeFileSync(path.join(other, "_headers"), rules.replace("trusted-types sd", "trusted-types other"));
+  const found = (await checkSite(s.url, other, { tries: 1 })).wrong;
+  fs.rmSync(other, { recursive: true, force: true });
+  check("check.js: it finds an old page, a missing file and a wrong policy", ["/support/: another content", "/new.txt: status 404", "/read/: content-security-policy is"].every((w) => found.some((f) => f.startsWith(w))), found.slice(0, 5).join("; "));
+  s.close();
+  const gone = (await checkSite(s.url, out, { tries: 1 })).wrong;
+  check("check.js: a server that does not answer is wrong", gone.length === files.length, gone[0]);
+
+  console.log(bad ? `site build: ${bad} of ${n} failed` : `site build: all ${n} passed`);
+  process.exit(bad ? 1 : 0);
+})();

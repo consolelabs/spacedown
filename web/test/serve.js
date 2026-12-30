@@ -45,9 +45,12 @@ async function serve(out, port) {
   const site = await listen((q, a) => {
     const [, walls, visitor, address] = /^(?:\/(raw|bare|none|small))?(?:\/(\d+))?(\/.*)$/.exec(q.url.replace(/[?#].*/, "")) || [0, 0, 0, "/"], file = path.join(out, address.endsWith("/") ? address + "index.html" : address);
     asked.push({ id: visitor, url: address });
-    if (!file.startsWith(path.join(out, whole ? "" : "read")) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { a.writeHead(404); return a.end(); }
+    if (!file.startsWith(path.join(out, whole ? "" : "read")) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { // as Cloudflare: the page 404.html, when the site has one
+      a.writeHead(404, whole ? headersFor(rules, address) : {}); return a.end(whole ? fs.readFileSync(path.join(out, "404.html")) : "");
+    }
     const headers = { ...headersFor(rules, address), "content-type": TYPES[path.extname(file).slice(1)] || "application/octet-stream",
       "cache-control": /\.(js|css)$/.test(address) ? "public, max-age=14400, must-revalidate" : "no-store" }; // as the live site: its zone keeps scripts for 4 hours
+    if (whole) Object.assign(headers, headersFor(rules, address)); // the whole site is checked as uploaded, caching too
     if (walls === "bare" || walls === "none") delete headers["content-security-policy"];
     let body = fs.readFileSync(file);
     if ((walls === "raw" || walls === "none") && address.endsWith("/worker.js")) body += RAW;

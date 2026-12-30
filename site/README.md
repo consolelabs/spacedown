@@ -2,7 +2,7 @@
 
 The pages of [spacedown.console.so](https://spacedown.console.so): home, `/support/`, `/contribute/`, `/privacy/`, the page for a wrong address, and `/read/`.
 
-**Nothing is served from here yet.** Until the move is done, the live site comes from another place, and a change here does not show there. A maintainer says when that changes.
+**Nothing is served from here yet.** Until the move is done, the live site comes from another place, and a change here does not show there. The deploy below is ready and has not run. A maintainer says when that changes.
 
 ```
  pages.js   the words ─────────┐
@@ -20,6 +20,28 @@ bash scripts/tests.sh --part site
 ```
 
 The build needs node and nothing else.
+
+## Deploy
+
+A maintainer starts it, from `main` only. A merge deploys nothing.
+
+```bash
+gh workflow run site-deploy.yml --ref main
+```
+
+`.github/workflows/site-deploy.yml` tests and builds the site, uploads it to the Cloudflare Pages project `spacedown`, then runs `site/check.js`: every address and its headers have to be what this build says. Cloudflare switches to a new version in one step when the upload is complete, so a failed upload leaves the live pages as they are. The key is in the GitHub environment `production`, which only `main` can use, and it can edit Pages and nothing else.
+
+To look at a build before that, a maintainer uploads it by hand with `--branch <any name but main>`. That makes a preview at `https://<name>.spacedown.pages.dev`, which tells search engines to stay away. `node site/check.js <its address>` checks it the same way.
+
+### The way back
+
+When the new version is live and wrong, go back to the one before. It takes seconds and needs no build:
+
+1. Cloudflare dashboard, Workers & Pages, `spacedown`, Deployments.
+2. In the list of production deployments, open the menu of the one before the newest, and choose "Rollback to this deployment".
+3. Look at `/`, `/support/`, `/privacy/` and `/read/`.
+
+Cloudflare keeps the last 100 deployments, and a preview cannot be a target. Then fix `main` and deploy again: the next deploy replaces the version you went back to. A browser that has `/read/` offline gets the older version at its next visit with internet.
 
 ## What to know before a change
 
