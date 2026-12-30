@@ -9,7 +9,7 @@ The root [README.md](../README.md) is the product page: what the app shows and h
 | [dev/](dev/) | Contributors and agents | How to build, test and release |
 | [decisions/](decisions/) | Maintainers and contributors | Decision records (ADRs): what was decided, why, and what was ruled out. Numbered, one per decision |
 | [implementation-notes/](implementation-notes/) | Maintainers | Per-change notes: only what differed from the brief |
-| [verification/](verification/) | Anyone tracing a change | Proof files, one per PR. Dated records: add, never rewrite |
+| [verification/](verification/) | Anyone tracing a change | How to write a proof, and the old proof files. New proofs stand in the PR text |
 | [implementation-notes/](implementation-notes/) | Maintainers and contributors | Per change: the decisions the brief did not make, tradeoffs, open questions |
 | [product/](product/) | Users | The guide to the command line tool |
 | [team/](team/) | Maintainers | How to release, and who owns each script |
@@ -46,7 +46,7 @@ A new how-to page goes in `dev/`. Add it to this index in the same PR.
 | [../web/README.md](../web/README.md) | The page that opens a Markdown file in the browser: parts, build, safety, header block |
 | [../web/extension/README.md](../web/extension/README.md) | The browser extension: one press turns a Markdown file or an article into a page. Why it works that way, the two walls, build and tests |
 | [../site/README.md](../site/README.md) | The website: where each word and picture stands, build, test, what serves it today |
-| [verification/README.md](verification/README.md) | How to write a proof file |
+| [verification/README.md](verification/README.md) | How to write the proof of a PR |
 | [../assets/REFRESH.md](../assets/REFRESH.md) | Where the vendored stylesheet and highlight.js come from and how to refresh them |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Licenses of bundled third-party code and fonts |
 

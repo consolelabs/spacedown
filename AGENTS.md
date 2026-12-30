@@ -61,11 +61,11 @@ Run each command from the repo root.
 - CI must be green before merge. A maintainer merges with `bash scripts/pr-merge.sh <number>` (MRG-03), and names the head for a change of the scripts, workflows or guards (`--allow-harness-change=<head sha>`, MRG-06).
 
 ### Proof of done
-- A change to behavior (any changed file that is not documentation) adds `docs/verification/<slug>.md`, one file per PR (VER-02).
-- The file holds `Command:` / `Exit:` / `Output:` / `Verdict:` blocks with the real, trimmed output, and a negative control: break the change on purpose, show the test go red, restore. How to write one: [docs/verification/README.md](docs/verification/README.md).
-- A change to what the panel or a page shows also commits a screenshot under `docs/verification/<slug>/`. The live panel is checked in a macOS VM or a clean macOS user, never on a daily-use Mac.
-- Proof files are dated records. Add to them; never rewrite an old one.
-- A PR with no behavior change (documentation, or configuration no test can run, such as an issue template or an agent settings file) writes `no-proof: <reason>` on its own line in the PR body instead of a proof file. The reason is 10 or more characters and says why no behavior changes. `pr-checks` checks the marker (VER-05). A behavior change with a `no-proof:` line is sent back in review.
+- A change to behavior (any changed file that is not documentation) holds its proof in the text of the PR, under the one heading `## Proof` (VER-02). Add no proof file under `docs/verification/`, also when a task or a brief names one: the squash merge writes the text into the commit.
+- The proof holds a line `Commit: <sha you tested>`, `Command:` / `Exit:` / `Output:` / `Verdict:` blocks with the real, trimmed output, and a negative control: break the change on purpose, show the test go red, restore. How to write one: [docs/verification/README.md](docs/verification/README.md).
+- A change to what the panel or a page shows also shows a screenshot in the PR text. The picture does not stay in the repo ([how](docs/verification/README.md#pictures)). The live panel is checked in a macOS VM or a clean macOS user, never on a daily-use Mac.
+- The old proof files in `docs/verification/` are dated records: never rewrite one. Some tests use scripts in that folder.
+- A PR with no behavior change (documentation, or configuration no test can run, such as an issue template or an agent settings file) writes `no-proof: <reason>` on its own line in the PR body instead of a proof. The reason is 10 or more characters and says why no behavior changes. `pr-checks` checks the marker (VER-05). A behavior change with a `no-proof:` line is sent back in review.
 
 ### The release contract
 - `docs/contract-r1.md` freezes some files and hooks. A change to a frozen file goes through its own contract PR first, never inside a feature PR. The contract PR is on a branch named `contract/<slug>`, changes only the frozen files, and says why in its body.
@@ -116,7 +116,7 @@ Add a lesson when your PR paid for one. One note per lesson, in the same PR: a f
 
 - [docs/README.md](docs/README.md) is the index, grouped by reader.
 - `docs/dev/`: how to build, test and release. A new how-to page goes here.
-- `docs/verification/`: proof files, one per PR. `docs/images/`: README screenshots. `docs/app-store/`: store listing data.
+- `docs/verification/`: how to write a proof, and the old proof files. New proofs stand in the PR text. `docs/images/`: README screenshots. `docs/app-store/`: store listing data.
 - Fix any doc your change makes wrong in the same PR, and add a new doc to the index.
 
 ## Repokit

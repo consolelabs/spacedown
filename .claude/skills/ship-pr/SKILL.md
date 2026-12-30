@@ -1,6 +1,6 @@
 ---
 name: ship-pr
-description: Take a Spacedown change from an issue or an idea to a PR that is green and ready for a maintainer. Use when asked to do, fix, build or ship something in this repo, or when a change is ready to push. Covers branch, worktree, proof file, scripts/check.sh, the PR body, CI and what you stop and ask.
+description: Take a Spacedown change from an issue or an idea to a PR that is green and ready for a maintainer. Use when asked to do, fix, build or ship something in this repo, or when a change is ready to push. Covers branch, worktree, the proof in the PR text, scripts/check.sh, the PR body, CI and what you stop and ask.
 ---
 
 # Ship a PR
@@ -32,9 +32,15 @@ cd .claude/worktrees/<slug>
 
 ## 4. Proof
 
-A behavior change (any changed file that is not documentation) adds `docs/verification/<slug>.md`, as `docs/verification/README.md` says: a `Command:` / `Exit:` / `Output:` / `Verdict:` block with real output, and a negative control. Commit the work first, then break one thing on purpose, show the test go red, restore with `git checkout HEAD -- <file>`, show it green.
+A behavior change (any changed file that is not documentation) puts its proof into the text of the PR, under `## Proof`, as `docs/verification/README.md` says: a line `Commit: <sha>`, a `Command:` / `Exit:` / `Output:` / `Verdict:` block with real output, and a negative control. Write the text into a file outside the repo. Add no file under `docs/verification/`, also when the task names one.
 
-A docs-only or config-only PR needs no proof file. Put this line in the PR body instead, with a reason of ten or more characters:
+Commit the work first. Then one command runs the test green, breaks one thing, wants red, restores, and prints the block to paste:
+
+```sh
+bash scripts/negative-control.sh "<test command>" "<command that breaks one thing>"
+```
+
+A docs-only or config-only PR needs no proof. Put this line in the PR body instead, with a reason of ten or more characters:
 
 ```
 no-proof: <why no behavior changes>
@@ -75,4 +81,4 @@ When your PR paid for a lesson, add a note in the same PR: `AGENTS.md`, "Lessons
 
 ## Done when
 
-`bash scripts/check.sh` exits 0, the proof file (or the `no-proof:` line) is in the PR, `gh pr checks <n>` is all green, and the PR body is filled from the template.
+`bash scripts/check.sh` exits 0, the proof (or the `no-proof:` line) is in the PR text, the PR adds no file under `docs/verification/`, `gh pr checks <n>` is all green, and the PR body is filled from the template.

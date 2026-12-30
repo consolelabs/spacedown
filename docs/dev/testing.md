@@ -37,7 +37,7 @@ bash scripts/tests.sh --app      # the app build and its size budget
 | Panel network | `node integrations/safari/quick-look/test-panel-network.js` | The Quick Look page, its policy taken out, asks a listener for nothing in a headless browser (needs `swiftc` and a Chromium browser, skips without) | through smoke |
 | Workflow lint | `actionlint` | `.github/workflows/` | yes |
 | Owners | `bash scripts/check-owners.sh` | Every script, git hook and workflow has a row in [team/OWNERS.md](../team/OWNERS.md) | yes, and `pr-checks` |
-| PR shape | `PR_TITLE=... PR_BODY=... BASE_SHA=... HEAD_SHA=... bash scripts/pr-shape.sh` (from Repokit) | The PR title, the proof file or `no-proof:` line, the issue link, dashes, `shellcheck` on changed scripts, the changelog rule | yes, and `pr-checks` |
+| PR shape | `PR_TITLE=... PR_BODY=... BASE_SHA=... HEAD_SHA=... bash scripts/pr-shape.sh` (from Repokit) | The PR title, the proof in the PR text or the `no-proof:` line, the issue link, dashes, `shellcheck` on changed scripts, the changelog rule | yes, and `pr-checks` |
 | Agent guards and CI scripts | `bash scripts/tests.sh --static` | `repo-guard.sh` and the frozen list, `ci-summary.sh`, `mac-check.sh` and `release-all.sh` with stand-ins, the kit hook, the lesson index | yes |
 | Live panel | `integrations/build-safari.sh`, then press space on a `.md` file in Finder | What the real Quick Look panel shows | no: local only, in a macOS VM or a clean macOS user, never on a daily-use Mac |
 
@@ -115,4 +115,4 @@ These need a GUI session, an installed app, signing identities or a specific bro
 | README and store screenshots | `scripts/readme-shots.sh`, `scripts/store-shots.sh` | Brave Browser |
 | A signed, notarized build | `scripts/release.sh` | maintainer only ([release.md](../team/release.md)) |
 
-A change to what the panel shows is checked live and gets a screenshot in its proof file.
+A change to what the panel shows is checked live and gets a screenshot in the text of its PR.
