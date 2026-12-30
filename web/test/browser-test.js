@@ -312,10 +312,11 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
       const open1 = seen($(".sd-w-nav")), box = $(".sd-w-nav").getBoundingClientRect();
       const btns = [...$(".sd-w-nav").querySelectorAll("button")].map((b) => b.getBoundingClientRect());
       const oneRow = btns.every((b) => Math.abs(b.top + b.bottom - btns[0].top - btns[0].bottom) <= 2) && btns.every((b, i) => !i || b.left >= btns[i - 1].right - 0.5) && box.left >= 0 && box.right <= innerWidth;
-      scrollTo(0, 600); await wait(250);
+      await wait(200);
+      scrollTo(0, 600); await wait(150);
       const hiddenOnScroll = !seen($(".sd-w-nav")), stripAtScroll = words(".sd-w-strip");
       $(".sd-w-strip").click(); $(".sd-w-size[data-do=larger]").click(); await wait(50);
-      const sz1 = parseFloat(getComputedStyle(p).fontSize), keptSize = localStorage.size;
+      const sz1 = parseFloat(getComputedStyle(p).fontSize), keptSize = localStorage.size, dataSize = document.documentElement.dataset.sdSize;
       $(".sd-w-size[data-do=smaller]").click(); await wait(50);
       const sz2 = parseFloat(getComputedStyle(p).fontSize);
       $(".sd-w-appear").click(); await settled(); const ap1 = document.documentElement.dataset.sdAppearance, bg1 = getComputedStyle(document.body).backgroundColor;
@@ -323,20 +324,20 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
       $(".sd-w-toc-btn").click(); await wait(50); const tocOpen = seen($(".sd-w-toc")), tocCount = document.querySelectorAll(".sd-w-toc-item").length;
       document.querySelectorAll(".sd-w-toc-item")[5].click(); await wait(80);
       const tocClosed = !seen($(".sd-w-toc")) && !seen($(".sd-w-nav")), stripAfterJump = words(".sd-w-strip");
-      return { afterText, open1, oneRow, hiddenOnScroll, stripAtScroll, sz0, sz1, sz2, keptSize, ap1, ap2, bg1, bg2, tocOpen, tocCount, tocClosed, stripAfterJump };`);
+      return { afterText, open1, oneRow, hiddenOnScroll, stripAtScroll, sz0, sz1, sz2, keptSize, dataSize, ap1, ap2, bg1, bg2, tocOpen, tocCount, tocClosed, stripAfterJump };`);
     check("Option C: 390px 1-row capsule, auto-hide on scroll, A-/A+, appearance, TOC and scroll-spy",
-      r.open1 && r.oneRow && r.hiddenOnScroll && r.sz1 > r.sz0 && r.sz2 === r.sz0 && r.keptSize === String(Math.round(r.sz1)) &&
+      !r.afterText && r.open1 && r.oneRow && r.hiddenOnScroll && r.sz1 > r.sz0 && r.sz2 === r.sz0 && r.keptSize === "20" && r.dataSize === "20" &&
       r.ap1 === "light" && r.ap2 === "dark" && r.bg1 !== r.bg2 && r.tocOpen && r.tocCount >= 60 && r.tocClosed && /Part 5/.test(r.stripAfterJump) && /%/.test(r.stripAtScroll), r);
     await t.done("optionC");
   }
 
   async function offline() {
     const t = await visit();
-    const ok = await t.run("return navigator.serviceWorker ? (await navigator.serviceWorker.ready, true) : false");
-    check("PWA: service worker registers and activates", ok, ok);
+    const ok = await t.run("if (!navigator.serviceWorker) return false; await navigator.serviceWorker.ready; return await until(() => !!navigator.serviceWorker.controller, 10000);");
+    check("PWA: service worker registers and controls the page", ok, ok);
     await t.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await t.call("Page.reload", {});
-    await t.run("await until(() => view() === 'empty' && /Markdown file/.test(document.body.innerText))");
+    await t.run("await until(() => document.body && view() === 'empty' && /Markdown file/.test(document.body.innerText))");
     const title = await t.run("await give(file('off.md', '# Offline Works\\n\\nReadable without network.')); return [view(), document.title].join('|')");
     await t.call("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     check("PWA: /read/ reloads and opens a file offline", title === "page|Offline Works", title);

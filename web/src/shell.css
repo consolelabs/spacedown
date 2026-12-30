@@ -29,10 +29,10 @@
 .sd-w-touch { display: none; }
 @media (hover: none) { .sd-w-touch { display: revert; } .sd-w-mouse { display: none; } }
 
-:is(.sd-w-strip, .sd-w-nav, .sd-w-toc, .sd-w-end, .sd-w-empty, .sd-w-say) button,
-button.sd-w-strip { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-:is(.sd-w-strip, .sd-w-nav, .sd-w-toc, .sd-w-end, .sd-w-empty, .sd-w-say) button:focus-visible,
-button.sd-w-strip:focus-visible { outline: 2px solid var(--sd-w-soft); outline-offset: -2px; border-radius: 4px; }
+:where(.sd-w-nav, .sd-w-toc, .sd-w-end, .sd-w-empty, .sd-w-say) button,
+:where(button.sd-w-strip) { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:where(.sd-w-nav, .sd-w-toc, .sd-w-end, .sd-w-empty, .sd-w-say) button:focus-visible,
+:where(button.sd-w-strip):focus-visible { outline: 2px solid var(--sd-w-soft); outline-offset: -2px; border-radius: 4px; }
 
 /* Option C reading chrome: zero top bar, ultra-thin bottom safe-area strip, single floating capsule. */
 .sd-w-strip {
