@@ -64,6 +64,7 @@
   color: var(--ql-ink-soft);
 }
 .sd-w-pct, .sd-w-eta, .sd-w-sep { flex: 0 0 auto; }
+.sd-w-sep { padding: 0 5px; }
 .sd-w-sec { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .sd-w-nav {

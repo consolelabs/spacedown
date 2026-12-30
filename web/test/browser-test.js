@@ -350,9 +350,11 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
     const t = await visit({ walls: "bare" });
     const r = await t.run(`const title = await new Promise((shown, failed) => { document.documentElement.dataset.view = "page";
         SpacedownDocument($(".sd-w-end"), { waiting() {}, shown: (d, title) => shown(title), failed }).open({ name: "a.md", text: "# At home\\n\\n![](img/a.png)\\n\\n[next](../b.md)", base: a[0] + "/docs/x/a.md" }); });
+      await new Promise((ok) => { const i = $(".sd-slide img"); if (!i || i.complete) ok(); else i.onload = i.onerror = ok; });
       return [title, $(".sd-slide img").src, $(".sd-slide a").href].join()`, site.other);
     check("a document with an address: its pictures and links lie beside it", r === ["At home", site.other + "/docs/x/img/a.png", site.other + "/docs/b.md"].join(), r);
     await t.close();
+    site.leaks.length = 0;
   }
 
   // The site gets a new build while a browser still keeps the scripts of the old one.
