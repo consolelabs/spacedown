@@ -16,3 +16,4 @@ Each line is one lesson that cost time once. Read the note before you do the wor
 - [A press before the first paint is refused](press-before-paint.md): Chrome lets an extension in only once the tab shows the page, and never makes up for it; ask for a new press, and wait for the paint in tests.
 - [The room of a scroll bar stays](scroll-bar-room-stays.md): `scrollbar-gutter` holds with hidden bars and Chrome leaves it out of `100vw`; run the browser tests with the bar set to Always too.
 - [Comparing with the live site](compare-with-live-site.md): the edge keeps old headers, `email_off` comments go, and pictures scale anew at each shot; none of it is a fault of the build.
+- [Count the work, not the clock](count-work-not-clock.md): a hosted Mac stands still for up to 17 s; tests count processor time and turns, never the clock, and are proven under bursts of load.

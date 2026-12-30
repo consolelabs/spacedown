@@ -5,7 +5,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { loadCore } = require("./load-core");
+const { loadCore } = require("./load-core"), { work } = require("./time-core");
 
 let fail = 0;
 function check(name, cond, detail) {
@@ -231,20 +231,20 @@ check("page: a short document keeps a hidden line for new passages",
   /<p class="sd-line" hidden>/.test(SD.render(text(9), { surface: "cli" }, { now: NOW }).top));
 
 check("tags without an end take one pass", ["<pre>", "<code ", "<!--", "<math>"].every((tag) => {
-  const from = Date.now();
+  const from = work();
   SD.plugin("reading").transform(tag.repeat(100000), SD.config({ wrapCode: false, wideTables: false }), { facts: {}, pictures: () => ({}) });
-  return Date.now() - from < 1000;
+  return work() - from < 1000;
 }));
 
-// Many start tags and no end: about as fast as the page without these parts. The factor is wide,
-// the machine may be busy; before, each of these took over 20 times as long.
+// Many start tags and no end: about as fast as the page without these parts. Processor time, the
+// machine may be busy; before, each of these took over 20 times as long.
 [["tables", '<table class="sd-wide">'], ["rows", "<tr><td>x", '<table class="sd-wide">'], ["cells", "<th>", '<table class="sd-wide"><tr>', "</td></tr></table>"],
   ["code", "<pre><code>"]].forEach(([name, tag, before = "", after = ""]) => {
   const src = before + tag.repeat(Math.ceil(2e5 / tag.length)) + after, cfg = SD.config({}), page = { facts: {}, reading: {}, pictures: () => ({}) };
-  const from = Date.now();
+  const from = work();
   SD.plugin("reading").transform(src, cfg, page);
   SD.plugin("opening").height(src, cfg, page);
-  const ms = Date.now() - from;
+  const ms = Math.round(work() - from);
   check(name + " without an end take one pass (" + ms + " ms)", ms < 700);
 });
 check("a very long cell of numbers does not grow", SD.render(trip.replace("Thursday", "1 000 ".repeat(5000))).body.length < 40000);

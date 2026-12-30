@@ -1,7 +1,7 @@
 // test-mdx.js: .mdx files (Resources/mdx.js), rule by rule. docs/contract-r1.md, "MDX files".
 // Run: node test-mdx.js  ->  "mdx: PASS".
 "use strict";
-const { loadCore } = require("./load-core"), { timesPlain } = require("./time-core");
+const { loadCore } = require("./load-core"), { timesPlain, work } = require("./time-core");
 
 let fail = 0;
 function check(name, cond, detail) {
@@ -155,7 +155,7 @@ check("words that look like our signs stay", words(body("SDMDX0AENDSD\n\n<A />\n
 const big = { open: "<A>\n", "open in a line": "<A ", braces: "{", quotes: "{'", ticks: "` `` ", ends: "</A>", pairs: "<A>x</A> ", comment: "{/*", exports: "export const a = {\n\n", deep: null };
 Object.keys(big).forEach((k) => {
   const src = k === "deep" ? "<A>\n".repeat(2000) + "x\n" + "</A>\n".repeat(2000) : big[k].repeat(Math.floor(60000 / big[k].length));
-  const t = Date.now(); show(src); const ms = Date.now() - t;
+  const from = work(); show(src); const ms = Math.round(work() - from);
   check("60 KB of " + k + " in " + ms + " ms", ms < 1500);
 });
 // Texts that took seconds or minutes at 0.1 MB in the preview: 16 to over 200 times as long as

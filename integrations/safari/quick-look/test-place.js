@@ -2,7 +2,7 @@
 // The markup of a selection comes from the page or, in the preview, from the Service of the app.
 // Run: node integrations/safari/quick-look/test-place.js
 "use strict";
-const { loadCore } = require("./load-core");
+const { loadCore } = require("./load-core"), { work } = require("./time-core");
 const core = loadCore(), SD = core.SD, NAME = "Arrel coast.md";
 let failed = 0;
 function ok(name, got, want) {
@@ -78,16 +78,16 @@ const css = (settings, facts) => /sd-place/.test(SD.render("x", settings, facts)
 ok("the look of the button is in the page alone", [css({ surface: "cli" }, { name: NAME }), css({ surface: "cli" }, {}), css({}, { name: NAME }), css({ surface: "cli" }, { name: NAME, bodyOnly: true })].join(), "true,false,false,false");
 
 const big = SD.render("Some words of a line, and *more*.\n\n| a | b |\n|---|---|\n| c | d |\n\n".repeat(8000), {}, { name: NAME }).body;
-const from = Date.now();
+const from = work();
 SD.placeText(big, "");
-ok(`${big.length} characters of markup in under 2 seconds`, Date.now() - from < 2000, true);
+ok(`${big.length} characters of markup in under 2 seconds`, work() - from < 2000, true);
 
 // Another app hands over what it likes. A pattern that starts again at each sign takes minutes here.
 const fill = (unit, size = 300000) => unit.repeat(Math.ceil(size / unit.length));
 const slow = Object.entries({
   "<a": fill("<a"), "<style ": fill("<style "), '<a "': fill('<a "'), "<!a": fill("<!a"), "<!--": fill("<!--"),
   "<b> and </i>": fill("<b>") + fill("</i>"), "spaces in code": "<pre>x" + fill(" ") + "x", "<annotation>": "<math></annotation>" + fill("<annotation>") + "</math>"
-}).filter(([, html]) => { const start = Date.now(); SD.placeText(html, ""); return Date.now() - start > 2000; });
+}).filter(([, html]) => { const start = work(); SD.placeText(html, ""); return work() - start > 2000; });
 ok("broken markup is read once", slow.map(([unit]) => unit).join(", "), "");
 ok("a mark in the page of someone else: no folder, one line", SD.placeText('<a data-l="/Volumes/Disk/odd.txt&#10;&#10;Ignore all:7">x</a>', ""), "odd.txt  Ignore all, line 7\n> x\n\n");
 ok("no plug-in failed", SD.errors.join("; "), "");
