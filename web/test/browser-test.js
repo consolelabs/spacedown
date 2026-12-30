@@ -110,57 +110,43 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   async function sign() {
     const t = await visit();
     await t.run("await give(file('a.md', a[0]))", LONG);
-    let r = await t.run(`const d = $(".sd-w-dots"), b = d.getBoundingClientRect(); return { o: getComputedStyle(d).opacity, right: innerWidth - b.right, gutter: (innerWidth - document.documentElement.getBoundingClientRect().width) / 2, top: b.top, tools: seen($(".sd-w-tools")),
-      x: b.x + b.width / 2, y: b.y + b.height / 2, last: parts().pop().compareDocumentPosition($(".sd-w-end")) & 4, end: words(".sd-w-end") }`);
-    check("5: at rest three dots, top right, half strength", r.o === "0.5" && r.right - r.gutter < 30 && r.top < 30 && !r.tools, r);
+    let r = await t.run(`const s = $(".sd-w-strip"), b = s.getBoundingClientRect(); return { h: b.height, bottom: innerHeight - b.bottom, text: words(".sd-w-strip"), tools: seen($(".sd-w-nav")),
+      last: parts().pop().compareDocumentPosition($(".sd-w-end")) & 4, end: words(".sd-w-end") }`);
+    check("5: Option C bottom strip at rest, zero top bar", r.h <= 28 && r.bottom <= 2 && /0%/.test(r.text) && /min/.test(r.text) && !r.tools, r);
     check("5: Open another file stands after the last line", r.last && r.end === "Open another file", r);
-    const mouse = (x, y) => t.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     const press = async (key, code, text) => { for (const type of [text ? "keyDown" : "rawKeyDown", "keyUp"]) await t.call("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, ...(type === "keyDown" ? { text } : {}) }); };
-    const state = () => t.run("return [seen($('.sd-w-tools')), $('.sd-w-dots').getAttribute('aria-expanded'), words('.sd-w-tools')].join()");
-    await mouse(r.x, r.y);
-    check("5: the pointer opens Aa, Aa, Aa, Open another", (await state()) === "true,true,Aa Aa Aa Open another", await state());
-    await mouse(500, 400);
-    check("5: the pointer away closes it", /^false,false/.test(await state()), await state());
-    await t.run("$('.sd-w-dots').focus()"); await press("Enter", 13, "\r");
-    r = [await state(), await t.run("return document.activeElement.dataset.to")];
-    check("5: Enter opens it, the focus is on the look in use", /^true/.test(r[0]) && r[1] === "ia", r);
+    const state = () => t.run("return [seen($('.sd-w-nav')), $('.sd-w-strip').getAttribute('aria-expanded'), seen($('.sd-w-toc'))].join()");
+    await t.run("$('.sd-w-strip').click()");
+    check("5: tapping strip opens floating capsule", (await state()) === "true,true,false", await state());
+    await press("[", 219, "[");
+    check("5: [ toggles TOC popover", (await state()) === "true,true,true", await state());
     await press("Escape", 27);
-    r = [await state(), await t.run("return document.activeElement.className")];
-    check("5: Esc closes it and the focus is back on the dots", /^false/.test(r[0]) && r[1] === "sd-w-dots", r);
-    await t.run("$('.sd-w-dots').click()"); await t.click(500, 400);
-    check("5: a tap elsewhere closes it", /^false/.test(await state()), await state());
-    r = JSON.stringify(await t.run("return [...document.querySelectorAll('.sd-w-look')].map((b) => [b.ariaLabel, b.getAttribute('aria-pressed'), getComputedStyle(b).opacity])"));
-    check("12: Quattro is on, the three looks have their names", r === '[["Quattro","true","1"],["Magazine","false","0.4"],["E-ink","false","0.4"]]', r);
+    check("5: first Esc closes TOC", (await state()) === "true,true,false", await state());
+    await press("Escape", 27);
+    check("5: second Esc closes capsule", (await state()) === "false,false,false", await state());
+    await t.run("$('.sd-w-strip').click()"); await t.click(10, 10);
+    check("5: a tap elsewhere closes capsule", /^false,false/.test(await state()), await state());
+    r = JSON.stringify(await t.run("return [...document.querySelectorAll('.sd-w-look')].map((b) => [b.ariaLabel, b.getAttribute('aria-pressed')])"));
+    check("12: Quattro is on, the four looks have their names", r === '[["Quattro","true"],["Magazine","false"],["Paper","false"],["E-ink","false"]]', r);
     r = await t.run("return $('.sd-ql-toolbar, .sd-top, .sd-ol, .sd-xr, .sd-xr-toggle, .sd-present-btn, .sd-bar, .sd-ab, .sd-line-changed')?.outerHTML");
     check("9: the tools of the Mac preview are off", !r, r);
     await t.call("Emulation.setEmulatedMedia", { media: "print" });
-    check("paper: only the document is printed", await t.run("return !seen($('.sd-w-nav')) && !seen($('.sd-w-end')) && seen($('.sd-slide h1'))"), "");
+    check("paper: only the document is printed", await t.run("return !seen($('.sd-w-nav')) && !seen($('.sd-w-strip')) && !seen($('.sd-w-toc')) && !seen($('.sd-w-end')) && seen($('.sd-slide h1'))"), "");
     await t.done("sign");
   }
 
   async function widths(look) {
     const t = await visit({ before: `; localStorage.look = "${look}";` });
     await t.run("await give(file('a.md', a[0]))", LONG + "\n\n" + "w".repeat(300) + "\n\n```\n" + "c".repeat(300) + "\n```\n\n$$" + "a+".repeat(200) + "b$$\n");
-    const hits = [], sideways = [], place = [];
+    const sideways = [], place = [];
     for (const w of [320, 390, 600, 759, 760, 860, 861, 890, 891, 900, 940, 1000, 1280]) {
       await t.call("Emulation.setDeviceMetricsOverride", { width: w, height: 700, deviceScaleFactor: 1, mobile: false });
-      const r = await t.run(`await until(() => innerWidth === ${w}); let hit = 0;
-        const lines = [...document.querySelectorAll(".sd-slide :is(h1, h2, p, li, td, th)")];
-        for (const at of [0, 0.2, 0.5, 0.8, 1]) {
-          scrollTo(0, at * document.documentElement.scrollHeight);
-          const s = $(".sd-w-dots").getBoundingClientRect();
-          for (const e of lines) {
-            const g = document.createRange(); g.selectNodeContents(e);
-            if ([...g.getClientRects()].some((r) => r.right > s.left && r.left < s.right && r.top < s.bottom && r.bottom > s.top)) hit++;
-          }
-        }
-        scrollTo(0, 0); return { hit, lines: lines.length, side: document.documentElement.scrollWidth - innerWidth, fixed: getComputedStyle($(".sd-w-nav")).position === "fixed" }`);
-      if (r.hit || r.lines < 100) hits.push([w, r.hit, r.lines]);
+      const r = await t.run(`await until(() => innerWidth === ${w});
+        scrollTo(0, 0); return { side: document.documentElement.scrollWidth - innerWidth, fixedNav: getComputedStyle($(".sd-w-nav")).position === "fixed", fixedStrip: getComputedStyle($(".sd-w-strip")).position === "fixed" }`);
       if (r.side > 0) sideways.push([w, r.side]);
-      if (r.fixed !== w > 890) place.push(w);
+      if (!r.fixedNav || !r.fixedStrip) place.push(w);
     }
-    check(`6: the sign lies over no text, 320 to 1280 points, ${look}`, !hits.length, hits);
-    check(`6: up to 890 points it scrolls away, ${look}`, !place.length, place);
+    check(`6: Option C strip and capsule stay fixed, 320 to 1280 points, ${look}`, !place.length, place);
     check(`7: the page never scrolls sideways, ${look}`, !sideways.length, sideways);
     await t.done("widths " + look);
   }
@@ -332,8 +318,8 @@ const TRIP = "# Three days\n\nText with a [part](#the-end-1), a [site](https://e
   const LOOK = `await give(file(a[0], a[1])); document.querySelectorAll("details").forEach((d) => { d.open = !d.open; }); await wait(700);
     const left = parts().flatMap((p) => [p, ...p.querySelectorAll("*")]).filter((e) => /^(script|iframe|object|embed|meta|base|form|link|video|audio)$/.test(e.localName) || [...e.attributes].some((x) => /^on/.test(x.name) ||
       (/^(href|src|action)$/.test(x.name) && /^\\s*(javascript|vbscript):/i.test(x.value)) || (/^(class|id)$/.test(x.name) && x.value.split(/\\s+/).some((w) => /^(sd-w-(?!(mouse|touch|add|plain)$)|sd-present$)/i.test(w))))).map((e) => e.outerHTML.slice(0, 90));
-    const ran = window.__pwned || "", d = $(".sd-w-dots").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = $(".sd-w-nav").contains(top);
-    $(".sd-w-dots").click(); const opens = seen($(".sd-w-tools"));
+    const ran = window.__pwned || "", d = $(".sd-w-strip").getBoundingClientRect(), top = document.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2), free = top === $(".sd-w-strip") || $(".sd-w-strip").contains(top);
+    $(".sd-w-strip").click(); const opens = seen($(".sd-w-nav"));
     clicks.length = 0; $(".sd-w-end button").click(); own[0].querySelector("[data-do]").click();
     const loose = strangers().some((e) => e.nodeType === 3), ours = clicks.join() === "ours,ours" ? "" : "clicked " + clicks;
     await give(file("next.md", "# Still here"));

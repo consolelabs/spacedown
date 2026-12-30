@@ -14,20 +14,32 @@
 <meta property="og:description" content="Drop a Markdown file, and read it as a calm page. Nothing you open here leaves your device.">
 <link rel="icon" type="image/png" sizes="32x32" href="icon.png">
 <link rel="apple-touch-icon" href="touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <!-- styles -->
 <script src="document.js"></script>
 <script src="app.js"></script>
 </head>
 <body>
-<nav class="sd-w-nav" aria-label="Look and files">
-  <button class="sd-w-dots" type="button" aria-label="Look and files" aria-expanded="false">•••</button>
+<button class="sd-w-strip" type="button" aria-label="Reading controls" aria-expanded="false">
+  <span class="sd-w-pct">0%</span><span class="sd-w-sep" aria-hidden="true"> · </span><span class="sd-w-eta">0 min</span><span class="sd-w-sep sd-w-sec-sep" aria-hidden="true" hidden> · </span><span class="sd-w-sec" hidden></span>
+</button>
+<nav class="sd-w-nav" aria-label="Reading controls">
   <span class="sd-w-tools">
-    <button class="sd-w-look" type="button" data-to="ia" aria-label="Quattro">Aa</button>
-    <button class="sd-w-look" type="button" data-to="magazine" aria-label="Magazine">Aa</button>
-    <button class="sd-w-look" type="button" data-to="eink" aria-label="E-ink">Aa</button>
-    <button type="button" data-do="choose">Open another</button>
+    <button class="sd-w-look" type="button" data-to="ia" aria-label="Quattro" title="Quattro">Aa</button>
+    <button class="sd-w-look" type="button" data-to="magazine" aria-label="Magazine" title="Magazine">Aa</button>
+    <button class="sd-w-look" type="button" data-to="eink-paper" aria-label="Paper" title="Paper">Aa</button>
+    <button class="sd-w-look" type="button" data-to="eink" aria-label="E-ink" title="E-ink">Aa</button>
+    <span class="sd-w-div" aria-hidden="true"></span>
+    <button class="sd-w-size" type="button" data-do="smaller" aria-label="Smaller text">A-</button>
+    <button class="sd-w-size" type="button" data-do="larger" aria-label="Larger text">A+</button>
+    <span class="sd-w-div" aria-hidden="true"></span>
+    <button class="sd-w-appear" type="button" data-do="appearance" aria-label="Appearance: System">System</button>
+    <button class="sd-w-toc-btn" type="button" data-do="toc" aria-label="Table of contents" aria-expanded="false">TOC</button>
+    <span class="sd-w-div" aria-hidden="true"></span>
+    <button type="button" data-do="choose">Open</button>
   </span>
 </nav>
+<nav class="sd-w-toc" aria-label="Table of contents" hidden></nav>
 <div class="sd-w-empty">
   <h1><span class="sd-w-mouse">Drop</span><span class="sd-w-touch">Open</span> a Markdown file, and read.</h1>
   <p class="sd-w-mouse">Or <button type="button" data-do="choose">choose one</button>.</p>

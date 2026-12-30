@@ -2,7 +2,7 @@
 
 One press on the icon, or Alt+Shift+M, turns the tab into a Spacedown page: a raw Markdown file as it is, or the main part of an article. The same press goes back to the original at the same place. For Chromium browsers.
 
-- Build: `node web/extension/build.js` writes `web/extension/dist/`. Load it at `chrome://extensions` with Developer mode and "Load unpacked".
+- Build: `node web/extension/build.js` writes `web/extension/dist/`. Load it at `chrome://extensions` with Developer mode and "Load unpacked". Add `--safari` to output a Safari MV3 manifest without `minimum_chrome_version` and without `importScripts` in `background.js` or `worker.js`.
 - Tests: `node web/extension/test/build-test.js`, and `node web/extension/test/browser-test.js` with `SPACEDOWN_TEST_BROWSER` set to Chrome for Testing. Run the second one in a test machine.
 - Permissions: `activeTab`, `scripting`, `storage` (the look). No site, no warning, nothing runs before a press.
 

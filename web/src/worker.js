@@ -1,15 +1,15 @@
 // worker.js: the page engine of the Mac app, away from the page. It gets text and gives HTML; it
 // sees no document, and its policy lets it load our own scripts and nothing else.
 self.window = self.global = self;
-importScripts("engine.js");
+if (!self.SD && typeof importScripts === "function") importScripts("engine.js");
 
 // The engine of the diagrams comes only for a document that has one. diagrams.js wants its text and
 // reads it with eval, which the policy forbids. Here it is loaded as a script, and eval gives it back.
 var pele;
 self.SD_ENGINE = function () {
-  importScripts("pele.js");
+  if (!self.pele && typeof importScripts === "function") importScripts("pele.js");
   pele = self.pele;
-  return "pele";
+  return pele ? "pele" : null;
 };
 self.eval = function () { return pele; };
 
@@ -33,7 +33,11 @@ self.onmessage = function (message) {
     return out;
   }
   try {
-    page = SD.render(job.text, job.settings, { name: "", now: Date.now(), offline: true, pictures: pictures });
+    var settings = job.settings || {};
+    if (settings.theme === "eink-paper" && self.SD && SD.ENUMS && SD.ENUMS.theme.indexOf("eink-paper") < 0) {
+      settings = Object.assign({}, settings, { theme: "eink" });
+    }
+    page = SD.render(job.text, settings, { name: "", now: Date.now(), offline: true, pictures: pictures });
   } catch (e) {
     // Nested too deep for the engine. The plain text is still readable.
     page = { body: '<pre class="sd-w-plain">' + SD.escape(job.text) + "</pre>", css: "" };

@@ -5,7 +5,7 @@ One page that opens a Markdown file in the browser, with the engine and the look
 ```
  a file, dropped or chosen
         |
-   src/app.js ........ files in, the three looks, the three dots, Back and Forward
+   src/app.js ........ files in, Option C controls (4 looks, A-/A+, appearance, TOC), PWA registration, Back and Forward
         |
    src/document.js ... the open document: { name, text, pictures, base } in, a page out
         |        ^
@@ -32,6 +32,8 @@ The live site lets browsers keep scripts and styles for 4 hours, whatever `_head
 | `src/document.js` | The open document by itself. It knows nothing of the page around it, so another host can use it |
 | `src/index.html` | The empty page. It is complete without a script |
 | `src/shell.css` | The few things around the page. The page itself has the stylesheets of the Mac preview |
+| `src/manifest.webmanifest` | Standalone PWA manifest so `/read/` installs and opens local files offline |
+| `src/sw.js` | Service Worker precaching the fingerprinted assets of this build for offline reading |
 | `fonts/` | The two fonts in parts, so a visitor loads 18 KB for Latin text and 6 KB more for Vietnamese. `make.py` cuts them |
 | `licenses/` | License texts that are nowhere else in the repo. The build writes them all into `licenses.txt` |
 | `test/hostile/` | Files that try to break out. Do not open them in a page you care about |

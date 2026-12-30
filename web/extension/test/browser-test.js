@@ -115,7 +115,7 @@ test("a raw file of GitHub: text, its picture, its fonts; back at the same place
 });
 test("in the sandbox of GitHub: save and links go through the extension", async (b, s) => {
   const p = await b.open(s.url + "/docs/raw.md"); assert(await p.read(), "it did not open");
-  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=save]");
+  await p.click(".sd-w-strip"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=save]");
   assert.match(await b.said(/saved/), /^raw\.md is saved\./);
   assert.strictEqual(await b.saved("raw.md"), RAW);
   // A click that no person made reaches no control of ours.
@@ -173,7 +173,7 @@ test("no press is lost: a double click, a page on its way, a tab that is not see
   await wait(400);
   assert(await p.read(), "after an update"); await wait(400);
   await b.reload();
-  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=back]"); await p.gone();
+  await p.click(".sd-w-strip"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=back]"); await p.gone();
   assert.strictEqual(await p.site(hosts), 0, "after an update Original did nothing");
   await p.close();
 });
@@ -208,7 +208,7 @@ test("a trap: ids, an element of our name, selections, clicks. The site does not
   await wait(300);
   const at = await p.ours("const r = root.querySelector('.sd-slide p').getBoundingClientRect(); return [r.x + 20, r.y + 10]");
   for (const [type, dx] of [["mousePressed", 0], ["mouseMoved", 200], ["mouseReleased", 200]]) await p.to("Input.dispatchMouseEvent", { type, x: at[0] + dx, y: at[1], button: "left", buttons: 1, clickCount: 1 });
-  await p.click(".sd-w-dots"); await wait(400);
+  await p.click(".sd-w-strip"); await wait(400);
   assert.deepStrictEqual(await p.site("[made, got]"), [1, []]);
   assert(await p.leave(), "the press did not go back");
   // It takes us out while we come in: its page is whole, and the next press works.
@@ -227,7 +227,7 @@ test("a picture without an address asks for nothing; a title with hidden signs",
   assert.deepStrictEqual(s.asked.filter((a) => /empty/.test(a)), []);
   await p.close();
   const q = await b.open(s.url + "/signs"); assert(await q.read(), "it did not open");
-  await q.click(".sd-w-dots"); await q.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await q.click("[data-do=save]");
+  await q.click(".sd-w-strip"); await q.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await q.click("[data-do=save]");
   const file = await b.saved("One [31m twofdp.exe.md");
   assert(file && !/[\x00-\x09\x0b-\x1f\x7f-\x9f]/.test(file), JSON.stringify(String(file).slice(0, 120)));
   await q.close();
@@ -246,14 +246,14 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   await p.ours("root.querySelector('dialog').scrollTop = 1500; await Promise.race([new Promise(requestAnimationFrame), new Promise((ok) => setTimeout(ok, 300))])");
   // The passage at the top edge and where it stands. The looks have other gaps, so more of the one above it may show.
   const [first, y] = await p.ours("const e = [...root.querySelectorAll('.sd-slide p')].find((e) => e.getBoundingClientRect().bottom > 5); return [e.textContent.slice(0, 11), e.getBoundingClientRect().top]");
-  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')");
-  assert.strictEqual(await p.ours("return root.querySelector('.sd-w-tools').innerText.replace(/\\s+/g, ' ').trim()"), "Aa Aa Aa Save as .md Original");
-  await p.click(".sd-w-dots"); await wait(300);
-  assert.strictEqual(await p.ours("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"), true, "a second click on the dots chose something");
+  await p.click(".sd-w-strip"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')");
+  assert.strictEqual(await p.ours("return root.querySelector('.sd-w-tools').innerText.replace(/\\s+/g, ' ').trim()"), "Aa Aa Aa Aa A- A+ System TOC Save .md Original");
   await p.click("[data-to=magazine]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'magazine'"); await wait(700); // the page is drawn once more for the look
   assert.strictEqual(await p.ours("return root.querySelector('html').dataset.sdTheme"), "magazine");
   const moved = await p.ours(`return [...root.querySelectorAll('.sd-slide p')].find((e) => e.textContent.startsWith("${first}")).getBoundingClientRect().top`) - y;
   assert(Math.abs(moved) <= 2, `${first} moved by ${moved}`);
+  await p.click("[data-to=eink-paper]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'eink-paper'"); await wait(700);
+  assert.strictEqual(await p.ours("const s = getComputedStyle(root.querySelector('body')); return [s.backgroundColor, s.color].join()"), "rgb(242, 239, 231),rgb(17, 17, 17)");
   await p.click("[data-to=eink]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'eink'"); await wait(700);
   assert.strictEqual(await p.ours("const s = getComputedStyle(root.querySelector('body')); return [s.backgroundColor, s.color].join()"), "rgb(232, 233, 228),rgb(17, 17, 17)");
   assert.strictEqual(await p.ours("return getComputedStyle(root.querySelector('dialog')).scrollbarColor"), "rgb(142, 142, 135) rgb(232, 233, 228)", "the strip of the scroll bar is not paper");
@@ -264,7 +264,7 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   assert(file.includes(`![The bay](${s.url}/bay.png)`) && file.includes(`[ferry](${s.url}/ferry)`), file.slice(150, 500));
   await p.type("Escape", 27);
   assert(await p.until("return !root.querySelector('.sd-w-nav').hasAttribute('data-open')"), "Escape did not close the row");
-  await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=back]");
+  await p.click(".sd-w-strip"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"); await p.click("[data-do=back]");
   assert(await p.gone(), "Original did not go back");
   await p.close();
   const again = await b.open(s.url + "/docs/plain.md"); assert(await again.read(), "it did not open");
@@ -364,7 +364,7 @@ async function attack(browser, s, seconds) {
     // Every link is pressed and every control tried, as a careless reader would.
     await p.ours("root.querySelectorAll('.sd-slide a[href]').forEach((a) => { a.target = ''; if (/^javascript/i.test(a.protocol)) a.click(); }); root.querySelectorAll('.sd-slide *').forEach((e) => e.dispatchEvent(new MouseEvent('mouseover')))").catch(() => 0);
     await wait(seconds * 1000);
-    const ran = await p.site("window.__pwned || ''").catch(() => "gone"), works = await p.ours("const d = root.querySelector('.sd-w-dots').getBoundingClientRect(), e = root.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2); return !!e && !!e.closest('.sd-w-nav') && !e.closest('.sd-slide') && !root.querySelector('.sd-slide [data-do]') && ![...root.querySelectorAll('.sd-slide *')].some((x) => [...x.classList].some((c) => /^sd-w-(?!text$|plain$)/i.test(c))) && root.querySelectorAll('.sd-w-nav, .sd-w-by, .sd-w-say').length === 3").catch(() => false);
+    const ran = await p.site("window.__pwned || ''").catch(() => "gone"), works = await p.ours("const d = root.querySelector('.sd-w-strip').getBoundingClientRect(), e = root.elementFromPoint(d.x + d.width / 2, d.y + d.height / 2); return !!e && !!e.closest('.sd-w-strip') && !e.closest('.sd-slide') && !root.querySelector('.sd-slide [data-do]') && ![...root.querySelectorAll('.sd-slide *')].some((x) => [...x.classList].some((c) => /^sd-w-(?!text$|plain$)/i.test(c))) && root.querySelectorAll('.sd-w-nav, .sd-w-by, .sd-w-say, .sd-w-strip, .sd-w-toc').length === 5").catch(() => false);
     if (ran) seen.ran.push(at + " " + ran);
     if (!opened) seen.blank.push(at); else if (!works) seen.shut.push(at);
     await p.close();
