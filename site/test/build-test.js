@@ -62,6 +62,15 @@ const home = read("index.html");
 check("only the home page has a form", pages.filter((f) => read(f).includes("<form")).join() === "index.html");
 check("the mail field sends what the list expects", home.includes('<form class="card tell" method="post" action="https://letters.console.so/join">') && home.includes('<input type="hidden" name="site" value="spacedown.console.so">') &&
   home.includes('<input name="leave_empty" tabindex="-1" autocomplete="off">') && /<input id="tell-mail" type="email" name="mail" [^>]*required><button>/.test(home));
+
+// ---- The home page on a Mac and on a phone ----
+check("a phone cannot install a Mac app: its button opens /read/, and a line below mails the link", home.includes('<a class="button slim" href="/read/">Read a Markdown file</a>') &&
+  new URL((/href="(mailto:[^"]+)"/.exec(home) || [])[1]?.replace(/&amp;/g, "&") || "mailto:").searchParams.get("body") === "https://spacedown.console.so/");
+check("it says which macOS it needs, on both, and names no kind of Mac: it runs on all", all(home, /(Needs macOS 13 or later\.)/g).length === 2 && pages.every((f) => !/Apple silicon|Intel/.test(read(f).replace(/<h2>More small Mac apps[\s\S]*/, ""))));
+const shots = [...home.matchAll(/<img class="(before|after)" src="\/([^"]+)" alt="[^"]+" width="(\d+)" height="(\d+)">/g)];
+check("the two pictures of the space key have one size and are small", shots.length === 2 && shots[0][3] === shots[1][3] && shots[0][4] === shots[1][4] && shots.reduce((sum, m) => sum + fs.statSync(path.join(out, m[2])).size, 0) < 250000);
+check("the space key: the box stands before the pictures it switches, and the key is its label", /<input type="checkbox" id="space"[^>]*>\s*<div class="desk">[\s\S]*<label for="space"/.test(home) && home.indexOf('<p class="cap ') > home.indexOf('<div class="desk">'));
+
 const privacy = read("privacy/index.html");
 check("the privacy page tells about the mail list", /<h2>The mail list<\/h2>.*https:\/\/letters\.console\.so\/privacy/.test(privacy));
 check("the privacy page has the sentence the Chrome Web Store asks for", privacy.includes("follows the Chrome Web Store User Data Policy, including the Limited Use requirements."));
