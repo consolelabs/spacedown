@@ -322,7 +322,10 @@
    view of reading.js take every filter off. */
 :root[data-sd-theme="eink"] img { filter: grayscale(1) contrast(1.06) !important; }
 :root[data-sd-theme="eink"] .sd-diagram img { filter: grayscale(1) !important; }
-:root[data-sd-theme="eink"] :is(p > img:only-child, p > .sd-pic:only-child > img, .sd-diagram img) { border-radius: 0; outline: 1px solid var(--ql-rule); outline-offset: -1px; }
+:root[data-sd-theme="eink"] :is(p > img:only-child, p > .sd-pic:only-child > img, .sd-draw) { border-radius: 0; outline: 1px solid var(--ql-rule); outline-offset: -1px; }
+/* The frame of a diagram is as wide as the column, or as the diagram where that is wider. */
+:root[data-sd-theme="eink"] .sd-draw { box-sizing: border-box; width: max(100%, var(--sd-w)); margin-left: calc(50% - max(100%, var(--sd-w)) / 2); padding: 10px 0; }
+:root[data-sd-theme="eink"] .sd-diagram label:not(:has(> input:checked)) img { width: var(--sd-w); margin: 0 auto; }
 @media screen and (prefers-color-scheme: dark) {
   :root[data-sd-theme="eink"]:not([data-sd-appearance="light"]) img { filter: grayscale(1) brightness(.84) !important; }
   :root[data-sd-theme="eink"]:not([data-sd-appearance="light"]) .sd-diagram img { filter: grayscale(1) !important; }
