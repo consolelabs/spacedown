@@ -255,9 +255,10 @@ echo "[17e] font-mode ia default"
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=paper --out "${TMP}/paper.html" --no-open >/dev/null 2>&1
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=mono --out "${TMP}/mono.html" --no-open >/dev/null 2>&1
 "$SPACEDOWN" "${TMP}/fixture.md" --font-mode=magazine --out "${TMP}/magazine.html" --no-open >/dev/null 2>&1
+"$SPACEDOWN" "${TMP}/fixture.md" --font-mode=eink --out "${TMP}/eink.html" --no-open >/dev/null 2>&1
 if theme_is "${TMP}/default.html" ia && theme_is "${TMP}/paper.html" paper && theme_is "${TMP}/mono.html" mono \
-   && theme_is "${TMP}/magazine.html" magazine && ! theme_is "${TMP}/magazine.html" ia; then
-  ok "default renders ia; paper, mono and magazine pass through"
+   && theme_is "${TMP}/magazine.html" magazine && ! theme_is "${TMP}/magazine.html" ia && theme_is "${TMP}/eink.html" eink; then
+  ok "default renders ia; paper, mono, magazine and eink pass through"
 else
   no "ia default not behaving"
 fi

@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   var LIMIT = 20e6;       // bytes of a document
-  var LOOKS = ["ia", "magazine"];
+  var LOOKS = ["ia", "magazine", "eink"];
 
   var root = document.documentElement;
   var page;               // the open document, web/src/document.js
@@ -14,7 +14,7 @@
   function $(selector) { return document.querySelector(selector); }
   function each(selector, act) { document.querySelectorAll(selector).forEach(act); }
 
-  // ---- The two looks. This part runs before the first paint. ----
+  // ---- The looks. This part runs before the first paint. ----
   function setLook(look) {
     root.dataset.sdTheme = look;
   }

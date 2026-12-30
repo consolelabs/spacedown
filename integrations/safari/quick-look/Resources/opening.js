@@ -26,9 +26,11 @@
   var PLAIN = { h1: [1.7, 1.25, 0, 0.8], h2: [1.35, 1.3, 2.5, 0.7], h3: [1.12, 1.35, 1.9, 0.4] };
   // Magazine: an h2 stands in the margin and only keeps its distance.
   var SIDE_HEADS = { h1: [2.1, 1.12, 0, 0.7], h2: [1, 0, 2.7, 0], h3: [1, 1.6, 1.8, 0.25] };
+  var INK_HEADS = { h1: [1.85, 1.41, 0, 0.8], h2: [1.26, 1.53, 2.3, 0.7], h3: [1.06, 1.68, 1.9, 0.3] }; // with the line below them
   var THEMES = {
     ia: { face: IA, column: 36.5, line: 1.7, heads: IA_HEADS, gap: 1.4, item: 0.45 },
     magazine: { face: SANS, column: 33, line: 1.6, heads: SIDE_HEADS, scale: 0.96, gap: 1, side: 10.4 },
+    eink: { face: SERIF, column: 38, line: 1.68, heads: INK_HEADS, gap: 1.2, item: 0.38 },
     tm: { face: SERIF, column: 40, line: 1.65, heads: PLAIN },
     paper: { face: IA, column: 40, line: 1.6, heads: PLAIN },
     read: { face: SERIF, column: 40, line: 1.6, heads: PLAIN },

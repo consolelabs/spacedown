@@ -1,0 +1,4 @@
+- app: a third look, E-ink: a serif in dark ink on matte grey, thin lines, and no colour. Links, code, callouts, tables, pictures and diagrams are ink and grey, and nothing fades or slides. In dark it is a soft charcoal. Pick it in Settings, General, beside Quattro and Magazine.
+- cli: `--font-mode eink` gives a page the E-ink look, and so does `font_mode` of the MCP server.
+- web: the page that reads a Markdown file has the E-ink look behind the three dots.
+- extension: the E-ink look stands beside Quattro and Magazine behind the three dots.

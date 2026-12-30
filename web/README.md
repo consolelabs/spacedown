@@ -5,7 +5,7 @@ One page that opens a Markdown file in the browser, with the engine and the look
 ```
  a file, dropped or chosen
         |
-   src/app.js ........ files in, the two looks, the three dots, Back and Forward
+   src/app.js ........ files in, the three looks, the three dots, Back and Forward
         |
    src/document.js ... the open document: { name, text, pictures, base } in, a page out
         |        ^

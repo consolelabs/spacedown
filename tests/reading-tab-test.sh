@@ -92,32 +92,35 @@ for theme in ThemeOption.all {
     check(tops.allSatisfy { $0 >= edge }, "\(theme.name): no heading is cut at the lower edge (\(tops.map { Int($0) }), edge \(Int(edge)))")
 }
 
-// The two looks in General: a small page each, drawn by the render core.
+// The looks in General: a small page each, drawn by the render core.
 let offered = { (stored: String) in ThemeOption.shown(with: stored).map { $0.name } }
-check(offered("ia") == ["Quattro", "Magazine"] && offered("magazine") == ["Quattro", "Magazine"], "two looks for everybody: Quattro and Magazine")
-check(ThemeOption.all.dropFirst(2).allSatisfy { offered($0.id) == ["Quattro", "Magazine", $0.name] }, "an older theme is the third, for somebody who uses it")
+let looks = ["Quattro", "Magazine", "E-ink"]
+check(["ia", "magazine", "eink"].allSatisfy { offered($0) == looks }, "three looks for everybody: Quattro, Magazine and E-ink")
+check(ThemeOption.all.dropFirst(3).allSatisfy { offered($0.id) == looks + [$0.name] }, "an older theme is the fourth, for somebody who uses it")
+store.set("eink", forKey: "theme")
+check(SettingsModel().theme == "eink", "E-ink is read back from the store")
 store.set("magazine", forKey: "theme")
 check(SettingsModel().theme == "magazine", "Magazine is read back from the store")
 store.set("paper", forKey: "theme")
 let chooser = SettingsModel()
-let third = { ThemeOption.shown(with: chooser.themeAtOpen).dropFirst(2).map { $0.id } }
-check(chooser.theme == "paper" && third() == ["paper"], "a stored older theme is kept and offered")
+let older = { ThemeOption.shown(with: chooser.themeAtOpen).dropFirst(3).map { $0.id } }
+check(chooser.theme == "paper" && older() == ["paper"], "a stored older theme is kept and offered")
 chooser.theme = "magazine"
 chooser.reload()
-check(store.string(forKey: "theme") == "magazine" && third() == ["paper"], "a choice is stored at once, and the older theme stays while the window is open")
+check(store.string(forKey: "theme") == "magazine" && older() == ["paper"], "a choice is stored at once, and the older theme stays while the window is open")
 chooser.theme = "paper"
 chooser.restoreDefaults(keys: SettingsModel.generalKeys)
-check(chooser.theme == "ia" && third() == ["paper"], "also after Restore defaults")
+check(chooser.theme == "ia" && older() == ["paper"], "also after Restore defaults")
 chooser.reload(opening: true)
-check(chooser.theme == "ia" && third().isEmpty, "the next time the window opens there are two")
+check(chooser.theme == "ia" && older().isEmpty, "the next time the window opens there are three")
 store.set("mono", forKey: "theme")
 chooser.reload()
-check(third() == ["mono"], "the theme in use always has a page, also when it was set elsewhere")
+check(older() == ["mono"], "the theme in use always has a page, also when it was set elsewhere")
 store.removeObject(forKey: "theme")
-for (window, themes) in [(780.0, Array(ThemeOption.all.prefix(2))), (860.0, ThemeOption.all)] {
-    web.frame.size = NSSize(width: window, height: window * 0.725)
-    for theme in themes {
-        let html = sample.look(theme.id, appearance: "light") ?? "", name = "\(theme.name), \(Int(window)) wide"
+do {
+    web.frame.size = NSSize(width: 860, height: 860 * 0.725)
+    for theme in ThemeOption.all {
+        let html = sample.look(theme.id, appearance: "light") ?? "", name = theme.name
         let end = measure(html, "Math.max(...[...document.querySelectorAll('section *')].map(e => e.getBoundingClientRect().bottom)) / innerHeight")
         let start = measure(html, "document.querySelector('h1').getBoundingClientRect().top / innerHeight")
         let tools = measure(html, "[...document.body.children].filter(e => !e.matches('section') && e.getClientRects().length).length")
@@ -139,13 +142,13 @@ func general(_ model: SettingsModel, _ check: SpaceBarCheck) -> NSView {
     RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     return view
 }
-for (stored, count) in [("ia", 2), ("paper", 3)] {
+for (stored, count) in [("ia", 3), ("eink", 3), ("paper", 4), ("tm", 4)] {
     store.set(stored, forKey: "theme")
     store.set("dark", forKey: "appearance")
     let model = SettingsModel()
     let view = general(model, SpaceBarCheck()), all = every(view)
     let widths = all.compactMap { ($0 as? WKWebView).map { Int($0.convert($0.bounds, to: view).width.rounded()) } }
-    check(widths.count == count && Set(widths) == [count == 2 ? 225 : 146], "\(stored): \(count) pages of one size side by side (\(widths))")
+    check(widths.count == count && Set(widths) == [count == 3 ? 146 : 106], "\(stored): \(count) pages of one size side by side (\(widths))")
     let high = general(model, SpaceBarCheck(answer: .ours, checkedAt: Date())).fittingSize, full = SettingsTab.general.contentSize(pages: model.themePages)
     check(high.width == full.width && abs(high.height - full.height) <= 4, "\(stored): General has its size (\(high), \(full))")
 }

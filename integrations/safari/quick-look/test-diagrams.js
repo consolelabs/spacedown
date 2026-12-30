@@ -44,7 +44,7 @@ check("M4 at least its own size there, and it scrolls", /@media screen\{[^@]*ove
 
 // ---- M5, M6, M7: colours ----
 const css = fs.readFileSync(path.join(__dirname, "Resources", "ql-settings.css"), "utf8");
-["ia", "magazine", "tm", "paper", "read", "mono"].forEach((theme) => {
+["ia", "magazine", "eink", "tm", "paper", "read", "mono"].forEach((theme) => {
   const part = css.split(':root[data-sd-theme="' + theme + '"] {')[1].split("}")[0];
   const [light, dark] = svgs(body(fence(FLOW), { theme, appearance: "light" })).concat(svgs(body(fence(FLOW), { theme, appearance: "dark" })));
   check("M5 " + theme + ": ink and paper of the theme", ["l", "d"].every((k) => [light, dark][k === "l" ? 0 : 1] &&
@@ -54,6 +54,8 @@ const css = fs.readFileSync(path.join(__dirname, "Resources", "ql-settings.css")
 const [darkSvg, lightSvg] = svgs(h);
 const grey = (c, spread = 8) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v) <= spread; };
 check("M5 boxes and lines are grey, in light and dark", [darkSvg, lightSvg].every((s) => ["surface", "surface-alt", "border", "line", "muted", "accent"].every((n) => grey(value(s, n)))));
+const inEink = svgs(body(fence(FLOW), { theme: "eink" }));
+check("M5 a chart in E-ink has eight greys, no two alike", inEink.every((s) => { const v = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => value(s, "series-" + i)); return new Set(v).size === 8 && v.every((c) => grey(c)); }));
 const blue = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return b > r + 40 && b > g + 20; };
 check("M5 no blue, also not in charts", [1, 2, 3, 4, 5, 6, 7, 8].every((i) => value(lightSvg, "series-" + i) && !blue(value(lightSvg, "series-" + i)) && !blue(value(darkSvg, "series-" + i))));
 check("M6 dark has its own colours, nothing is inverted", value(darkSvg, "fg") === "#cccccc" && !/invert/.test(r.css) && /\.sd-diagram img\{[^}]*filter:none!important/.test(r.css));
@@ -62,7 +64,7 @@ check("M7 with Light or Dark set there is one picture", svgs(body(fence(FLOW), {
   value(svgs(body(fence(FLOW), { appearance: "light" }))[0], "fg") === "#1a1a1a");
 check("M7 the browser page always follows the Mac, as its themes do", svgs(body(fence(FLOW), { surface: "cli", appearance: "dark" })).length === 2);
 // The browser page has the same themes.
-["ia", "magazine", "tm", "paper", "read", "mono"].forEach((theme) => {
+["ia", "magazine", "eink", "tm", "paper", "read", "mono"].forEach((theme) => {
   const part = css.split(':root[data-sd-theme="' + theme + '"] {')[1].split("}")[0];
   const [d, l] = svgs(body(fence(FLOW), { surface: "cli", theme }));
   const got = [value(l, "bg"), value(d, "bg"), value(l, "fg"), value(d, "fg")];

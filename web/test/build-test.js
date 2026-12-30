@@ -47,7 +47,7 @@ check("engine.js is every file of load-order.txt, unchanged", parts.length > 10 
 const ours = fs.readdirSync(path.join(root, "web"), { recursive: true }).filter((f) => /\.(js|css)$/.test(f) && !/^(extension\/)?dist\//.test(f) && f !== "extension/vendor/defuddle.js");
 check("web/ holds no second copy of the engine", ours.every((f) => fs.statSync(path.join(root, "web", f)).size < 40000), ours.join(" "));
 
-check("page.css holds both looks and their paper", /\[data-sd-theme="ia"\]/.test(read("page.css")) && /\[data-sd-theme="magazine"\]/.test(read("page.css")) && /@media print/.test(read("page.css")));
+check("page.css holds the three looks and their paper", /\[data-sd-theme="ia"\]/.test(read("page.css")) && /\[data-sd-theme="magazine"\]/.test(read("page.css")) && /\[data-sd-theme="eink"\]/.test(read("page.css")) && /@media print/.test(read("page.css")));
 
 // ---- Licenses ----
 const licenses = read("licenses.txt");

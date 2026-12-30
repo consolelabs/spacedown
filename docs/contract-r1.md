@@ -169,8 +169,8 @@ With `facts.name` the core puts each line of text in a link without an address, 
 
 ### One look for the preview and the browser (release 1.6)
 
-- `ql-reading.css` holds the rules of the page, `ql-settings.css` the tokens of the six themes and the shape of Magazine. The CLI page loads the same two files in every theme; `mono` keeps the fonts of the editor. `assets/*-theme.css` stay for VS Code and for `SPACEDOWN_THEME_CSS`.
-- `ia` keeps its id and is Quattro, the default. `magazine` is new: the system font, with every h2 in the left margin from 760 px. `tm`, `paper`, `read` and `mono` stay valid in stored settings and in the CLI. Settings shows Quattro and Magazine, and an older theme only to somebody who uses it.
+- `ql-reading.css` holds the rules of the page, `ql-settings.css` the tokens of the seven themes and the shapes of Magazine and E-ink. The CLI page loads the same two files in every theme; `mono` keeps the fonts of the editor. `assets/*-theme.css` stay for VS Code and for `SPACEDOWN_THEME_CSS`.
+- `ia` keeps its id and is Quattro, the default. `magazine` is new: the system font, with every h2 in the left margin from 760 px. `tm`, `paper`, `read` and `mono` stay valid in stored settings and in the CLI. Settings shows Quattro, Magazine and E-ink, and an older theme only to somebody who uses it.
 - `test-look.js` holds the rules, one check each.
 - `opening.js` repeats the numbers of these sheets to guess the height of the window. Change both.
 
@@ -179,6 +179,13 @@ With `facts.name` the core puts each line of text in a link without an address, 
 - Two more tokens of a theme: `--ql-item`, the room above and below a list item, and `--ql-number`, the room between a list number and its text. The text keeps its edge, so `changes.js` counts the same indent. Only WebKit needs that room, and only in the iA faces (Quattro, Paper); other browsers put a space there. On paper `ol` has a fixed indent, wide enough for the numbers. `--ql-words` is gone: no theme changes the space between words.
 - On a screen `html` keeps the width of a scroll bar free on both sides (`scrollbar-gutter`, before Safari 18.2 a padding). Not beside the open outline of the browser page, and not on a slide. A rule that counts from the edge of the window uses `100vw`: in WebKit it holds both strips, in Chrome neither, so there a wide table keeps its distance from the strip.
 - The app has one window with the tabs General, Reading, X-ray and About, made by `SettingsWindow.swift`. `Main.storyboard` holds the menu bar only. A start by a person, Settings and Welcome to Spacedown open General, About Spacedown opens About. A click on the Dock icon brings a window that is there back as it was, else it opens General. A start for the Service makes no window.
+
+### E-ink
+
+- `theme` has one more value, `eink`: ink on matte grey, Georgia for the text (Iowan Old Style lacks the Vietnamese letters with a horn), no colour, no shadow, nothing that moves. The CLI (`--font-mode eink`), the MCP server, the web page and the browser extension have it too. Every rule of it stands in `ql-settings.css` behind `[data-sd-theme="eink"]`.
+- Two tokens are its own: `--ql-raised`, the ground of a callout and of a box that floats, and `--ql-bar`, the bar in a table.
+- A plug-in that brings a colour of its own under a name `--sd-*` needs its grey in the block "Every colour of the base sheet" there; `test-look.js` finds one that is missing for code, bars, new passages, explained words, the outline and X-ray.
+- A quote and a callout have lines of other widths there, but their text starts at the place `changes.js` counts, 1.15em and 2px.
 
 ### Explained words and bars in tables (release 1.5)
 
@@ -191,7 +198,7 @@ With `facts.name` the core puts each line of text in a link without an address, 
 
 | Key | Type | Default | Allowed |
 |---|---|---|---|
-| `theme` | string | `"ia"` | `ia` `magazine` `tm` `paper` `read` `mono` (the CLI `--font-mode` names) |
+| `theme` | string | `"ia"` | `ia` `magazine` `eink` `tm` `paper` `read` `mono` (the CLI `--font-mode` names) |
 | `appearance` | string | `"system"` | `system` `light` `dark` |
 | `textSize` | int (px) | `18` | 12 to 32 |
 | `outlineDefault` | string | `"auto"` | `auto` (window width decides, as today) `open` `closed` |

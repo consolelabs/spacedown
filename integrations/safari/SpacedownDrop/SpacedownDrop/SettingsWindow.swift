@@ -86,10 +86,10 @@ enum SettingsTab: String, CaseIterable {
     }
 
     /// Fixed content size per tab: NSTabViewController resizes the window to it. An older theme in
-    /// use makes three smaller theme pages of two, so General is lower then.
-    func contentSize(pages: Int = 2) -> NSSize {
+    /// use makes four smaller theme pages of three, so General is lower then.
+    func contentSize(pages: Int = 3) -> NSSize {
         switch self {
-        case .general: return NSSize(width: 540, height: 575 - (pages > 2 ? 57 : 0) + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
+        case .general: return NSSize(width: 540, height: 518 - (pages > 3 ? 13 : 0) + (CommandLineTool.isBundled ? 53 : 0) + (SafariExtension.isBundled ? 53 : 0))
         case .reading: return NSSize(width: 540, height: 713)
         case .xray: return NSSize(width: 540, height: 361)
         case .about: return NSSize(width: 540, height: 381 + (CommandLineTool.isBundled ? 115 : 0))
@@ -702,15 +702,16 @@ struct ThemeOption: Identifiable {
     static let all = [
         ThemeOption(id: "ia", name: "Quattro"),
         ThemeOption(id: "magazine", name: "Magazine"),
+        ThemeOption(id: "eink", name: "E-ink"),
         ThemeOption(id: "tm", name: "Thinking Machines serif"),
         ThemeOption(id: "paper", name: "Paper"),
         ThemeOption(id: "read", name: "Read serif"),
         ThemeOption(id: "mono", name: "Mono"),
     ]
 
-    /// The first two are for everybody. An older one is there only for somebody who uses it.
+    /// The first three are for everybody. An older one is there only for somebody who uses it.
     static func shown(with stored: String) -> [ThemeOption] {
-        all.prefix(2) + all.dropFirst(2).filter { $0.id == stored }
+        all.prefix(3) + all.dropFirst(3).filter { $0.id == stored }
     }
 }
 
@@ -951,7 +952,7 @@ struct ThemeChoice: View {
 
     var body: some View {
         let shown = ThemeOption.shown(with: model.themeAtOpen)
-        let gap: CGFloat = shown.count > 2 ? 13 : 14
+        let gap: CGFloat = 13, older = shown.count > 3
         let width = ((464 - gap * CGFloat(shown.count - 1)) / CGFloat(shown.count)).rounded(.down)
         VStack(alignment: .leading, spacing: 10) {
             Text("Theme").accessibilityHidden(true)
@@ -961,11 +962,14 @@ struct ThemeChoice: View {
                     Button { model.theme = option.id } label: {
                         VStack(spacing: 9) {
                             ThemePage(theme: option.id, appearance: model.appearance, sample: sample,
-                                      width: width, window: shown.count > 2 ? 860 : 780)
+                                      width: width)
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
                                 .overlay(RoundedRectangle(cornerRadius: 9.5).inset(by: -1.5)
                                     .stroke(Color.accentColor, lineWidth: picked ? 3 : 0))
-                            Text(option.name).fontWeight(picked ? .semibold : .regular).fixedSize().frame(width: width)
+                            // The name of an older theme can take two lines; then each has the room of two.
+                            Text(option.name).fontWeight(picked ? .semibold : .regular)
+                                .lineLimit(older ? 2 : 1).minimumScaleFactor(older ? 0.8 : 1).multilineTextAlignment(.center)
+                                .frame(width: width, height: older ? 32 : nil, alignment: .top)
                         }
                         .contentShape(Rectangle())
                         .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 13).inset(by: -7))
@@ -986,18 +990,16 @@ struct ThemeChoice: View {
     }
 }
 
-/// The page of one look: a preview `window` points wide, made small. The older themes have
-/// larger headings, so a row with one of them takes a larger window.
+/// The page of one look: a preview 860 points wide, made small.
 private struct ThemePage: View {
     let theme: String
     let appearance: String
     let sample: ReadingSample
     let width: CGFloat
-    let window: CGFloat
 
     var body: some View {
         SamplePageView(html: sample.look(theme, appearance: appearance))
-            .shrunk(to: CGSize(width: width, height: (width * 0.725).rounded()), by: width / window)
+            .shrunk(to: CGSize(width: width, height: (width * 0.725).rounded()), by: width / 860)
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .accessibilityHidden(true)
     }

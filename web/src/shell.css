@@ -37,6 +37,7 @@
 .sd-w-tools { display: none; align-items: center; gap: 2px; }
 .sd-w-nav .sd-w-look { font-size: 15px; opacity: .4; }
 .sd-w-nav .sd-w-look[data-to="ia"] { font-family: "Spacedown Quattro", ui-monospace, monospace; }
+.sd-w-nav .sd-w-look[data-to="eink"] { font-family: Georgia, serif; }
 .sd-w-nav .sd-w-look:is([aria-pressed="true"], :hover) { opacity: 1; }
 .sd-w-nav[data-open] { background: color-mix(in srgb, var(--ql-ink) 5%, var(--ql-paper)); }
 .sd-w-nav[data-open] .sd-w-tools { display: flex; }

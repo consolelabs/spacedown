@@ -21,6 +21,7 @@
   // ink of each theme, light then dark, from ql-settings.css. test-diagrams.js compares them.
   var COLOURS = {
     ia: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"], magazine: ["#ffffff", "#1f2124", "#17181a", "#d4d6d9"],
+    eink: ["#e8e9e4", "#111111", "#191917", "#d8d7d0"],
     tm: ["#ffffff", "#282828", "#1b1a19", "#e6e2dc"], paper: ["#fbfaf7", "#242321", "#1f1e1c", "#e4e1da"],
     read: ["#fcfcfc", "#1f1f1f", "#1a1a1a", "#d6d6d6"], mono: ["#fcfcfc", "#1a1a1a", "#1a1a1a", "#cccccc"]
   };
@@ -30,13 +31,15 @@
   ];
   // The parts of a chart. No blue: that is the colour of a new passage.
   var SERIES = ["#8a8a90", "#b08a4f", "#6f9a78", "#b5746a", "#8d7a98", "#a3a35a", "#7a6a5c", "#c2a27c"];
+  // E-ink prints them grey: eight greys, no two alike side by side.
+  var GREY_SERIES = ["#5c5c56", "#a9a8a2", "#7d7c75", "#bdbcb6", "#6c6c65", "#9b9a94", "#8c8b85", "#b3b2ac"];
   var FONTS = "--pele-font:-apple-system,system-ui,sans-serif;--pele-font-mono:ui-monospace,Menlo,monospace";
 
   function style(cfg, dark) {
     var set = COLOURS[cfg.theme] || COLOURS.ia, grey = GREYS[dark ? 1 : 0];
     var out = "--pele-bg:" + set[dark ? 2 : 0] + ";--pele-fg:" + set[dark ? 3 : 1];
     for (var name in grey) out += ";--pele-" + name + ":" + grey[name];
-    SERIES.forEach(function (c, i) { out += ";--pele-series-" + (i + 1) + ":" + c; });
+    (cfg.theme === "eink" ? GREY_SERIES : SERIES).forEach(function (c, i) { out += ";--pele-series-" + (i + 1) + ":" + c; });
     return "<style>svg{" + out + ";" + FONTS + "}</style>";
   }
 

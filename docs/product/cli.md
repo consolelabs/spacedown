@@ -36,7 +36,7 @@ The script resolves its own symlink, so `assets/` must stay next to `bin/`. Make
 ## What a page shows
 
 - **Math.** Inline `$...$` and display `$$...$$` math rendered by KaTeX.
-- **Reading themes.** `ia` by default (Quattro, set in the iA Writer fonts) and `magazine` (the font of the Mac, headings in the margin), plus `tm` (serif, from thinkingmachines.ai), `paper`, a serif `read` mode and a monospace `mono` mode.
+- **Reading themes.** `ia` by default (Quattro, set in the iA Writer fonts) and `magazine` (the font of the Mac, headings in the margin), `eink` (ink on matte grey, no colour), plus `tm` (serif, from thinkingmachines.ai), `paper`, a serif `read` mode and a monospace `mono` mode.
 - **Word and Google Docs export.** `spacedown docx` turns Markdown into a `.docx` in the same iA look.
 - **Dark mode.** Every mode follows the system or browser appearance through `prefers-color-scheme`. There is no flag.
 - **Outline sidebar.** A collapsible table of contents built from the headings, with scroll tracking. The `[` key toggles it.
@@ -88,7 +88,7 @@ The default output path is `/tmp/spacedown/<slug>.html`, where the slug is the l
 | `--offline` | With `--shot` only. The screenshot browser resolves no hostnames, so the PNG shows what a reader with no network sees. Exits 64 without `--shot`. |
 | `--watch` | Re-render on save (needs `entr`). With `python3`, the open page refreshes itself. Ctrl-C stops. |
 | `--title STR` | Browser tab title. Default: the file name without its extension. |
-| `--font-mode MODE` | `ia` (default), `magazine`, `tm`, `paper`, `read` or `mono`. See below. |
+| `--font-mode MODE` | `ia` (default), `magazine`, `eink`, `tm`, `paper`, `read` or `mono`. See below. |
 | `--no-standalone` | Emit an HTML fragment for embedding instead of a full page. |
 | `--lint-json FILE` | Also write the Writing X-ray findings (dashes, long sentences, filler words, ticket IDs) to FILE as JSON, with the app's settings applied. |
 | `--help`, `--version` | Print usage, or the version plus dependency status. |
@@ -107,6 +107,7 @@ Renders as usual, then screenshots the page headless. The browser is found the w
 |---|---|
 | `ia` (default) | Quattro, after iA Writer's template: a clear title, headings close to their text, dash bullets, hairlines between table rows, near-black on `#fcfcfc`. Links are ink with a thin line. Set in iA Writer Quattro and iA Writer Mono. The dark ground is `#1a1a1a`. |
 | `magazine` | The font of the system and a large title. From 760 px wide, each `##` heading stands in the left margin, so a long document is quick to scan. Links are blue. |
+| `eink` | Print on matte grey `#e8e9e4`: a serif (Georgia), near-black ink, thin lines under the headings. No colour anywhere: links, code, callouts, pictures and diagrams are ink and grey. Nothing fades or slides. The dark ground is a soft `#191917`. |
 | `tm` | Serif reading look with typography ported from thinkingmachines.ai (Georgia first, for full Vietnamese diacritics). A red accent for links. |
 | `paper` | Warm paper ground, a modest heading scale and soft rules. Set in iA Writer Quattro and iA Writer Mono, with a blue accent for links. |
 | `read` | Proportional serif prose (Georgia first, for full Vietnamese diacritics) with monospace code. |
@@ -121,7 +122,7 @@ The iA Writer fonts are free under the SIL Open Font License 1.1. The repo vendo
 | Variable | Effect |
 |---|---|
 | `SPACEDOWN_FONT_MODE` | Default font mode when `--font-mode` is absent. Default: `ia`. |
-| `SPACEDOWN_THEME_CSS` | A plain CSS file that replaces the CSS of the active `ia`, `magazine`, `tm` or `paper` mode. `read` and `mono` ignore it. |
+| `SPACEDOWN_THEME_CSS` | A plain CSS file that replaces the CSS of the active `ia`, `magazine`, `eink`, `tm` or `paper` mode. `read` and `mono` ignore it. |
 | `SPACEDOWN_SETTINGS` | A `settings.json` to read preview fonts from. Default: VSCodium's, then VS Code's. |
 | `SPACEDOWN_BROWSER` | App name to open pages in, for example `"Google Chrome"`. Default: the first installed of Helium, Arc, Chrome, Edge and Brave, then the system default. |
 

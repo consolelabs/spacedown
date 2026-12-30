@@ -247,13 +247,16 @@ test("the three dots: looks keep the place and are remembered, save, original", 
   // The passage at the top edge and where it stands. The looks have other gaps, so more of the one above it may show.
   const [first, y] = await p.ours("const e = [...root.querySelectorAll('.sd-slide p')].find((e) => e.getBoundingClientRect().bottom > 5); return [e.textContent.slice(0, 11), e.getBoundingClientRect().top]");
   await p.click(".sd-w-dots"); await p.until("return root.querySelector('.sd-w-nav').hasAttribute('data-open')");
-  assert.strictEqual(await p.ours("return root.querySelector('.sd-w-tools').innerText.replace(/\\s+/g, ' ').trim()"), "Aa Aa Save as .md Original");
+  assert.strictEqual(await p.ours("return root.querySelector('.sd-w-tools').innerText.replace(/\\s+/g, ' ').trim()"), "Aa Aa Aa Save as .md Original");
   await p.click(".sd-w-dots"); await wait(300);
   assert.strictEqual(await p.ours("return root.querySelector('.sd-w-nav').hasAttribute('data-open')"), true, "a second click on the dots chose something");
   await p.click("[data-to=magazine]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'magazine'"); await wait(700); // the page is drawn once more for the look
   assert.strictEqual(await p.ours("return root.querySelector('html').dataset.sdTheme"), "magazine");
   const moved = await p.ours(`return [...root.querySelectorAll('.sd-slide p')].find((e) => e.textContent.startsWith("${first}")).getBoundingClientRect().top`) - y;
   assert(Math.abs(moved) <= 2, `${first} moved by ${moved}`);
+  await p.click("[data-to=eink]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'eink'"); await wait(700);
+  assert.strictEqual(await p.ours("const s = getComputedStyle(root.querySelector('body')); return [s.backgroundColor, s.color].join()"), "rgb(232, 233, 228),rgb(17, 17, 17)");
+  await p.click("[data-to=magazine]"); await p.until("return root.querySelector('html').dataset.sdTheme === 'magazine'"); await wait(700);
   await p.click("[data-do=save]");
   const file = await b.saved("Three days on the island.md") || "";
   assert(file.startsWith(`---\ntitle: Three days on the island\naddress: ${s.url}/story\nauthor: Lan Pham\ndate: 2026-05-04\n---\n\n# Three days on the island\n`), file.slice(0, 200));
