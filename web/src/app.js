@@ -326,9 +326,11 @@
         else if (why === "large") say(doc.name + " makes a page too large to show.", [button("Choose another file", choose), "."]);
         else say(doc.name + " cannot be opened now.", ["Load this page again, and try once more."]);
       },
-      kept: function () {
+      kept: function (changed) {
         openedAtScroll = (document.scrollingElement || root).scrollTop;
         openedTime = performance.now();
+        if (changed) refreshDoc();
+        else updateProgress();
       }
     });
     syncControls();

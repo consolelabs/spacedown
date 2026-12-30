@@ -37,6 +37,8 @@ self.addEventListener("fetch", function (event) {
   if (url.href.indexOf(self.registration.scope) !== 0) return;
 
   if (req.mode === "navigate") {
+    var scopePath = new URL(self.registration.scope).pathname;
+    if (url.pathname !== scopePath && url.pathname !== scopePath + "index.html") return;
     event.respondWith(
       fetch(req).then(function (response) {
         if (response && response.ok) {
