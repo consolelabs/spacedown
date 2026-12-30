@@ -48,7 +48,6 @@
   --sd-l-code: #e9e5db;   --sd-d-code: #232320;
   --ql-rule: rgba(17, 17, 17, .22);
   --ql-mark: #d2cec2;
-  --ql-bar: #dad6ca;
 }
 :root[data-sd-theme="eink"] {
   --sd-l-paper: #e8e9e4;  --sd-d-paper: #191917;
@@ -57,7 +56,6 @@
   --sd-l-code: #dfe0da;   --sd-d-code: #232320;
   --ql-rule: rgba(17, 17, 17, .24);
   --ql-mark: #c9c9c2;
-  --ql-bar: #cfd0ca;
 }
 :root[data-sd-theme^="eink"] {
   --ql-leading: 1.7;
@@ -65,6 +63,7 @@
   --ql-item: .45em;
   --ql-ink-soft: #55554f;
   --ql-head-rule: #2d2e29;
+  --ql-bar: rgba(17, 17, 17, .12);   /* what is left of a bar in a table */
 }
 
 /* In the iA faces WebKit sets the number of a list right against its text. Other browsers put a space there. */
@@ -267,13 +266,13 @@
 @media screen and (prefers-color-scheme: dark) {
   :root[data-sd-theme^="eink"]:not([data-sd-appearance="light"]) {
     --ql-ink-soft: #9e9d95; --ql-rule: rgba(216, 215, 208, .22); --ql-head-rule: #8f8e86;
-    --ql-mark: #3a3a35; --ql-bar: #35352f;
+    --ql-mark: #3a3a35; --ql-bar: rgba(216, 215, 208, .14);
   }
 }
 @media screen {
   :root[data-sd-theme^="eink"][data-sd-appearance="dark"] {
     --ql-ink-soft: #9e9d95; --ql-rule: rgba(216, 215, 208, .22); --ql-head-rule: #8f8e86;
-    --ql-mark: #3a3a35; --ql-bar: #35352f;
+    --ql-mark: #3a3a35; --ql-bar: rgba(216, 215, 208, .14);
   }
 }
 @media print {
@@ -288,7 +287,7 @@
   --sd-chrome-accent: var(--ql-ink); --sd-chrome-bg: var(--ql-code-bg); --sd-toolbar-bg: var(--ql-paper); --sd-toolbar-bg-opaque: var(--ql-paper);
   --sd-chrome-ink: var(--ql-ink); --sd-chrome-ink-muted: var(--ql-ink-soft); --sd-chrome-ink-strong: var(--ql-ink);
   --sd-chrome-border: var(--ql-rule); --sd-chrome-rule: var(--ql-rule);
-  --sd-bar-fill: var(--ql-bar);
+  --sd-bar-fill: var(--ql-head-rule);
   --sd-new: var(--ql-ink);
   --sd-ab-line: var(--ql-ink-soft); --sd-ab-paper: var(--ql-code-bg); --sd-ab-ink: var(--ql-ink); --sd-ab-edge: var(--ql-head-rule);
   --sd-ol-ground: var(--ql-code-bg); --sd-ol-ink: var(--ql-ink); --sd-ol-hover: var(--ql-mark); --sd-ol-shadow: 0 0 0 1px var(--ql-head-rule);
@@ -315,7 +314,8 @@
 :root[data-sd-theme^="eink"] :is(.hljs-keyword, .hljs-doctag, .hljs-type, .hljs-selector-tag, .hljs-name, .hljs-title, .hljs-addition) { font-weight: 700; }
 :root[data-sd-theme^="eink"] :is(.hljs-comment, .hljs-quote) { font-style: italic; }
 :root[data-sd-theme^="eink"] .hljs-deletion { text-decoration: line-through; text-decoration-thickness: 1px; }
-:root[data-sd-theme^="eink"] td.sd-bar::before { border-radius: 0; }
+/* A bar is a thin line of ink on its track, below the number: nothing stands behind the digits. */
+:root[data-sd-theme^="eink"] td.sd-bar::before { border-radius: 0; background-color: var(--ql-bar); height: .24em; top: 2em; top: calc(.5em + 1lh); }
 /* The shadow of a box that floats is a line. */
 :root[data-sd-theme^="eink"] .sd-ab::after { box-shadow: none; border-radius: 2px; }
 :root[data-sd-theme^="eink"] .sd-place button { box-shadow: none; }

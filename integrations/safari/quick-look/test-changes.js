@@ -383,7 +383,7 @@ async function panelTest() {
   // The same document without marks, under the marked one, to compare the heights.
   fs.writeFileSync(path.join(dir, "panel.html"), panelPage(out) + `<script>addEventListener("load", function () {
     var root = document.documentElement, log = {}, body = document.body, marked = body.innerHTML;
-    ["ia", "magazine", "eink", "tm", "paper", "read", "mono"].forEach(function (theme) {
+    ["ia", "magazine", "eink-paper", "eink", "tm", "paper", "read", "mono"].forEach(function (theme) {
       root.setAttribute("data-sd-theme", theme);
       var edges = function () { return JSON.stringify([root.scrollHeight].concat([].map.call(document.querySelectorAll("table,pre,p,li"), function (el) { return Math.round(el.getBoundingClientRect().right); }))); };
       var one = { bars: [], tall: edges() };
@@ -434,8 +434,8 @@ async function pageTest() {
     ["notes", LONG2.replace("Text with", "Before it[^c] text with") + "[^c]: A third note.\n", 17],
     ["full", LONG, 18, { full: true }]
   ];
-  // A theme for each page, so that every one of the seven is measured.
-  const themes = ["ia", "tm", "magazine", "eink", "paper", "read", "mono"];
+  // A theme for each page, so that every one of the eight is measured.
+  const themes = ["ia", "tm", "magazine", "eink-paper", "eink", "paper", "read", "mono"];
   steps.forEach(([name, src, minute, more = {}], i) => {
     const file = more.file || doc, out = path.join(dir, name + ".html");
     fs.writeFileSync(file, src);

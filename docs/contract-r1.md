@@ -169,7 +169,7 @@ With `facts.name` the core puts each line of text in a link without an address, 
 
 ### One look for the preview and the browser (release 1.6)
 
-- `ql-reading.css` holds the rules of the page, `ql-settings.css` the tokens of the seven themes and the shapes of Magazine and E-ink. The CLI page loads the same two files in every theme; `mono` keeps the fonts of the editor. `assets/*-theme.css` stay for VS Code and for `SPACEDOWN_THEME_CSS`.
+- `ql-reading.css` holds the rules of the page, `ql-settings.css` the tokens of the eight themes and the shapes of Magazine and E-ink. The CLI page loads the same two files in every theme; `mono` keeps the fonts of the editor. `assets/*-theme.css` stay for VS Code and for `SPACEDOWN_THEME_CSS`.
 - `ia` keeps its id and is Quattro, the default. `magazine` is new: the system font, with every h2 in the left margin from 760 px. `tm`, `paper`, `read` and `mono` stay valid in stored settings and in the CLI. Settings shows Quattro, Magazine and E-ink, and an older theme only to somebody who uses it.
 - `test-look.js` holds the rules, one check each.
 - `opening.js` repeats the numbers of these sheets to guess the height of the window. Change both.
@@ -182,8 +182,10 @@ With `facts.name` the core puts each line of text in a link without an address, 
 
 ### E-ink
 
-- `theme` has one more value, `eink`: ink on matte grey, Georgia for the text (Iowan Old Style lacks the Vietnamese letters with a horn), no colour, no shadow, nothing that moves. The CLI (`--font-mode eink`), the MCP server, the web page and the browser extension have it too. Every rule of it stands in `ql-settings.css` behind `[data-sd-theme="eink"]`.
-- Two tokens are its own: `--ql-raised`, the ground of a callout and of a box that floats, and `--ql-bar`, the bar in a table.
+- `theme` has two more values, `eink-paper` (warm paper) and `eink` (matte grey): the faces and the spacing of Quattro in ink, no colour, no shadow, nothing that moves. Dark is the same for both. The CLI (`--font-mode`) and the MCP server have them too. The tokens of each ground stand behind its own name in `ql-settings.css`, every other rule behind `[data-sd-theme^="eink"]`, which means both: no other theme may have a name that starts with `eink`.
+- A callout, code, a diagram and a box that floats have one ground, `--ql-code-bg`, a step darker than the paper. `diagrams.js` repeats it, and gives the boxes of a diagram the paper.
+- One token is its own: `--ql-bar`, the track of a bar in a table. The bar is a thin line below the number.
+- `test-look.js` knows the sum of all rules in `ql-settings.css` that are not for E-ink. A change there on purpose changes the sum with it.
 - A plug-in that brings a colour of its own under a name `--sd-*` needs its grey in the block "Every colour of the base sheet" there; `test-look.js` finds one that is missing for code, bars, new passages, explained words, the outline and X-ray.
 - A quote and a callout have lines of other widths there, but their text starts at the place `changes.js` counts, 1.15em and 2px.
 
@@ -198,7 +200,7 @@ With `facts.name` the core puts each line of text in a link without an address, 
 
 | Key | Type | Default | Allowed |
 |---|---|---|---|
-| `theme` | string | `"ia"` | `ia` `magazine` `eink` `tm` `paper` `read` `mono` (the CLI `--font-mode` names) |
+| `theme` | string | `"ia"` | `ia` `magazine` `eink-paper` `eink` `tm` `paper` `read` `mono` (the CLI `--font-mode` names) |
 | `appearance` | string | `"system"` | `system` `light` `dark` |
 | `textSize` | int (px) | `18` | 12 to 32 |
 | `outlineDefault` | string | `"auto"` | `auto` (window width decides, as today) `open` `closed` |

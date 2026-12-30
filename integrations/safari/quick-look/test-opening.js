@@ -57,7 +57,7 @@ check("a box for a missing picture counts, and so does its text", (() => {
 })());
 check("closed details count as one line", height(some(3) + "\n\n<details><summary>More</summary>\n\n" + some(9) + "\n\n</details>") < height(some(4)));
 check("larger text needs a higher window", height(some(4), { textSize: 24 }) > height(some(4), { textSize: 14 }));
-check("all seven themes are guessed within 15 percent", SD.ENUMS.theme.every((theme) => near(height(some(4), { theme }), { ia: 850, magazine: 688, eink: 754, tm: 742, paper: 728, read: 728, mono: 843 }[theme])));
+check("all eight themes are guessed within 15 percent", SD.ENUMS.theme.every((theme) => near(height(some(4), { theme }), { ia: 850, magazine: 688, "eink-paper": 897, eink: 897, tm: 742, paper: 728, read: 728, mono: 843 }[theme])));
 check("text without spaces wraps too", height("漢".repeat(900)) > 700 && height("x".repeat(1400)) > 700);
 check("the line on top counts when there is one", (() => {
   const own = loadCore().SD, before = own.render(some(4)).height;

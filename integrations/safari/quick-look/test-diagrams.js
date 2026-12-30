@@ -43,18 +43,22 @@ check("M4 a click shows it large", /<label class="sd-pic"><input type="checkbox"
 check("M4 at least its own size there, and it scrolls", /@media screen\{[^@]*overflow:auto/.test(r.css) && r.css.includes("max(var(--sd-own),"));
 
 // ---- M5, M6, M7: colours ----
+// E-ink draws on the ground of a code block, the others on the paper.
+const ground = (theme) => /^eink/.test(theme) ? "code" : "paper";
 const css = fs.readFileSync(path.join(__dirname, "Resources", "ql-settings.css"), "utf8");
-["ia", "magazine", "eink", "tm", "paper", "read", "mono"].forEach((theme) => {
+["ia", "magazine", "eink-paper", "eink", "tm", "paper", "read", "mono"].forEach((theme) => {
   const part = css.split(':root[data-sd-theme="' + theme + '"] {')[1].split("}")[0];
   const [light, dark] = svgs(body(fence(FLOW), { theme, appearance: "light" })).concat(svgs(body(fence(FLOW), { theme, appearance: "dark" })));
   check("M5 " + theme + ": ink and paper of the theme", ["l", "d"].every((k) => [light, dark][k === "l" ? 0 : 1] &&
     value([light, dark][k === "l" ? 0 : 1], "fg") === new RegExp("--sd-" + k + "-ink: (#\\w+)").exec(part)[1] &&
-    value([light, dark][k === "l" ? 0 : 1], "bg") === new RegExp("--sd-" + k + "-paper: (#\\w+)").exec(part)[1]));
+    value([light, dark][k === "l" ? 0 : 1], "bg") === new RegExp("--sd-" + k + "-" + ground(theme) + ": (#\\w+)").exec(part)[1]));
 });
 const [darkSvg, lightSvg] = svgs(h);
 const grey = (c, spread = 8) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v) <= spread; };
 check("M5 boxes and lines are grey, in light and dark", [darkSvg, lightSvg].every((s) => ["surface", "surface-alt", "border", "line", "muted", "accent"].every((n) => grey(value(s, n)))));
-const inEink = svgs(body(fence(FLOW), { theme: "eink" }));
+const inEink = ["eink-paper", "eink"].flatMap((theme) => svgs(body(fence(FLOW), { theme })));
+check("M5 in E-ink the boxes have the paper of the page, in light and dark", inEink.map((s) => value(s, "surface")).join() === "#191917,#f2efe7,#191917,#e8e9e4" &&
+  inEink.every((s) => ["surface-alt", "border", "line", "muted", "accent"].every((n) => grey(value(s, n), 10))));
 check("M5 a chart in E-ink has eight greys, no two alike", inEink.every((s) => { const v = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => value(s, "series-" + i)); return new Set(v).size === 8 && v.every((c) => grey(c)); }));
 const blue = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return b > r + 40 && b > g + 20; };
 check("M5 no blue, also not in charts", [1, 2, 3, 4, 5, 6, 7, 8].every((i) => value(lightSvg, "series-" + i) && !blue(value(lightSvg, "series-" + i)) && !blue(value(darkSvg, "series-" + i))));
@@ -64,11 +68,11 @@ check("M7 with Light or Dark set there is one picture", svgs(body(fence(FLOW), {
   value(svgs(body(fence(FLOW), { appearance: "light" }))[0], "fg") === "#1a1a1a");
 check("M7 the browser page always follows the Mac, as its themes do", svgs(body(fence(FLOW), { surface: "cli", appearance: "dark" })).length === 2);
 // The browser page has the same themes.
-["ia", "magazine", "eink", "tm", "paper", "read", "mono"].forEach((theme) => {
+["ia", "magazine", "eink-paper", "eink", "tm", "paper", "read", "mono"].forEach((theme) => {
   const part = css.split(':root[data-sd-theme="' + theme + '"] {')[1].split("}")[0];
   const [d, l] = svgs(body(fence(FLOW), { surface: "cli", theme }));
   const got = [value(l, "bg"), value(d, "bg"), value(l, "fg"), value(d, "fg")];
-  const want = ["l-paper", "d-paper", "l-ink", "d-ink"].map((n) => new RegExp("--sd-" + n + ": (#\\w+)").exec(part)[1]);
+  const want = ["l-" + ground(theme), "d-" + ground(theme), "l-ink", "d-ink"].map((n) => new RegExp("--sd-" + n + ": (#\\w+)").exec(part)[1]);
   check("M5 " + theme + " in the browser: " + got.join(" "), got.join() === want.join(), want.join());
 });
 
