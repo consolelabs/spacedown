@@ -1,0 +1,1 @@
+- cli: the `spacedown` command that comes with the app draws Mermaid diagrams again; it showed them as code.
