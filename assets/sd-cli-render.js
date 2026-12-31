@@ -23,7 +23,7 @@ function run(argv) {
 
   function readText(path) {
     var s = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null);
-    return s ? ObjC.unwrap(s) : null;
+    return s.isNil() ? null : ObjC.unwrap(s);
   }
   function must(path) {
     var s = readText(path);
@@ -32,7 +32,7 @@ function run(argv) {
   }
   function base64Of(path) {
     var d = $.NSData.dataWithContentsOfFile(path);
-    return d ? ObjC.unwrap(d.base64EncodedStringWithOptions(0)) : null;
+    return d.isNil() ? null : ObjC.unwrap(d.base64EncodedStringWithOptions(0));
   }
   function isFile(path) {
     var dir = Ref();

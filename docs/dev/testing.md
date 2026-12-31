@@ -19,6 +19,7 @@ bash scripts/tests.sh --app      # the app build and its size budget
 |---|---|---|---|
 | Smoke suite | `bash tests/smoke.sh` | The CLI contract, the reading chrome, themes, fonts, `spacedown docx`, reading modes, the Skim parity check, the app bundle wiring, `--shot`, KaTeX, the plug-ins and the MCP server. It also runs the Quick Look render tests | yes |
 | KaTeX | `bash tests/katex-one-test.sh [<built Spacedown.app>]` | One pinned KaTeX for script, stylesheet and fonts; the panel page and the CLI page both typeset the math fixture with every font loaded | yes (without an app) |
+| Diagram engine in the app | `bash tests/packed-engine-test.sh [<built Spacedown.app>]` | The CLI in the app unpacks `pele.lzma` and draws the diagrams of the Mermaid fixture | yes |
 | Size budget | `bash tests/size-budget-test.sh` | `scripts/size-budget` passes a small app and fails an oversized one. The real app is measured by `scripts/tests.sh --app`, which keeps room for the signature a release adds | yes |
 | Release notes | `bash tests/release-notes-test.sh` | `scripts/release-notes.sh` prints one CHANGELOG section and fails on a missing or empty one; the CHANGELOG has notes for the version in `project.yml` | yes |
 | Safari LaunchAgent | `bash tests/safari-agent-test.sh` | `build-safari.sh --with-safari` on a temporary HOME with a fake `launchctl`: fresh install, upgrade from the old label, restore on a load failure, a foreign plist and a custom starter left in place (macOS) | yes |

@@ -31,7 +31,7 @@ full_parts() {
     done
     unit_parts
 }
-unit_parts() { printf '%s\n' render-core katex safari-agent size-budget release-notes hljs place-lines place-service app-menu web extension site; }
+unit_parts() { printf '%s\n' render-core katex packed-engine safari-agent size-budget release-notes hljs place-lines place-service app-menu web extension site; }
 static_parts() { printf '%s\n' repo-guard syntax ci-summary mac-check release-all kit-hook check-list actionlint; }
 
 run_smoke() { # run_smoke <section>: the section must reach its last line, not only exit 0
@@ -84,6 +84,7 @@ part() {
     # One part: both use the settings store of the test build.
     settings) /bin/bash tests/space-bar-test.sh && /bin/bash tests/reading-tab-test.sh ;;
     katex) /bin/bash tests/katex-one-test.sh ;;
+    packed-engine) /bin/bash tests/packed-engine-test.sh ;;
     safari-agent) /bin/bash tests/safari-agent-test.sh ;;
     size-budget) /bin/bash tests/size-budget-test.sh ;;
     release-notes) /bin/bash tests/release-notes-test.sh ;;
